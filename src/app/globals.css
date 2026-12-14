@@ -1,0 +1,39 @@
+@import "@fontsource-variable/hanken-grotesk/index.css";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * { @apply border-border; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { @apply bg-background font-sans text-[15px] leading-normal text-foreground antialiased; }
+  h1, h2, h3 { text-wrap: balance; }
+  table { font-variant-numeric: tabular-nums; }
+  ::selection { background: #b4d2c7; }
+  :focus-visible { outline: 2px solid theme("colors.primary.600"); outline-offset: 2px; }
+}
+
+@layer components {
+  .measure { max-width: 82ch; }
+
+  /* Month states on the reporting-year strip. State is carried by fill pattern
+     as well as colour, so it survives print and colour-blind reading. */
+  .mo { @apply border border-slate-300 bg-white text-slate-500; }
+  .mo[data-state="LOCKED"] { @apply border-primary-700 bg-primary-700 text-white; }
+  .mo[data-state="RESTATED"] { @apply border-violet-700 bg-violet-700 text-white; }
+  .mo[data-state="IN_REVIEW"] {
+    @apply border-primary-600 text-primary-900;
+    background: repeating-linear-gradient(135deg, #b4d2c7 0 3px, #eef5f2 3px 6px);
+  }
+  .mo[data-state="OPEN"] { @apply border-primary-600 bg-white text-primary-800; }
+  .mo[data-state="FUTURE"] { @apply border-dashed border-slate-300 bg-transparent text-slate-400; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+@media print {
+  [data-shell-chrome] { display: none !important; }
+  body { background: #fff; }
+}

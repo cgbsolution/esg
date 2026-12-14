@@ -1,0 +1,29 @@
+node_modules/
+.next/
+out/
+build/
+dist/
+.env
+.env.local
+.env.*.local
+*.log
+.DS_Store
+*.tsbuildinfo
+next-env.d.ts
+.idea
+.vscode
+
+# Azure App Service deployment bundle (scripts/build-azure-bundle.sh)
+azure-bundle/
+azure-bundle.zip
+
+# Azure tooling (scripts/azure) — azure.env and azure.generated.env hold the
+# Postgres admin password and the storage account key. Neither belongs in git.
+scripts/azure/azure.env
+scripts/azure/azure.generated.env
+scripts/azure/dumps/
+
+# Every .env variant, including ad-hoc backups. `.env` alone did not cover
+# `.env.deploy-bak`, which is how a real .env reached commit 114464b.
+.env*
+!.env.example
