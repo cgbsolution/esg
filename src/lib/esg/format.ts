@@ -84,7 +84,7 @@ export function shortHash(h: string | null | undefined): string {
 
 /** "RESTATEMENT_APPROVE" reads as "Restatement approve" in an audit trail. */
 export function actionLabel(code: string): string {
-  const w = code.replace(/_/g, " ").toLowerCase();
+  const w = code.replace(/^DQ_/, "DATA-QUALITY ").replace(/_/g, " ").toLowerCase();
   return w.charAt(0).toUpperCase() + w.slice(1);
 }
 

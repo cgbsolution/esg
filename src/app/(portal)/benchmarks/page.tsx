@@ -112,7 +112,7 @@ function MetricCard({ m, fy, company }: { m: Metric; fy: string; company: string
           </div>
           <div>
             <span className="text-xs text-slate-500">Peer median (demo)</span>
-            <div className="text-lg tabular-nums">{m.stats.median === null ? "—" : `${fmtNum(m.stats.median, m.unit)} ${m.unit}`}</div>
+            <div className="text-lg tabular-nums">{m.stats.median === null ? "—" : fmtValue(m.stats.median, m.unit)}</div>
           </div>
           {m.betterThan !== null && (
             <Badge className="border-slate-200 bg-slate-50 text-slate-700" data-testid="better-than">Better than {m.betterThan} of {m.stats.count} demo peers</Badge>

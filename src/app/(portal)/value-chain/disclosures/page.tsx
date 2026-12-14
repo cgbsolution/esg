@@ -60,7 +60,7 @@ function Disclosures() {
                       <TableRow key={g.id} data-testid="green-credit-row">
                         <TableCell className="tabular-nums">#{g.rank}</TableCell>
                         <TableCell><Link href={`/value-chain/${g.id}`} className="font-medium text-primary-700 hover:underline">{g.name}</Link><div className="text-xs text-slate-500">{g.code}</div></TableCell>
-                        <TableCell className="tabular-nums text-sm">{g.sharePct.toFixed(2)} %</TableCell>
+                        <TableCell className="tabular-nums text-sm">{g.sharePct.toFixed(2)}%</TableCell>
                         <TableCell className="text-sm">
                           {g.reported ? <span className="flex items-start gap-1.5"><Leaf className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" />{g.greenCreditNote}</span>
                             : <span className="italic text-slate-500">Not reported</span>}
@@ -118,7 +118,7 @@ function SideBlock({ title, b, fy, code }: { title: string; b: Block; fy: string
                   <Link href={`/value-chain/${p.id}`} className="font-medium text-primary-700 hover:underline">{p.name}</Link>
                   {p.contradiction && <Badge className="ml-2 border-rose-300 bg-rose-50 text-rose-800"><AlertTriangle className="h-3 w-3" /> Contradicts audit</Badge>}
                 </TableCell>
-                <TableCell className="tabular-nums text-sm">{p.sharePct.toFixed(2)} %</TableCell>
+                <TableCell className="tabular-nums text-sm">{p.sharePct.toFixed(2)}%</TableCell>
                 <TableCell><QuestionnaireBadge status={p.status} /></TableCell>
               </TableRow>
             ))}
