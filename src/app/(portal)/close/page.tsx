@@ -5,7 +5,7 @@
 // refused server-side (409) while any BLOCKER issue is open.
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ArrowRightCircle, Lock, PlayCircle, ShieldAlert } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -15,9 +15,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
-import { DataState, MonthSelect, Spinner, StatusBadge } from "@/components/esg/ui";
+import { DataState, Spinner, StatusBadge } from "@/components/esg/ui";
 import { useAction } from "@/components/esg/core";
 import { EsgApiError, esgApi, useEsg } from "@/lib/esg/api";
+import { usePeriod } from "@/lib/esg/period";
 import { count, fmtDateTime } from "@/lib/esg/format";
 import { cn } from "@/lib/utils";
 
@@ -34,27 +35,21 @@ export default function ClosePage() {
 }
 
 function CloseBoard() {
-  const { has } = useEsgMe();
+  const { has, reload: reloadMe } = useEsgMe();
   const periods = useEsg<Period[]>("/periods");
-  const [month, setMonth] = useState("");
-  useEffect(() => {
-    const q = new URLSearchParams(window.location.search).get("month");
-    if (q) setMonth(q.length === 7 ? `${q}-01` : q);
-  }, []);
+  const { month } = usePeriod();
   const st = useEsg<Readiness>(month ? `/close-readiness?month=${month.slice(0, 7)}` : "/close-readiness");
   const act = useAction();
   const [lockBlock, setLockBlock] = useState<{ message: string; issueIds?: string[] } | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
   const d = st.data;
-  const active = d?.month ?? month;
-  const options = (periods.data ?? []).map((p) => p.month).slice(0, 18);
   const locked = d && (d.periodStatus === "LOCKED" || d.periodStatus === "RESTATED");
 
   async function moveToReview() {
     if (!d) return;
     setOkMsg(null);
     const r = await act.run("review", () => esgApi(`/periods/${d.month.slice(0, 7)}/status`, { method: "POST", json: { status: "IN_REVIEW" } }));
-    if (r) { setOkMsg(`${d.label} moved to review — data-quality checks re-run.`); st.reload(); periods.reload(); }
+    if (r) { setOkMsg(`${d.label} moved to review — data-quality checks re-run.`); st.reload(); periods.reload(); reloadMe(); }
   }
   async function runChecks() {
     if (!d) return;
@@ -80,7 +75,7 @@ function CloseBoard() {
           throw e;
         }
       });
-      if (r) { setOkMsg(`${d.label} is locked. Calculation run ${String(r.runId).slice(0, 8)} · outputs hash ${String(r.outputsHash).slice(0, 12)}…`); st.reload(); periods.reload(); }
+      if (r) { setOkMsg(`${d.label} is locked. Calculation run ${String(r.runId).slice(0, 8)} · outputs hash ${String(r.outputsHash).slice(0, 12)}…`); st.reload(); periods.reload(); reloadMe(); }
     } finally {
       /* state handled above */
     }
@@ -89,8 +84,7 @@ function CloseBoard() {
   return (
     <div className="space-y-5">
       <PageHeader title="Close readiness" description="Approved data items per site and the data-quality issues that stand between this month and its lock."
-        breadcrumbs={[{ label: "Close readiness" }]}
-        action={options.length > 0 && active ? <MonthSelect value={active} options={options.includes(active) ? options : [active, ...options]} onChange={setMonth} id="close-month" /> : undefined} />
+        breadcrumbs={[{ label: "Close readiness" }]} />
       <DataState state={st} rows={6}>
         {(r) => (
           <>

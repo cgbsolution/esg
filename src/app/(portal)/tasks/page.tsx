@@ -4,24 +4,24 @@
 // navigation: every row opens the entry screen /tasks/[id].
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { ChevronRight, MessageSquareWarning, Paperclip } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { Select, SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
 import { StatusBadge } from "@/components/esg/ui";
 import { LangSwitch, TDataState } from "@/components/esg/core";
 import { useEsg } from "@/lib/esg/api";
+import { usePeriod } from "@/lib/esg/period";
 import { metricName, useEsgI18n } from "@/lib/esg/i18n";
 import { cn } from "@/lib/utils";
 
 export type TaskItem = {
   id: string; plantId: string; siteCode: string; siteName: string; periodMonth: string; periodLabel: string; metricCode: string;
-  metricName: string; metricNameHi: string | null; metricNameKn: string | null; unit: string; category: string;
+  metricName: string; metricNameHi: string | null; metricNameKn: string | null; metricNameTa?: string | null; unit: string; category: string;
   evidenceRequired: boolean; sortOrder: number; dueDate: string; status: string; lastComment: string | null;
   checkerName: string | null; draftEvidenceIds: string[]; draftValue: number | null; draftUnit: string | null;
 };
@@ -46,13 +46,10 @@ function MyTasks() {
   const i18n = useEsgI18n(me.defaultLocale);
   const { t, locale, monthLabel, dateLabel, statusLabel } = i18n;
   const st = useEsg<TasksResp>("/tasks");
-  const [month, setMonth] = useState("");
-  useEffect(() => {
-    const q = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("month") : null;
-    if (q) setMonth(q.length === 7 ? `${q}-01` : q);
-  }, []);
+  // The month comes from the period control in the header.
+  const { month } = usePeriod();
   const summary = st.data?.summary ?? [];
-  const active = month || pickDefaultMonth(summary);
+  const active = month ?? pickDefaultMonth(summary);
   const sum = summary.find((s) => s.month === active);
   const items = useMemo(() => (st.data?.items ?? []).filter((i) => i.periodMonth === active), [st.data, active]);
 
@@ -71,11 +68,7 @@ function MyTasks() {
               <CardContent className="flex flex-col gap-4 pt-6 sm:flex-row sm:items-center">
                 <div className="flex items-center gap-3">
                   <span className="text-sm font-medium text-slate-700">{t("month")}</span>
-                  <Select aria-label={t("month")} value={active} onValueChange={setMonth} className="w-40" data-testid="task-month">
-                    {summary.map((s) => (
-                      <SelectItem key={s.month} value={s.month}>{monthLabel(s.month)}</SelectItem>
-                    ))}
-                  </Select>
+                  <span className="text-[15px] font-semibold text-slate-900" data-testid="task-month">{monthLabel(active)}</span>
                 </div>
                 {sum && (
                   <div className="flex-1 space-y-1.5" data-testid="task-summary">

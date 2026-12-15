@@ -18,7 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { RequirePerm } from "@/components/esg/esg-provider";
 import { DataState, EmptyState, KpiCard, Section, Spinner, StatusBadge } from "@/components/esg/ui";
 import { esgApi, esgDownload, EsgApiError, useEsg } from "@/lib/esg/api";
-import { fmtDate, fmtDateTime, fmtInr, fmtNum } from "@/lib/esg/format";
+import { fmtDate, fmtDateTime, fmtInr, fmtNum, groupTrim } from "@/lib/esg/format";
 import { CertBadge, ContradictionBadge, CountCard, PartnerFlags, QuestionnaireBadge, catLabel } from "../parts";
 import { SendQuestionnaireDialog } from "../send-dialog";
 
@@ -47,7 +47,7 @@ type Detail = {
 };
 
 function answerText(a: Pick<Answer, "answer" | "numericValue" | "unit">): string {
-  if (a.numericValue !== null && a.numericValue !== undefined) return `${a.numericValue.toLocaleString("en-IN", { maximumFractionDigits: 2 })}${a.unit ? ` ${a.unit}` : ""}`;
+  if (a.numericValue !== null && a.numericValue !== undefined) return `${groupTrim(a.numericValue, 2)}${a.unit ? ` ${a.unit}` : ""}`;
   return a.answer ?? "—";
 }
 

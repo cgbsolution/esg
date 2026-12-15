@@ -7,13 +7,22 @@ import Link from "next/link";
 import { createContext, useContext, type ReactNode } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useEsg } from "@/lib/esg/api";
+import { setDisplayRules } from "@/lib/esg/format";
 import { ErrorState, LoadingState } from "./ui";
 
 export type EsgSite = { id: string; code: string; name: string; siteType: string; town: string; state: string; headcount: number | null };
+export type DisplayRules = { tile: number; intensity: number; ltifr: number; percent: number; count: number; currency: number };
 export type EsgMe = {
-  partition: string;
   companyName: string;
+  shortName: string;
+  logoUrl: string | null;
   cin: string | null;
+  fyStartMonth: number;
+  display: DisplayRules;
+  flags: Record<string, boolean>;
+  periods: { month: string; fy: string; status: string }[];
+  currentMonth: string | null;
+  currentFy: string | null;
   user: { id: string; name: string; email: string; role: string; plantId: string | null };
   permissions: string[];
   allSites: boolean;
@@ -24,7 +33,7 @@ export type EsgMe = {
   isAssessor: boolean;
 };
 
-type Ctx = { me: EsgMe; has: (p: string) => boolean; reload: () => void };
+type Ctx = { me: EsgMe; has: (p: string) => boolean; flag: (code: string) => boolean; reload: () => void };
 const EsgCtx = createContext<Ctx | null>(null);
 
 export function EsgProvider({ children }: { children: ReactNode }) {
@@ -33,8 +42,9 @@ export function EsgProvider({ children }: { children: ReactNode }) {
   if (st.error) return <div className="mx-auto max-w-2xl px-4 py-16"><ErrorState error={st.error} onRetry={st.reload} title="The portal could not be loaded" /></div>;
   if (!st.data) return null;
   const me = st.data;
+  setDisplayRules(me.display);
   return (
-    <EsgCtx.Provider value={{ me, has: (p) => me.permissions.includes(p), reload: st.reload }}>
+    <EsgCtx.Provider value={{ me, has: (p) => me.permissions.includes(p), flag: (c) => !!me.flags?.[c], reload: st.reload }}>
       <TooltipProvider delayDuration={150}>{children}</TooltipProvider>
     </EsgCtx.Provider>
   );

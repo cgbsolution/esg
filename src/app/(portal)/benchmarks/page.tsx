@@ -17,8 +17,10 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RequirePerm } from "@/components/esg/esg-provider";
-import { DataState, DemoBadge, FySelect, LineageValue, Section, Spinner } from "@/components/esg/ui";
+import { DataState, DemoBadge, LineageValue, Section, Spinner } from "@/components/esg/ui";
 import { EsgApiError, esgUpload, useEsg } from "@/lib/esg/api";
+import { YearsWithData } from "@/components/shell/period-control";
+import { usePeriod } from "@/lib/esg/period";
 import { fmtNum, fmtTick, fmtValue } from "@/lib/esg/format";
 
 type PeerVal = { peerId: string; name: string; segment: string; isDemoData: boolean; source: string; value: number };
@@ -48,17 +50,16 @@ export default function BenchmarksPage() {
 }
 
 function BenchmarksInner() {
-  const [fy, setFy] = useState("");
-  const st = useEsg<Bench>(`/benchmarks${fy ? `?fy=${encodeURIComponent(fy)}` : ""}`);
-  const activeFy = fy || st.data?.fy || "";
+  const { fy } = usePeriod();
+  const st = useEsg<Bench>(fy ? `/benchmarks?fy=${encodeURIComponent(fy)}` : null);
   return (
     <div className="space-y-6">
       <PageHeader
         title="Peer benchmarks"
         description="Intensity and people metrics against listed apparel & textile peers. Peer companies and their values are fictional demo data."
         breadcrumbs={[{ label: "Peer benchmarks" }]}
-        action={st.data && st.data.availableFys.length > 0 ? <FySelect value={activeFy} options={st.data.availableFys} onChange={setFy} id="bench-fy" /> : undefined}
       />
+      {st.data && <YearsWithData years={st.data.availableFys} what="peer figures" />}
       <Alert variant="warning" size="lg" data-testid="demo-banner">
         <Info />
         <div>

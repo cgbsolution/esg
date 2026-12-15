@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { RequirePerm } from "@/components/esg/esg-provider";
 import { type Mission, type ObjectiveSummary, type Rag, RAG_BAR, RAG_LABEL, RAGS, RagBadge } from "@/components/esg/missions";
-import { DataState, FySelect, KpiCard, LineageValue, StatusBadge } from "@/components/esg/ui";
+import { DataState, KpiCard, LineageValue, StatusBadge } from "@/components/esg/ui";
 import { useEsg } from "@/lib/esg/api";
+import { periodQuery, usePeriod } from "@/lib/esg/period";
+import { CompareWith } from "@/components/shell/period-control";
 import { fmtPct, fmtValue } from "@/lib/esg/format";
 
 type ResOut = { resultId: string | null; value: number | null; unit: string; computable: boolean; note: string | null } | null;
@@ -18,7 +20,6 @@ type Board = {
   fy: string; priorFy: string; runId: string | null; companyName: string; kpis: Kpi[]; missions: Mission[]; missionsAsOfFy: string | null; missionRag: Record<Rag, number>; objectiveRag: Record<Rag, number>;
   closeReadiness: Close; assurance: { openQueries: number; answeredQueries: number; activeEngagements: number }; method: string;
 };
-type Fy = { fy: string; complete: boolean };
 
 export default function BoardDashboardPage() {
   return (
@@ -29,14 +30,8 @@ export default function BoardDashboardPage() {
 }
 
 function BoardDashboard() {
-  const fys = useEsg<Fy[]>("/fys");
-  const defaultFy = useMemo(() => {
-    const l = fys.data ?? [];
-    return [...l].reverse().find((f) => f.complete)?.fy ?? l[l.length - 1]?.fy ?? "";
-  }, [fys.data]);
-  const [fySel, setFy] = useState("");
-  const fy = fySel || defaultFy;
-  const data = useEsg<Board>(fy ? `/dashboard/board?fy=${encodeURIComponent(fy)}` : null);
+  const { fy, compare, fysState: fys } = usePeriod();
+  const data = useEsg<Board>(fy ? `/dashboard/board?${periodQuery({ fy, month: null }, { compare })}` : null);
 
   return (
     <div className="space-y-6">
@@ -44,7 +39,7 @@ function BoardDashboard() {
         title="Board dashboard"
         description="Missions on track, BRSR Core headline KPIs year on year, this month's close and open assurance queries — every figure links to its lineage."
         breadcrumbs={[{ label: "Board dashboard" }]}
-        action={(fys.data?.length ?? 0) > 0 ? <FySelect value={fy} options={(fys.data ?? []).map((f) => f.fy)} onChange={setFy} /> : undefined}
+        action={<CompareWith />}
       />
       <DataState state={fys} rows={6} empty={(l) => l.length === 0}>
         {() => (

@@ -4,14 +4,15 @@
 // sales) and the green-credit section for the top ten partners.
 
 import Link from "next/link";
-import { useState } from "react";
 import { AlertTriangle, Leaf } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RequirePerm } from "@/components/esg/esg-provider";
-import { DataState, EmptyState, FySelect, LineageValue, Section } from "@/components/esg/ui";
+import { DataState, EmptyState, LineageValue, Section } from "@/components/esg/ui";
 import { useEsg } from "@/lib/esg/api";
+import { YearsWithData } from "@/components/shell/period-control";
+import { usePeriod } from "@/lib/esg/period";
 import { count, fmtInrCompact } from "@/lib/esg/format";
 import { CountCard, QuestionnaireBadge } from "../parts";
 
@@ -35,16 +36,16 @@ export default function DisclosuresPage() {
 }
 
 function Disclosures() {
-  const [fy, setFy] = useState("");
-  const st = useEsg<Brsr>(`/value-chain/brsr${fy ? `?fy=${encodeURIComponent(fy)}` : ""}`);
+  const { fy } = usePeriod();
+  const st = useEsg<Brsr>(fy ? `/value-chain/brsr?fy=${encodeURIComponent(fy)}` : null);
   return (
     <div className="space-y-6">
       <PageHeader
         title="Value-chain disclosures"
         description="BRSR Core value-chain disclosures for partners at 2% or more of purchases or sales, built from their questionnaire responses, with the green-credit section for the top ten partners."
         breadcrumbs={[{ label: "Value-chain partners", href: "/value-chain" }, { label: "Value-chain disclosures" }]}
-        action={st.data?.fys?.length ? <FySelect value={fy || st.data.fy || ""} options={st.data.fys} onChange={setFy} /> : undefined}
       />
+      {st.data && <YearsWithData years={st.data.fys} what="value-chain partners" />}
       <DataState state={st} rows={8}>
         {(d) => (
           <>

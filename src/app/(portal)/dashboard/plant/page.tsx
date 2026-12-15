@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,8 +9,10 @@ import { Select, SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
-import { DataState, EmptyState, FySelect, KpiCard, SeverityBadge, StatusBadge } from "@/components/esg/ui";
+import { DataState, EmptyState, KpiCard, SeverityBadge, StatusBadge } from "@/components/esg/ui";
 import { useEsg } from "@/lib/esg/api";
+import { periodQuery, usePeriod } from "@/lib/esg/period";
+import { CompareWith } from "@/components/shell/period-control";
 import { fmtDate, fmtPct, fmtTick, fmtValue } from "@/lib/esg/format";
 
 type ResOut = { resultId: string | null; value: number | null; unit: string; computable: boolean; note: string | null } | null;
@@ -23,7 +25,6 @@ type Plant = {
   issues: { id: string; ruleCode: string; severity: string; month: string | null; monthLabel: string | null; metricCode: string | null; message: string }[];
   capas: { id: string; refNo: string; title: string; ownerName: string; dueDate: string; status: string; sourceKind: string }[];
 };
-type Fy = { fy: string; complete: boolean };
 
 export default function PlantDashboardPage() {
   return (
@@ -35,15 +36,9 @@ export default function PlantDashboardPage() {
 
 function PlantDashboard() {
   const { me } = useEsgMe();
-  const fys = useEsg<Fy[]>("/fys");
-  const defaultFy = useMemo(() => {
-    const l = fys.data ?? [];
-    return [...l].reverse().find((f) => f.complete)?.fy ?? l[l.length - 1]?.fy ?? "";
-  }, [fys.data]);
-  const [fySel, setFy] = useState("");
-  const fy = fySel || defaultFy;
+  const { fy, compare, fysState: fys } = usePeriod();
   const [plantId, setPlantId] = useState("");
-  const q = fy ? `/dashboard/plant?fy=${encodeURIComponent(fy)}${plantId ? `&plantId=${encodeURIComponent(plantId)}` : ""}` : null;
+  const q = fy ? `/dashboard/plant?${periodQuery({ fy, month: null }, { compare, plantId })}` : null;
   const data = useEsg<Plant>(q);
   const sites = data.data?.sites ?? me.sites.map((s) => ({ id: s.id, code: s.code, name: s.name }));
   const current = plantId || data.data?.site.id || "";
@@ -63,7 +58,7 @@ function PlantDashboard() {
                 ))}
               </Select>
             )}
-            {(fys.data?.length ?? 0) > 0 && <FySelect value={fy} options={(fys.data ?? []).map((f) => f.fy)} onChange={setFy} />}
+            <CompareWith />
           </div>
         }
       />

@@ -11,14 +11,14 @@ import { Select, SelectItem } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
-import { DataState, EmptyState, FySelect, LineageValue, Spinner } from "@/components/esg/ui";
+import { DataState, EmptyState, LineageValue, Spinner } from "@/components/esg/ui";
 import { esgDownload, useEsg } from "@/lib/esg/api";
+import { usePeriod } from "@/lib/esg/period";
 import { DisclosureHeader, FiguresTable, NarrativeBlock, RecalcBadge, type DisclosureRow, type FrameworkView, type NarrativeMeta } from "../_reporting/figures";
 
 type CoreFigure = { resultCode: string; label: string; unit: string; resultId: string | null; value: number | null; computable: boolean; note: string | null; recalculated: boolean };
 type CoreAttr = { attribute: number; title: string; figures: CoreFigure[]; status: "COMPLETE" | "PARTIAL" | "CANNOT_BE_COMPUTED" };
 type Brsr = FrameworkView & { sections: Record<string, DisclosureRow[]>; core: { fy: string; runId: string | null; attributes: CoreAttr[] }; fyLocked: boolean };
-type Fy = { fy: string; complete: boolean };
 
 const PRINCIPLES = ["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9"];
 const PRINCIPLE_TITLE: Record<string, string> = {
@@ -37,13 +37,7 @@ export default function BrsrPage() {
 function BrsrWorkspace() {
   const { has } = useEsgMe();
   const { toast } = useToast();
-  const fys = useEsg<Fy[]>("/fys");
-  const defaultFy = useMemo(() => {
-    const l = fys.data ?? [];
-    return [...l].reverse().find((f) => f.complete)?.fy ?? l[l.length - 1]?.fy ?? "";
-  }, [fys.data]);
-  const [fySel, setFy] = useState("");
-  const fy = fySel || defaultFy;
+  const { fy, fysState: fys } = usePeriod();
   const data = useEsg<Brsr>(fy ? `/brsr?fy=${encodeURIComponent(fy)}` : null);
   const narr = useEsg<NarrativeMeta[]>(fy ? `/narratives?fy=${encodeURIComponent(fy)}` : null);
   const settings = useEsg<{ xbrlTaxonomyVersion: string | null }>("/settings");
@@ -105,7 +99,6 @@ function BrsrWorkspace() {
         title="BRSR and BRSR Core"
         description="Business Responsibility & Sustainability Report assembled from the metric store. Every figure opens its lineage (records → factor versions → result) in one click."
         breadcrumbs={[{ label: "BRSR & BRSR Core" }]}
-        action={(fys.data?.length ?? 0) > 0 ? <FySelect value={fy} options={(fys.data ?? []).map((f) => f.fy)} onChange={setFy} /> : undefined}
       />
       <DataState state={fys} rows={8} empty={(l) => l.length === 0}>
         {() => (

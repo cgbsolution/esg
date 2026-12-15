@@ -1,35 +1,37 @@
 // The portal's map. Pages are grouped by the stage of the reporting year they
 // belong to; a stage disappears when the person can open none of its pages.
 
-export type NavPage = { href: string; label: string; perm: string | string[]; ai?: boolean; also?: string[] };
+/** What period a page is filtered by; see lib/esg/period.tsx. */
+export type PeriodKind = "month" | "year" | "any" | "none";
+export type NavPage = { href: string; label: string; perm: string | string[]; ai?: boolean; also?: string[]; period?: PeriodKind };
 export type NavStage = { key: string; label: string; pages: NavPage[]; home: string };
 
 export const STAGES: Omit<NavStage, "home">[] = [
-  { key: "overview", label: "Overview", pages: [{ href: "/", label: "Overview", perm: "ESG.READ" }] },
+  { key: "overview", label: "Overview", pages: [{ href: "/", label: "Overview", perm: "ESG.READ", period: "year" }] },
   {
     key: "collect", label: "Collect", pages: [
-      { href: "/tasks", label: "My entries", perm: "ESG.ENTER" },
+      { href: "/tasks", label: "My entries", perm: "ESG.ENTER", period: "month" },
       { href: "/review", label: "Review queue", perm: "ESG.CHECK" },
-      { href: "/close", label: "Close readiness", perm: "ESG.READ" },
-      { href: "/quality", label: "Data quality", perm: "ESG.READ" },
-      { href: "/migration", label: "Legacy import", perm: "ESG.IMPORT" },
+      { href: "/close", label: "Close readiness", perm: "ESG.READ", period: "month" },
+      { href: "/quality", label: "Data quality", perm: "ESG.READ", period: "any" },
+      { href: "/migration", label: "Legacy import", perm: "ESG.IMPORT", period: "year" },
     ],
   },
   {
     key: "measure", label: "Measure", pages: [
-      { href: "/calculations", label: "Calculations", perm: "ESG.READ", also: ["/lineage", "/records"] },
-      { href: "/scope3", label: "Scope 3", perm: "ESG.READ" },
+      { href: "/calculations", label: "Calculations", perm: "ESG.READ", also: ["/lineage", "/records"], period: "year" },
+      { href: "/scope3", label: "Scope 3", perm: "ESG.READ", period: "year" },
       { href: "/factors", label: "Factor library", perm: "ESG.READ" },
       { href: "/periods", label: "Periods and restatements", perm: "ESG.READ", also: ["/restatements"] },
     ],
   },
   {
     key: "report", label: "Report", pages: [
-      { href: "/brsr", label: "BRSR", perm: "ESG.READ" },
-      { href: "/frameworks", label: "Frameworks", perm: "ESG.READ" },
+      { href: "/brsr", label: "BRSR", perm: "ESG.READ", period: "year" },
+      { href: "/frameworks", label: "Frameworks", perm: "ESG.READ", period: "year" },
       { href: "/materiality", label: "Materiality", perm: "ESG.STRATEGY" },
       { href: "/assurance", label: "Assurance", perm: "ESG.ASSURANCE_MANAGE" },
-      { href: "/copilot", label: "Copilot", perm: "ESG.COPILOT", ai: true },
+      { href: "/copilot", label: "Copilot", perm: "ESG.COPILOT", ai: true, period: "year" },
     ],
   },
   {
@@ -41,15 +43,15 @@ export const STAGES: Omit<NavStage, "home">[] = [
   },
   {
     key: "value-chain", label: "Value chain", pages: [
-      { href: "/value-chain", label: "Partners", perm: "ESG.VALUE_CHAIN" },
-      { href: "/value-chain/disclosures", label: "Disclosures", perm: "ESG.VALUE_CHAIN" },
+      { href: "/value-chain", label: "Partners", perm: "ESG.VALUE_CHAIN", period: "year" },
+      { href: "/value-chain/disclosures", label: "Disclosures", perm: "ESG.VALUE_CHAIN", period: "year" },
     ],
   },
   {
     key: "board", label: "Board", pages: [
-      { href: "/dashboard", label: "Board dashboard", perm: ["ESG.EXEC", "ESG.READ"] },
-      { href: "/dashboard/plant", label: "Site dashboard", perm: ["ESG.EXEC", "ESG.READ"] },
-      { href: "/benchmarks", label: "Peer benchmarks", perm: "ESG.BENCHMARK" },
+      { href: "/dashboard", label: "Board dashboard", perm: ["ESG.EXEC", "ESG.READ"], period: "year" },
+      { href: "/dashboard/plant", label: "Site dashboard", perm: ["ESG.EXEC", "ESG.READ"], period: "year" },
+      { href: "/benchmarks", label: "Peer benchmarks", perm: "ESG.BENCHMARK", period: "year" },
     ],
   },
   { key: "assessor", label: "Assessor workspace", pages: [{ href: "/assessor", label: "Assessor workspace", perm: "ESG.ASSURE", also: ["/lineage", "/records"] }] },

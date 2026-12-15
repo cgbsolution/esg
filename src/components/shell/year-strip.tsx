@@ -1,7 +1,7 @@
 "use client";
 
 // The reporting year as twelve months, each showing whether it is still open,
-// in review, locked or restated. Small in the shell, large on the overview.
+// in review, locked or restated, on the overview.
 
 import Link from "next/link";
 import { fmtMonth } from "@/lib/esg/format";
@@ -31,34 +31,7 @@ export function workingYear(periods: Period[]): { fy: string; months: YearMonth[
   return { fy: anchor.fy, months };
 }
 
-const say = (m: YearMonth) =>
-  `${fmtMonth(m.month)}: ${(STATE_LABEL[m.state] ?? m.state).toLowerCase()}${m.period?.openBlockers ? `, ${m.period.openBlockers} blocker${m.period.openBlockers === 1 ? "" : "s"}` : ""}`;
 const hrefOf = (m: YearMonth) => (CLOSED.has(m.state) ? "/periods" : `/close?month=${m.month}`);
-
-export function YearStripSmall({ periods }: { periods: Period[] }) {
-  const y = workingYear(periods);
-  if (!y) return null;
-  return (
-    <nav aria-label={`Reporting year ${y.fy}`} className="flex items-center gap-2.5" data-testid="year-strip">
-      <span className="text-[13px] font-semibold text-slate-700">{y.fy}</span>
-      <ol className="flex gap-[3px]">
-        {y.months.map((m) => {
-          const cls = "mo grid h-6 w-[22px] place-items-center rounded-sm text-[11px] font-semibold leading-none";
-          const initial = fmtMonth(m.month)[0];
-          return (
-            <li key={m.month}>
-              {m.period ? (
-                <Link href={hrefOf(m)} className={cls} data-state={m.state} title={say(m)} aria-label={say(m)}>{initial}</Link>
-              ) : (
-                <span className={cls} data-state="FUTURE" title={say(m)} aria-label={say(m)} role="img">{initial}</span>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-    </nav>
-  );
-}
 
 export function YearStripLarge({ periods }: { periods: Period[] }) {
   const y = workingYear(periods);

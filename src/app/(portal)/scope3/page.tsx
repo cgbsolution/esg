@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -8,14 +8,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RequirePerm } from "@/components/esg/esg-provider";
-import { DataState, EmptyState, FySelect, LineageValue } from "@/components/esg/ui";
+import { DataState, EmptyState, LineageValue } from "@/components/esg/ui";
 import { useEsg } from "@/lib/esg/api";
+import { usePeriod } from "@/lib/esg/period";
 import { fmtInr, fmtTick, groupIn } from "@/lib/esg/format";
 
 type Cat = { code: string; category: number; label: string; resultId: string | null; value: number | null; computable: boolean; method: string; methodText: string; dqScore: number | null; note: string | null };
 type Override = { partnerId: string; code: string; name: string; category: string; scope3Category: number | null; spendInr: number; tco2e: number };
 type Resp = { fy: string; runId: string | null; categories: Cat[]; total: { value: number | null; resultId: string; note: string | null; computable: boolean } | null; dqScale: string; supplierOverrides: Override[] };
-type Fy = { fy: string; complete: boolean };
 
 const METHOD_LABEL: Record<string, string> = {
   "SPEND_BASED + SUPPLIER_SPECIFIC": "Spend-based + supplier-specific",
@@ -42,13 +42,7 @@ export default function Scope3Page() {
 }
 
 function Scope3() {
-  const fys = useEsg<Fy[]>("/fys");
-  const defaultFy = useMemo(() => {
-    const l = fys.data ?? [];
-    return [...l].reverse().find((f) => f.complete)?.fy ?? l[l.length - 1]?.fy ?? "";
-  }, [fys.data]);
-  const [fySel, setFy] = useState("");
-  const fy = fySel || defaultFy;
+  const { fy, fysState: fys } = usePeriod();
   const data = useEsg<Resp>(fy ? `/scope3?fy=${encodeURIComponent(fy)}` : null);
 
   return (
@@ -57,7 +51,6 @@ function Scope3() {
         title="Scope 3 emissions"
         description="Eight upstream and downstream categories, each with its calculation method, a data-quality score and the method disclosure text. Supplier-specific totals from the supplier portal replace spend-based estimates."
         breadcrumbs={[{ label: "Scope 3" }]}
-        action={(fys.data?.length ?? 0) > 0 ? <FySelect value={fy} options={(fys.data ?? []).map((f) => f.fy)} onChange={setFy} /> : undefined}
       />
       <DataState state={fys} rows={6} empty={(l) => l.length === 0}>
         {() => (

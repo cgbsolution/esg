@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/esg/ui";
+import { groupIn } from "@/lib/esg/format";
 
 export const CATEGORY_LABEL: Record<string, string> = {
   FABRIC_MILL: "Fabric mill", YARN: "Yarn", ELASTIC_TRIMS: "Elastics & trims", PACKAGING: "Packaging", LOGISTICS: "Logistics",
@@ -64,7 +65,7 @@ export function CountCard({ label, value, unit, sub, tone, testId }: {
     <div data-testid={testId} className="h-full border-t-2 border-slate-900 pt-2.5">
       <p className="text-[13px] font-medium leading-snug text-slate-600">{label}</p>
       <p className="mt-1.5 text-[25px] font-bold leading-tight tracking-[-0.02em] tabular-nums text-slate-900">
-        {value.toLocaleString("en-IN")}
+        {groupIn(value)}
         {unit && <span className="ml-1.5 text-sm font-normal text-slate-500">{value === 1 ? unit.replace(/^(partner|line|certificate|result|site|action|answer)s$/, "$1") : unit}</span>}
       </p>
       {sub && <div className={`mt-1.5 text-[13px] leading-snug ${tone === "good" ? "text-emerald-700" : tone === "bad" ? "text-rose-700" : "text-slate-500"}`}>{sub}</div>}

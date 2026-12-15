@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
-export type DemoAccount = { email: string; name: string; role: string; does: string };
+export type DemoAccount = { email: string; name: string; role: string; does: string; company?: string };
 
 const ERRORS: Record<string, string> = {
   expired: "Your session has ended. Sign in again to carry on where you were.",
@@ -17,6 +17,13 @@ const ERRORS: Record<string, string> = {
   wait: "Too many failed attempts. Wait a few minutes, then try again.",
   offline: "The ESG service cannot be reached. Check that the API is running, then try again.",
 };
+
+/** Accounts per company, in the order the companies first appear. */
+function groups(accounts: DemoAccount[]): [string, DemoAccount[]][] {
+  const by = new Map<string, DemoAccount[]>();
+  for (const a of accounts) by.set(a.company ?? "", [...(by.get(a.company ?? "") ?? []), a]);
+  return [...by.entries()];
+}
 
 export function SignInForm({ accounts, next, errorCode }: { accounts: DemoAccount[]; next: string | null; errorCode?: string }) {
   const [email, setEmail] = useState("");
@@ -62,9 +69,12 @@ export function SignInForm({ accounts, next, errorCode }: { accounts: DemoAccoun
       {accounts.length > 0 && (
         <section className="mt-12" data-testid="demo-accounts">
           <h2 className="text-base font-bold">Demonstration roles</h2>
-          <p className="mt-0.5 text-sm text-slate-600">Choose a role to fill in its email. The people and the company are fictional.</p>
-          <ul className="mt-3 border-t-[1.5px] border-slate-900">
-            {accounts.map((a) => (
+          <p className="mt-0.5 text-sm text-slate-600">Choose a role to fill in its email. The people are fictional, and so are the figures.</p>
+          {groups(accounts).map(([company, list]) => (
+          <div key={company} className="mt-5" data-testid="demo-company">
+          {company && <h3 className="text-sm font-semibold text-slate-700">{company}</h3>}
+          <ul className="mt-2 border-t-[1.5px] border-slate-900">
+            {list.map((a) => (
               <li key={a.email} className="border-b border-slate-300">
                 <button type="button" onClick={() => { setEmail(a.email); setError(null); pw.current?.focus(); }} aria-pressed={email === a.email}
                   className={cn("grid w-full gap-x-4 px-2 py-2.5 text-left hover:bg-white sm:grid-cols-[minmax(0,210px)_1fr]", email === a.email && "bg-white shadow-[inset_3px_0_0_#164c40]")}>
@@ -74,6 +84,8 @@ export function SignInForm({ accounts, next, errorCode }: { accounts: DemoAccoun
               </li>
             ))}
           </ul>
+          </div>
+          ))}
         </section>
       )}
     </>

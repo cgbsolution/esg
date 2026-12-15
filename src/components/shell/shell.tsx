@@ -1,7 +1,7 @@
 "use client";
 
 // The frame around every signed-in page: stages of the reporting year across
-// the top, the pages of the current stage below, and the year itself on the right.
+// the top, the reporting period on the right, and the pages of the current stage below.
 
 import { ChevronDown, LogOut, Menu, SlidersHorizontal, X } from "lucide-react";
 import * as DialogP from "@radix-ui/react-dialog";
@@ -10,12 +10,12 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { useEsgMe } from "@/components/esg/esg-provider";
-import { useEsg } from "@/lib/esg/api";
 import { roleLabel } from "@/lib/esg/format";
+import { withoutPeriod } from "@/lib/esg/period";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "./brand";
 import { locate, stagesFor } from "./nav";
-import { YearStripSmall, type Period } from "./year-strip";
+import { PeriodControl } from "./period-control";
 
 async function signOut() {
   await fetch("/api/session/logout", { method: "POST" }).catch(() => undefined);
@@ -25,25 +25,25 @@ async function signOut() {
 export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   // Pages read their filters from the address when they open, so a link to the
-  // same page with other filters has to open it afresh.
-  const filters = useSearchParams().toString();
-  const { me, has } = useEsgMe();
+  // same page with other filters has to open it afresh. The period is not one of
+  // them: pages follow it live, so changing it keeps the page and its state.
+  const filters = withoutPeriod(useSearchParams().toString());
+  const { me, has, reload } = useEsgMe();
   const [open, setOpen] = useState(false);
   const stages = stagesFor(has, me.aiEnabled);
   const { stage, page } = locate(stages, path);
   const home = stages[0]?.home ?? "/";
 
-  const periods = useEsg<Period[]>(has("ESG.READ") ? "/periods" : null);
-  // Locking or reopening a month happens on another page, so look again on arrival.
-  // This must run on arrival only: run on every render, it would close the menu as it opens.
+  // Locking or reopening a month happens on another page, so the period list is
+  // read again on arrival. This must run on arrival only: run on every render, it
+  // would close the menu as it opens.
   const seen = useRef(path);
-  const reloadPeriods = periods.reload;
   useEffect(() => {
     if (seen.current === path) return;
     seen.current = path;
     setOpen(false);
-    reloadPeriods();
-  }, [path, reloadPeriods]);
+    reload();
+  }, [path, reload]);
 
   const subPages = stage && stage.pages.length > 1 ? stage.pages : [];
 
@@ -56,7 +56,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <Menu className="h-5 w-5" />
           </button>
           <Link href={home} className="flex min-w-0 items-center gap-2.5 xl:mr-6" data-testid="brand">
-            <BrandMark className="shrink-0" />
+            {me.logoUrl ? <img src={me.logoUrl} alt="" className="h-8 w-8 shrink-0 rounded object-contain" /> : <BrandMark className="shrink-0" />}
             <span className="min-w-0 leading-tight">
               <span className="block text-[15px] font-bold tracking-[-0.01em]">ESG Portal</span>
               <span className="block truncate text-xs text-slate-500">{me.companyName}</span>
@@ -73,7 +73,8 @@ export function Shell({ children }: { children: ReactNode }) {
               );
             })}
           </nav>
-          <div className="ml-auto flex items-center">
+          <div className="ml-auto flex items-center gap-3">
+            <PeriodControl className="hidden md:flex" />
             <MenuP.Root>
               <MenuP.Trigger className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-slate-100" data-testid="user-menu">
                 <span className="hidden leading-tight sm:block">
@@ -104,8 +105,9 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      {(subPages.length > 0 || (periods.data?.length ?? 0) > 0) && (
-        <div data-shell-chrome className={cn("border-b border-slate-300 bg-slate-100", subPages.length === 0 && "hidden xl:block")}>
+      <div data-shell-chrome className="border-b border-slate-300 bg-slate-100 px-4 py-2 empty:hidden md:hidden"><PeriodControl idPrefix="period-m" className="w-full" /></div>
+      {subPages.length > 0 && (
+        <div data-shell-chrome className="border-b border-slate-300 bg-slate-100">
           <div className="mx-auto flex min-h-[46px] max-w-[1440px] items-center gap-6 px-4 lg:px-8">
             <nav aria-label={stage?.label} className="-mx-2 flex min-w-0 flex-1 gap-1 overflow-x-auto py-1.5" data-testid="page-nav">
               {subPages.map((p) => {
@@ -118,7 +120,6 @@ export function Shell({ children }: { children: ReactNode }) {
                 );
               })}
             </nav>
-            {periods.data && <div className="hidden shrink-0 lg:block"><YearStripSmall periods={periods.data} /></div>}
           </div>
         </div>
       )}

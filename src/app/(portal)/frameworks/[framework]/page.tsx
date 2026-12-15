@@ -2,17 +2,17 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Info } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { RequirePerm } from "@/components/esg/esg-provider";
-import { CoverageBadge, DataState, FySelect } from "@/components/esg/ui";
+import { CoverageBadge, DataState } from "@/components/esg/ui";
 import { useEsg } from "@/lib/esg/api";
+import { usePeriod } from "@/lib/esg/period";
 import { DisclosureHeader, FiguresTable, NarrativeBlock, type FrameworkView, type NarrativeMeta } from "../../_reporting/figures";
 
-type Fy = { fy: string; complete: boolean };
 
 export default function FrameworkDetailPage() {
   return (
@@ -25,13 +25,7 @@ export default function FrameworkDetailPage() {
 function FrameworkDetail() {
   const params = useParams<{ framework: string }>();
   const fw = decodeURIComponent(String(params.framework ?? ""));
-  const fys = useEsg<Fy[]>("/fys");
-  const defaultFy = useMemo(() => {
-    const l = fys.data ?? [];
-    return [...l].reverse().find((f) => f.complete)?.fy ?? l[l.length - 1]?.fy ?? "";
-  }, [fys.data]);
-  const [fySel, setFy] = useState("");
-  const fy = fySel || defaultFy;
+  const { fy, fysState: fys } = usePeriod();
   const data = useEsg<FrameworkView>(fy ? `/frameworks/${encodeURIComponent(fw)}?fy=${encodeURIComponent(fy)}` : null);
   const narr = useEsg<NarrativeMeta[]>(fy ? `/narratives?fy=${encodeURIComponent(fy)}` : null);
   const narrBySlot = useMemo(() => Object.fromEntries((narr.data ?? []).map((n) => [n.slotKey, n])), [narr.data]);
@@ -43,7 +37,6 @@ function FrameworkDetail() {
         title={label}
         description="Disclosures of this framework mapped to the shared metric store, with comparatives. Narratives are read-only here — edit them in the BRSR workspace."
         breadcrumbs={[{ label: "Frameworks", href: "/frameworks" }, { label: label }]}
-        action={(fys.data?.length ?? 0) > 0 ? <FySelect value={fy} options={(fys.data ?? []).map((f) => f.fy)} onChange={setFy} /> : undefined}
       />
       <DataState state={fys} rows={6} empty={(l) => l.length === 0}>
         {() => (

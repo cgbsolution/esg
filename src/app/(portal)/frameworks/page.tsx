@@ -1,19 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+
 import { ArrowRight, Info } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RequirePerm } from "@/components/esg/esg-provider";
-import { DataState, FySelect } from "@/components/esg/ui";
+import { DataState } from "@/components/esg/ui";
 import { useEsg } from "@/lib/esg/api";
+import { usePeriod } from "@/lib/esg/period";
 
 type Fw = { framework: string; label: string; fy: string; total: number; full: number; partial: number; notCovered: number };
 type Resp = { fy: string; runId: string | null; frameworks: Fw[] };
-type Fy = { fy: string; complete: boolean };
 
 export default function FrameworksPage() {
   return (
@@ -42,13 +42,7 @@ function CoverageBar({ full, partial, notCovered, testId }: { full: number; part
 }
 
 function Frameworks() {
-  const fys = useEsg<Fy[]>("/fys");
-  const defaultFy = useMemo(() => {
-    const l = fys.data ?? [];
-    return [...l].reverse().find((f) => f.complete)?.fy ?? l[l.length - 1]?.fy ?? "";
-  }, [fys.data]);
-  const [fySel, setFy] = useState("");
-  const fy = fySel || defaultFy;
+  const { fy, fysState: fys } = usePeriod();
   const data = useEsg<Resp>(fy ? `/frameworks?fy=${encodeURIComponent(fy)}` : null);
 
   return (
@@ -57,7 +51,6 @@ function Frameworks() {
         title="Frameworks"
         description="BRSR, BRSR Core, GRI, SASB, IFRS S2 / TCFD, CDP and ESRS E1 — all mapped onto one metric store. Coverage shows how much of each framework the data already answers."
         breadcrumbs={[{ label: "Framework views" }]}
-        action={(fys.data?.length ?? 0) > 0 ? <FySelect value={fy} options={(fys.data ?? []).map((f) => f.fy)} onChange={setFy} /> : undefined}
       />
       <DataState state={fys} rows={6} empty={(l) => l.length === 0}>
         {() => (

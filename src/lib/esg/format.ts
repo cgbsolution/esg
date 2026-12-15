@@ -1,20 +1,36 @@
-// ESG display formatting: INR with Indian digit grouping, DD-MMM-YYYY dates,
-// "FY 2025-26" labels, and values always shown with their unit.
+// The one place figures and dates become text on the web, mirroring the API's
+// formatting.py: Indian digit grouping (lakh, crore), INR, DD-MMM-YYYY dates in
+// Asia/Kolkata, "FY 2025-26" labels, and the company's display decimals (tiles 2,
+// intensities 2, LTIFR 2, percentages 1). Rounding here is for display only;
+// storage, lineage and exports keep full precision. Do not call toLocaleString
+// elsewhere: use these helpers.
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+const IST_MS = 330 * 60_000;
+
+/** Calendar parts of an instant as seen in India, whatever the viewer's own time zone. */
+function ist(iso: string): { y: number; m: number; d: number; hh: number; mm: number } | null {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+    const [y, m, d] = iso.split("-").map(Number);
+    return { y, m: m - 1, d, hh: 0, mm: 0 };
+  }
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return null;
+  const s = new Date(t + IST_MS);
+  return { y: s.getUTCFullYear(), m: s.getUTCMonth(), d: s.getUTCDate(), hh: s.getUTCHours(), mm: s.getUTCMinutes() };
+}
+
 export function fmtDate(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  const d = new Date(iso.length === 10 ? `${iso}T00:00:00` : iso);
-  if (Number.isNaN(d.getTime())) return "—";
-  return `${String(d.getDate()).padStart(2, "0")}-${MONTHS[d.getMonth()]}-${d.getFullYear()}`;
+  const p = iso ? ist(iso) : null;
+  if (!p) return "—";
+  return `${String(p.d).padStart(2, "0")}-${MONTHS[p.m]}-${p.y}`;
 }
 
 export function fmtDateTime(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "—";
-  return `${fmtDate(iso)} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  const p = iso ? ist(iso) : null;
+  if (!p) return "—";
+  return `${fmtDate(iso)} ${String(p.hh).padStart(2, "0")}:${String(p.mm).padStart(2, "0")} IST`;
 }
 
 export function fmtMonth(iso: string | null | undefined): string {
@@ -23,9 +39,68 @@ export function fmtMonth(iso: string | null | undefined): string {
   return `${MONTHS[Number(m) - 1]} ${y}`;
 }
 
-/** Indian digit grouping (12,34,56,789) for any number. */
+// ── numbers ─────────────────────────────────────────────────────────────────
+export type DisplayRules = { tile: number; intensity: number; ltifr: number; percent: number; count: number; currency: number };
+export const DISPLAY_DEFAULTS: DisplayRules = { tile: 2, intensity: 2, ltifr: 2, percent: 1, count: 0, currency: 0 };
+let RULES: DisplayRules = DISPLAY_DEFAULTS;
+
+/** Set once from /me so every screen uses the company's display decimals. */
+export function setDisplayRules(r: Partial<DisplayRules> | null | undefined) {
+  RULES = { ...DISPLAY_DEFAULTS, ...(r ?? {}) };
+}
+
+function groupDigits(digits: string): string {
+  if (digits.length <= 3) return digits;
+  let head = digits.slice(0, -3);
+  const parts = [digits.slice(-3)];
+  while (head.length > 2) {
+    parts.unshift(head.slice(-2));
+    head = head.slice(0, -2);
+  }
+  if (head) parts.unshift(head);
+  return parts.join(",");
+}
+
+/** |n| rounded half away from zero at `decimals`, as the API does (Decimal ROUND_HALF_UP). */
+function fixedAbs(n: number, decimals: number): string {
+  const f = 10 ** decimals;
+  const a = Math.abs(n);
+  return (Math.round(a * f * (1 + Number.EPSILON)) / f).toFixed(decimals);
+}
+
+/** Indian digit grouping (12,34,56,789) with exactly `decimals` decimals. */
 export function groupIn(n: number, decimals = 0): string {
-  return n.toLocaleString("en-IN", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  const abs = fixedAbs(n, decimals);
+  const [whole, frac] = abs.split(".");
+  const neg = n < 0 && Number(abs) !== 0;
+  return `${neg ? "-" : ""}${groupDigits(whole)}${frac ? `.${frac}` : ""}`;
+}
+
+/** Grouped with at most `decimals` decimals, trailing zeros dropped. */
+export function groupTrim(n: number, decimals = 2): string {
+  const s = groupIn(n, decimals);
+  return s.includes(".") ? s.replace(/\.?0+$/, "") : s;
+}
+
+export type FigureKind = keyof DisplayRules;
+
+export function kindOf(code?: string | null, unit?: string | null): FigureKind {
+  if (code === "LTIFR") return "ltifr";
+  if (unit === "%") return "percent";
+  if (unit === "INR") return "currency";
+  if (unit === "count" || unit === "pcs" || unit === "nos") return "count";
+  return unit && unit.includes("/") ? "intensity" : "tile";
+}
+
+/** A figure's number under the display rules: tiles of 1,000 or more lose their decimals;
+ *  a non-zero value too small to show reads "under 0.01" rather than a misleading 0. */
+export function fmtFigureNumber(n: number, unit?: string | null, code?: string | null): string {
+  const kind = kindOf(code, unit);
+  let dp = RULES[kind];
+  if (kind === "tile" && Math.abs(n) >= 1000) dp = 0;
+  const floor = 10 ** -dp;
+  if (n !== 0 && dp > 0 && Math.abs(n) < floor / 2) return `${n < 0 ? "-" : ""}under ${floor.toFixed(dp)}`;
+  return kind === "ltifr" || kind === "percent" ? groupIn(n, dp) : groupTrim(n, dp);
 }
 
 export function fmtInr(n: number | null | undefined, decimals = 0): string {
@@ -36,34 +111,31 @@ export function fmtInr(n: number | null | undefined, decimals = 0): string {
 /** Compact INR: ₹4,812 crore / ₹12.5 lakh. */
 export function fmtInrCompact(n: number | null | undefined): string {
   if (n === null || n === undefined) return "—";
-  if (Math.abs(n) >= 1e7) return `₹${groupIn(n / 1e7, 1)} crore`;
-  if (Math.abs(n) >= 1e5) return `₹${groupIn(n / 1e5, 1)} lakh`;
+  if (Math.abs(n) >= 1e7) return `₹${groupTrim(n / 1e7, 2)} crore`;
+  if (Math.abs(n) >= 1e5) return `₹${groupTrim(n / 1e5, 2)} lakh`;
   return fmtInr(n);
 }
 
-export function fmtNum(n: number | null | undefined, unit?: string | null): string {
+export function fmtNum(n: number | null | undefined, unit?: string | null, code?: string | null): string {
   if (n === null || n === undefined || Number.isNaN(n)) return "—";
   if (unit === "INR") return fmtInrCompact(n);
-  if (unit === "%") return (n + 0).toLocaleString("en-IN", { maximumFractionDigits: Math.abs(n) < 1 ? 2 : 1 });
-  if (unit === "count") return groupIn(n);
-  const abs = Math.abs(n);
-  const decimals = abs >= 1000 ? 0 : abs >= 100 ? 1 : abs >= 1 ? 2 : abs === 0 ? 0 : 4;
-  return groupIn(n, decimals);
+  return fmtFigureNumber(n, unit, code);
 }
 
-/** A value with its unit, or the explicit "cannot be computed". */
-export function fmtValue(n: number | null | undefined, unit?: string | null, computable = true): string {
+/** A value with its unit, or the explicit "cannot be computed". Pass the metric code so LTIFR gets its own rule. */
+export function fmtValue(n: number | null | undefined, unit?: string | null, computable = true, code?: string | null): string {
   if (!computable || n === null || n === undefined) return "Cannot be computed";
   if (unit === "INR") return fmtInrCompact(n);
-  if (unit === "count") return fmtNum(n, unit);
-  return unit === "%" ? `${fmtNum(n, unit)}%` : unit ? `${fmtNum(n, unit)} ${unit}` : fmtNum(n);
+  const s = fmtNum(n, unit, code);
+  if (unit === "count" || unit === "nos" || !unit) return s;
+  return unit === "%" ? `${s}%` : `${s} ${unit}`;
 }
 
 export function fmtPct(n: number | null | undefined, digits = 1): string {
   if (n === null || n === undefined) return "—";
   const floor = 10 ** -digits;
   if (n !== 0 && Math.abs(n) < floor / 2) return `${n > 0 ? "under +" : "under -"}${floor}%`;
-  return `${n > 0 ? "+" : ""}${n.toFixed(digits)}%`;
+  return `${n > 0 ? "+" : ""}${groupIn(n, digits)}%`;
 }
 
 /** "1 partner", "1,204 partners". Pass the plural when adding an s is wrong. */
@@ -75,7 +147,7 @@ export function count(n: number, one: string, many = `${one}s`): string {
 export function fmtTick(v: number | string): string {
   const n = Number(v);
   const a = Math.abs(n);
-  return n.toLocaleString("en-IN", { maximumFractionDigits: a >= 100 || a === 0 ? 0 : a >= 10 ? 1 : 2 });
+  return groupTrim(n, a >= 100 || a === 0 ? 0 : a >= 10 ? 1 : 2);
 }
 
 export function shortHash(h: string | null | undefined): string {

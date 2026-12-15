@@ -20,7 +20,7 @@ import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
 import { ErrorState, LoadingState, SourceBadge } from "@/components/esg/ui";
 import { ActionError, useAction } from "@/components/esg/core";
 import { esgDownload, useEsg } from "@/lib/esg/api";
-import { fmtDate, fmtDateTime, fmtMonth, fmtValue, shortHash } from "@/lib/esg/format";
+import { fmtDate, fmtDateTime, fmtMonth, fmtValue, groupIn, shortHash } from "@/lib/esg/format";
 
 type Rec = {
   id: string; siteCode: string | null; siteName: string | null; periodMonth: string; metricCode: string; metricName: string; value: number; unit: string;
@@ -120,7 +120,7 @@ function LineageView() {
 
           <Card>
             <CardHeader className="flex flex-col gap-2 space-y-0 pb-2 sm:flex-row sm:items-center sm:justify-between">
-              <div><CardTitle className="text-base">Source records</CardTitle><CardDescription className="mt-1" data-testid="lineage-record-count">{d.recordCount.toLocaleString("en-IN")} approved ledger rows{d.records.length < d.recordCount ? ` (first ${d.records.length.toLocaleString("en-IN")} shown)` : ""}</CardDescription></div>
+              <div><CardTitle className="text-base">Source records</CardTitle><CardDescription className="mt-1" data-testid="lineage-record-count">{groupIn(d.recordCount)} approved ledger rows{d.records.length < d.recordCount ? ` (first ${groupIn(d.records.length)} shown)` : ""}</CardDescription></div>
               <div className="flex items-center gap-2 text-sm">
                 <Select aria-label="Rows per page" value={size} onValueChange={(v) => { setSize(v); setPage(0); }} className="w-28">
                   {["25", "50", "100", "250"].map((s) => <SelectItem key={s} value={s}>{s} / page</SelectItem>)}

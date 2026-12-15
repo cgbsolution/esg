@@ -6,7 +6,7 @@
 import { ArrowDownRight, ArrowRight, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect } from "react";
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 import { YearStripLarge, workingYear, type Period } from "@/components/shell/year-strip";
 import { PageHeader } from "@/components/page-header";
@@ -15,8 +15,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useEsgMe } from "@/components/esg/esg-provider";
 import { type Mission, type Rag, RAG_LABEL } from "@/components/esg/missions";
-import { DataState, FySelect, LineageValue, LoadingState } from "@/components/esg/ui";
+import { DataState, LineageValue, LoadingState } from "@/components/esg/ui";
+import { CompareWith } from "@/components/shell/period-control";
 import { useEsg, type EsgState } from "@/lib/esg/api";
+import { periodQuery, usePeriod } from "@/lib/esg/period";
 import { fmtNum, fmtPct, fmtTick } from "@/lib/esg/format";
 import { cn } from "@/lib/utils";
 
@@ -26,7 +28,6 @@ type Board = {
   kpis: { code: string; label: string; unit: string; betterWhen: string; current: Res; prior: Res; yoyPct: number | null; trend: string | null }[];
   missions: Mission[];
 };
-type Fy = { fy: string; complete: boolean };
 type Close = { label: string; fy: string; periodStatus: string; completenessPct: number; openBlockers: number; openWarnings: number; canLock: boolean; sites: { blockers: number; warnings: number }[] };
 type Target = {
   target: { baseYear: string; nearTermYear: string; nearTermReductionPct: number }; nearTerm: { year: number; target: number };
@@ -43,14 +44,8 @@ export default function OverviewPage() {
 
   const close = useEsg<Close>(canRead ? "/close-readiness" : null);
   const periods = useEsg<Period[]>(canRead ? "/periods" : null);
-  const fys = useEsg<Fy[]>(canRead ? "/fys" : null);
-  const [pick, setPick] = useState("");
-  const latest = useMemo(() => {
-    const l = fys.data ?? [];
-    return [...l].reverse().find((f) => f.complete)?.fy ?? l[l.length - 1]?.fy ?? "";
-  }, [fys.data]);
-  const fy = pick || latest;
-  const board = useEsg<Board>(fy ? `/dashboard/board?fy=${encodeURIComponent(fy)}` : null);
+  const { fy, compare } = usePeriod();
+  const board = useEsg<Board>(fy && canRead ? `/dashboard/board?${periodQuery({ fy, month: null }, { compare })}` : null);
   if (!canRead) return <LoadingState rows={4} />;
 
   const year = periods.data ? workingYear(periods.data) : null;
@@ -64,7 +59,7 @@ export default function OverviewPage() {
       </section>
 
       <div className="grid gap-x-12 gap-y-11 xl:grid-cols-12">
-        <div className="xl:col-span-8"><Figures fys={fys} fy={fy} onPick={setPick} board={board} /></div>
+        <div className="xl:col-span-8"><Figures board={board} /></div>
         <div className="space-y-11 xl:col-span-4">
           <Waiting close={close.data} />
           <Missions board={board.data} />
@@ -148,11 +143,12 @@ function Waiting({ close }: { close: Close | null }) {
 }
 
 // ── figures and missions ────────────────────────────────────────────────────
-function Figures({ fys, fy, onPick, board }: { fys: EsgState<Fy[]>; fy: string; onPick: (fy: string) => void; board: EsgState<Board> }) {
+function Figures({ board }: { board: EsgState<Board> }) {
+  const { fy } = usePeriod();
   return (
     <section data-testid="headline-figures">
-        <H2 aside={fy ? <FySelect value={fy} options={(fys.data ?? []).map((f) => f.fy)} onChange={onPick} /> : undefined}>Headline figures</H2>
-        <DataState state={fys.error ? { ...board, error: fys.error, reload: fys.reload } : board} rows={8}>
+        <H2 aside={<CompareWith />}>Headline figures{fy ? ` · ${fy}` : ""}</H2>
+        <DataState state={board} rows={8}>
           {(b) => (
               <Table>
                 <TableHeader>

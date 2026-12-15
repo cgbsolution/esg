@@ -4,7 +4,7 @@
 // map columns (saved templates) → validation report → import as
 // sourceType=IMPORT → reconcile against the previously filed BRSR.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, CheckCircle2, FileSpreadsheet, History, Upload } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -15,9 +15,11 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RequirePerm } from "@/components/esg/esg-provider";
-import { DataState, EmptyState, FySelect, LineageValue, Section, Spinner, StatusBadge } from "@/components/esg/ui";
+import { DataState, EmptyState, LineageValue, Section, Spinner, StatusBadge } from "@/components/esg/ui";
 import { EsgApiError, esgApi, esgUpload, useEsg } from "@/lib/esg/api";
-import { count, fmtDateTime, fmtPct, fmtValue } from "@/lib/esg/format";
+import { YearsWithData } from "@/components/shell/period-control";
+import { usePeriod } from "@/lib/esg/period";
+import { count, fmtDateTime, fmtPct, fmtValue, groupIn } from "@/lib/esg/format";
 import { Field, Steps } from "../_assurance/shared";
 
 type Batch = {
@@ -65,8 +67,8 @@ function stepFor(b: Batch | null): number {
 
 function MigrationInner() {
   const [batch, setBatch] = useState<Batch | null>(null);
+  const { setFy: setReconFy } = usePeriod();
   const [step, setStep] = useState(0);
-  const [reconFy, setReconFy] = useState("");
   const batches = useEsg<Batch[]>("/migration/batches");
 
   const openBatch = async (id: string) => {
@@ -106,7 +108,7 @@ function MigrationInner() {
       {step === 3 && batch && (
         <ImportStep batch={batch} onImported={(b, fy) => { setBatch(b); if (fy) setReconFy(fy); batches.reload(); }} onNext={() => setStep(4)} />
       )}
-      {step === 4 && <ReconcileStep fy={reconFy} setFy={setReconFy} />}
+      {step === 4 && <ReconcileStep />}
 
       <Section title="Import batches" description="Every upload is kept with its file hash; the same file cannot be imported twice.">
         <DataState state={batches} rows={2}>
@@ -452,7 +454,7 @@ function SummaryTile({ label, value, tone, testId }: { label: string; value: num
     <Card>
       <CardContent className="py-4">
         <p className="text-xs font-medium text-slate-500">{label}</p>
-        <p className={`text-2xl font-semibold tabular-nums ${tone === "good" ? "text-emerald-700" : tone === "bad" ? "text-rose-700" : "text-slate-900"}`} data-testid={testId}>{value.toLocaleString("en-IN")}</p>
+        <p className={`text-2xl font-semibold tabular-nums ${tone === "good" ? "text-emerald-700" : tone === "bad" ? "text-rose-700" : "text-slate-900"}`} data-testid={testId}>{groupIn(value)}</p>
       </CardContent>
     </Card>
   );
@@ -485,7 +487,7 @@ function ImportStep({ batch, onImported, onNext }: { batch: Batch; onImported: (
         {!res && (
           <div className="flex flex-wrap items-center gap-3">
             <Button onClick={go} disabled={busy || batch.status !== "VALIDATED"} data-testid="import-run">
-              {busy ? <Spinner /> : <Upload className="h-4 w-4" />} Import {batch.validCount.toLocaleString("en-IN")} valid rows
+              {busy ? <Spinner /> : <Upload className="h-4 w-4" />} Import {groupIn(batch.validCount)} valid rows
             </Button>
             {busy && <span className="text-sm text-slate-500">Importing and recalculating…</span>}
           </div>
@@ -516,16 +518,15 @@ const RECON_TONE: Record<string, string> = {
   MISSING: "border-slate-200 bg-slate-100 text-slate-600",
 };
 
-function ReconcileStep({ fy, setFy }: { fy: string; setFy: (f: string) => void }) {
-  const st = useEsg<Recon>(`/migration/reconciliation${fy ? `?fy=${encodeURIComponent(fy)}` : ""}`);
-  const active = fy || st.data?.fy || "";
-  const opts = useMemo(() => st.data?.availableFys ?? [], [st.data]);
+function ReconcileStep() {
+  const { fy } = usePeriod();
+  const st = useEsg<Recon>(fy ? `/migration/reconciliation?fy=${encodeURIComponent(fy)}` : null);
   return (
     <Section
       title="5 · Reconciliation with the previously filed BRSR"
       description={`Filed figures against the portal's recalculated totals. Within ±${st.data?.tolerancePct ?? 0.5}% counts as a match.`}
-      action={opts.length > 0 ? <FySelect value={active} options={opts} onChange={setFy} id="recon-fy" /> : undefined}
     >
+      {st.data && <div className="mb-4"><YearsWithData years={st.data.availableFys} what="previously filed figures" /></div>}
       <DataState state={st} rows={4}>
         {(d) =>
           d.rows.length === 0 ? (

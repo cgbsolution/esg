@@ -3,7 +3,7 @@
 // F4 — deterministic calculation runs (inputs/outputs hashes, reproducibility
 // check) and the result table per FY and site. Every figure opens its lineage.
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { CheckCircle2, PlayCircle, ShieldCheck, XCircle } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -13,12 +13,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Select, SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
-import { DataState, EmptyState, FySelect, LineageValue, Spinner } from "@/components/esg/ui";
+import { DataState, EmptyState, LineageValue, Spinner } from "@/components/esg/ui";
 import { ActionError, useAction } from "@/components/esg/core";
 import { esgApi, useEsg } from "@/lib/esg/api";
-import { count, fmtDateTime, shortHash } from "@/lib/esg/format";
+import { usePeriod } from "@/lib/esg/period";
+import { count, fmtDateTime, groupIn, shortHash } from "@/lib/esg/format";
 
-type Run = { id: string; kind: string; createdAt: string; createdBy: string | null; inputsHash: string; outputsHash: string; recordCount: number; resultCount: number; note: string | null; fys: string[] | null };
+type Run = { id: string; kind: string; createdAt: string; createdBy: string | null; inputsHash: string; outputsHash: string; recordCount: number; resultCount: number; title: string | null; reason: string | null; engineVersion: number | null; fys: string[] | null };
+const KIND_LABEL: Record<string, string> = { FINAL: "Final", RESTATEMENT: "Restatement", PREVIEW: "Preview", DRAFT: "Draft" };
 type Result = { id: string; code: string; label: string; group: string; fy: string; plantId: string | null; siteName: string | null; value: number | null; unit: string; computable: boolean; note: string | null; inputCount: number };
 type Verify = { runId: string; stored: { inputsHash: string; outputsHash: string }; recomputed: { inputsHash: string; outputsHash: string }; inputsMatch: boolean; outputsMatch: boolean; reproducible: boolean; note: string | null };
 
@@ -37,14 +39,8 @@ export default function CalculationsPage() {
 
 function Calculations() {
   const { me, has } = useEsgMe();
-  const fys = useEsg<{ fy: string; complete: boolean }[]>("/fys");
-  const defaultFy = useMemo(() => {
-    const l = fys.data ?? [];
-    return [...l].reverse().find((f) => f.complete)?.fy ?? l[l.length - 1]?.fy ?? "";
-  }, [fys.data]);
-  const [fy, setFy] = useState("");
+  const { fy: activeFy } = usePeriod();
   const [plant, setPlant] = useState("");
-  const activeFy = fy || defaultFy;
   const runs = useEsg<Run[]>("/calc/runs");
   const results = useEsg<{ run: Run | null; items: Result[] }>(activeFy ? `/calc/results?fy=${encodeURIComponent(activeFy)}${plant ? `&plantId=${plant}` : ""}` : null);
   const act = useAction();
@@ -72,7 +68,7 @@ function Calculations() {
       {ran && (
         <Alert variant="success" data-testid="calc-run-done">
           <CheckCircle2 />
-          <AlertDescription>Run {ran.runId.slice(0, 8)} finished: {count(ran.records, "record")} in, {count(ran.results, "result")} out. Outputs hash {shortHash(ran.outputsHash)}</AlertDescription>
+          <AlertDescription>Calculation finished: {count(ran.records, "record")} in, {count(ran.results, "result")} out. Outputs hash {shortHash(ran.outputsHash)}</AlertDescription>
         </Alert>
       )}
 
@@ -87,9 +83,13 @@ function Calculations() {
                     const v = verified[r.id];
                     return (
                       <TableRow key={r.id} data-testid="calc-run-row" data-run-id={r.id}>
-                        <TableCell className="text-sm"><div className="font-medium">{fmtDateTime(r.createdAt)}</div><div className="text-xs text-slate-500">{r.createdBy ?? "—"} · {r.note ?? ""}</div></TableCell>
-                        <TableCell><Badge className="border-slate-200 bg-slate-50 text-slate-700">{r.kind}</Badge></TableCell>
-                        <TableCell className="text-right tabular-nums text-sm">{r.recordCount.toLocaleString("en-IN")} → {r.resultCount.toLocaleString("en-IN")}</TableCell>
+                        <TableCell className="text-sm" data-testid="calc-run-title">
+                          <div className="font-medium">{r.title ?? `${KIND_LABEL[r.kind] ?? r.kind} run`}</div>
+                          {r.reason && <div className="text-xs text-slate-700">Reason: {r.reason}</div>}
+                          <div className="text-xs text-slate-500">{fmtDateTime(r.createdAt)} · {r.createdBy ?? "—"}{r.engineVersion ? ` · engine v${r.engineVersion}` : ""}</div>
+                        </TableCell>
+                        <TableCell><Badge className="border-slate-200 bg-slate-50 text-slate-700">{KIND_LABEL[r.kind] ?? r.kind}</Badge></TableCell>
+                        <TableCell className="text-right tabular-nums text-sm">{groupIn(r.recordCount)} → {groupIn(r.resultCount)}</TableCell>
                         <TableCell className="font-mono text-xs" title={r.inputsHash}>{shortHash(r.inputsHash)}</TableCell>
                         <TableCell className="font-mono text-xs" title={r.outputsHash}>{shortHash(r.outputsHash)}</TableCell>
                         <TableCell>
@@ -125,7 +125,6 @@ function Calculations() {
             <CardDescription className="mt-1">From the latest final run{results.data?.run ? ` (${fmtDateTime(results.data.run.createdAt)})` : ""}. Click any figure for its records and factor versions.</CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">
-            {(fys.data?.length ?? 0) > 0 && <FySelect value={activeFy} options={(fys.data ?? []).map((f) => f.fy)} onChange={setFy} />}
             <Select aria-label="Site" value={plant} onValueChange={setPlant} className="w-56" data-testid="calc-site">
               <SelectItem value="">Entity total (all sites)</SelectItem>
               {me.sites.map((s) => <SelectItem key={s.id} value={s.id}>{s.code} · {s.name}</SelectItem>)}

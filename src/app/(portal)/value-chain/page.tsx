@@ -12,8 +12,10 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RequirePerm } from "@/components/esg/esg-provider";
-import { DataState, EmptyState, FySelect, Section } from "@/components/esg/ui";
+import { DataState, EmptyState, Section } from "@/components/esg/ui";
 import { useEsg } from "@/lib/esg/api";
+import { YearsWithData } from "@/components/shell/period-control";
+import { usePeriod } from "@/lib/esg/period";
 import { count, fmtDate, fmtInrCompact } from "@/lib/esg/format";
 import { ContradictionBadge, CountCard, PartnerFlags, QuestionnaireBadge, ShareBar, catLabel } from "./parts";
 import { SendQuestionnaireDialog } from "./send-dialog";
@@ -44,7 +46,7 @@ export default function ValueChainPage() {
 }
 
 function ValueChain() {
-  const [fy, setFy] = useState("");
+  const { fy } = usePeriod();
   const [category, setCategory] = useState("");
   const [flag, setFlag] = useState("");
   const [q, setQ] = useState("");
@@ -69,13 +71,13 @@ function ValueChain() {
         breadcrumbs={[{ label: "Value-chain partners" }]}
         action={
           <div className="flex flex-wrap items-center justify-end gap-2">
-            {d && d.fys.length > 0 && <FySelect value={fy || d.fy || ""} options={d.fys} onChange={setFy} />}
             <Button asChild variant="outline">
               <Link href="/value-chain/disclosures" data-testid="disclosures-link"><FileText className="h-4 w-4" /> Value-chain disclosures</Link>
             </Button>
           </div>
         }
       />
+      {d && <YearsWithData years={d.fys} what="value-chain partners" />}
 
       {d && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5" data-testid="vc-summary">

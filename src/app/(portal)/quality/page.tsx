@@ -17,7 +17,8 @@ import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
 import { DataState, EmptyState, SeverityBadge, Spinner, StatusBadge } from "@/components/esg/ui";
 import { ActionError, useAction } from "@/components/esg/core";
 import { esgApi, useEsg } from "@/lib/esg/api";
-import { count, fmtMonth } from "@/lib/esg/format";
+import { usePeriod } from "@/lib/esg/period";
+import { count } from "@/lib/esg/format";
 
 export type Issue = {
   id: string; ruleCode: string; ruleTitle: string; severity: string; plantId: string | null; siteName: string | null; siteCode: string | null;
@@ -36,27 +37,30 @@ export default function QualityPage() {
 
 function Quality() {
   const { me, has } = useEsgMe();
-  const [f, setF] = useState({ month: "", severity: "", state: "OPEN", plantId: "" });
+  // Month and year come from the period control in the header; the rest are this page's filters.
+  const period = usePeriod();
+  const [f0, setF] = useState({ severity: "", state: "OPEN", plantId: "" });
+  const f = { ...f0, month: period.month ? period.month.slice(0, 7) : "" };
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
-    setF((x) => ({ month: q.get("month") ?? x.month, severity: q.get("severity") ?? x.severity, state: q.get("state") ?? x.state, plantId: q.get("plantId") ?? x.plantId }));
+    setF((x) => ({ severity: q.get("severity") ?? x.severity, state: q.get("state") ?? x.state, plantId: q.get("plantId") ?? x.plantId }));
     setReady(true);
   }, []);
-  const periods = useEsg<{ month: string; status: string }[]>("/periods");
   const qs = useMemo(() => {
     const p = new URLSearchParams();
     if (f.month) p.set("month", f.month);
+    else if (period.fy) p.set("fy", period.fy);
     if (f.severity) p.set("severity", f.severity);
     if (f.state) p.set("state", f.state);
     if (f.plantId) p.set("plantId", f.plantId);
     return p.toString();
-  }, [f]);
+  }, [f.month, f.severity, f.state, f.plantId, period.fy]);
   const issues = useEsg<Issue[]>(ready ? `/dq/issues?${qs}` : null);
   const rules = useEsg<Rule[]>("/dq/rules");
   const act = useAction();
   const [ok, setOk] = useState<string | null>(null);
-  const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
+  const set = (k: keyof typeof f0) => (v: string) => setF((x) => ({ ...x, [k]: v }));
 
   async function runChecks() {
     setOk(null);
@@ -81,10 +85,6 @@ function Quality() {
         <TabsContent value="issues" className="space-y-4">
           <Card>
             <CardContent className="grid gap-3 pt-6 sm:grid-cols-2 lg:grid-cols-4">
-              <Select aria-label="Month" value={f.month} onValueChange={set("month")} data-testid="dq-filter-month">
-                <SelectItem value="">All months</SelectItem>
-                {(periods.data ?? []).slice(0, 18).map((p) => <SelectItem key={p.month} value={p.month.slice(0, 7)}>{fmtMonth(p.month)}</SelectItem>)}
-              </Select>
               <Select aria-label="Severity" value={f.severity} onValueChange={set("severity")} data-testid="dq-filter-severity">
                 <SelectItem value="">All severities</SelectItem>
                 <SelectItem value="BLOCKER">Blocker</SelectItem>

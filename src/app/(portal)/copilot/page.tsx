@@ -21,6 +21,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useEsgMe } from "@/components/esg/esg-provider";
 import { AiBadge, DataState, EmptyState, ErrorState, LineageValue, LoadingState, Section, Spinner, StatusBadge } from "@/components/esg/ui";
 import { EsgApiError, esgApi, useEsg } from "@/lib/esg/api";
+import { usePeriod } from "@/lib/esg/period";
+import { YearsWithData } from "@/components/shell/period-control";
 import { count, fmtDateTime } from "@/lib/esg/format";
 import { type Citation, CitedText, Field } from "../_assurance/shared";
 
@@ -110,9 +112,10 @@ function CopilotWorkspace() {
 function DraftPanel({ data, onDone }: { data: Slots; onDone: () => void }) {
   const sp = useSearchParams();
   const qSlot = sp.get("slot");
-  const qFy = sp.get("fy");
   const [slot, setSlot] = useState(qSlot && data.slots.some((s) => s.slotKey === qSlot) ? qSlot : "NARR.P6");
-  const [fy, setFy] = useState(qFy && data.lockedFys.includes(qFy) ? qFy : data.lockedFys[data.lockedFys.length - 1] ?? "");
+  // Drafts use the year in the period control, and only a locked year.
+  const period = usePeriod();
+  const fy = data.lockedFys.includes(period.fy) ? period.fy : "";
   const [draft, setDraft] = useState<Draft | null>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -168,17 +171,13 @@ function DraftPanel({ data, onDone }: { data: Slots; onDone: () => void }) {
         <CardDescription>Pick a disclosure slot and a locked FY. Copilot writes a first draft citing each figure.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end">
+        <YearsWithData years={data.lockedFys} what="locked figures to draft from" />
+        <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
           <Field label="Narrative slot">
             <Select value={slot} onValueChange={setSlot} aria-label="Narrative slot" data-testid="draft-slot">
               {data.slots.map((s) => (
                 <SelectItem key={s.slotKey} value={s.slotKey}>{s.slotKey.replace("NARR.", "")} — {s.title}</SelectItem>
               ))}
-            </Select>
-          </Field>
-          <Field label="Financial year">
-            <Select value={fy} onValueChange={setFy} className="sm:w-40" aria-label="Financial year" data-testid="draft-fy">
-              {data.lockedFys.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}
             </Select>
           </Field>
           <Button onClick={run} disabled={busy || !fy} data-testid="draft-run" className="bg-violet-700 hover:bg-violet-800">
@@ -256,7 +255,9 @@ function CitationTable({ citations }: { citations: Citation[] }) {
 
 function AskPanel({ lockedFys, onDone }: { lockedFys: string[]; onDone: () => void }) {
   const [q, setQ] = useState("");
-  const [fy, setFy] = useState("");
+  // Questions are about the year in the period control when it is locked, otherwise any locked year.
+  const period = usePeriod();
+  const fy = lockedFys.includes(period.fy) ? period.fy : "";
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [ans, setAns] = useState<Answer | null>(null);
@@ -288,10 +289,7 @@ function AskPanel({ lockedFys, onDone }: { lockedFys: string[]; onDone: () => vo
           data-testid="ask-input"
         />
         <div className="flex gap-2">
-          <Select value={fy} onValueChange={setFy} className="flex-1" aria-label="Financial year">
-            <SelectItem value="">Any locked FY</SelectItem>
-            {lockedFys.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}
-          </Select>
+          <p className="flex-1 self-center text-sm text-slate-600" data-testid="ask-scope">{fy ? `Answers use locked figures for ${fy}.` : "Answers use any locked year."}</p>
           <Button onClick={ask} disabled={busy || q.trim().length < 3} data-testid="ask-run" className="bg-violet-700 hover:bg-violet-800">
             {busy ? <Spinner /> : <Sparkles className="h-4 w-4" />} Ask
           </Button>

@@ -10,10 +10,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Select, SelectItem } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { SOURCE_LABEL, STATUS_LABEL, fmtMonth, fmtValue } from "@/lib/esg/format";
+import { SOURCE_LABEL, STATUS_LABEL, fmtValue } from "@/lib/esg/format";
 import type { EsgApiError } from "@/lib/esg/api";
 
 // ── states ──────────────────────────────────────────────────────────────────
@@ -182,26 +181,6 @@ export function KpiCard({ label, value, unit, sub, resultId, computable = true, 
 }
 
 // ── selectors ───────────────────────────────────────────────────────────────
-export function FySelect({ value, options, onChange, id = "fy" }: { value: string; options: string[]; onChange: (v: string) => void; id?: string }) {
-  return (
-    <Select id={id} aria-label="Financial year" value={value} onValueChange={onChange} className="w-40 bg-white">
-      {options.map((f) => (
-        <SelectItem key={f} value={f}>{f}</SelectItem>
-      ))}
-    </Select>
-  );
-}
-
-export function MonthSelect({ value, options, onChange, id = "month" }: { value: string; options: string[]; onChange: (v: string) => void; id?: string }) {
-  return (
-    <Select id={id} aria-label="Month" value={value} onValueChange={onChange} className="w-40 bg-white">
-      {options.map((m) => (
-        <SelectItem key={m} value={m}>{fmtMonth(m)}</SelectItem>
-      ))}
-    </Select>
-  );
-}
-
 export function Section({ title, description, action, children }: { title: string; description?: string; action?: ReactNode; children: ReactNode }) {
   return (
     <Card>
