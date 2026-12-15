@@ -47,7 +47,7 @@ function CloseBoard() {
   const { month } = usePeriod();
   const st = useEsg<Readiness>(month ? `/close-readiness?month=${month.slice(0, 7)}` : "/close-readiness");
   const act = useAction();
-  const [lockBlock, setLockBlock] = useState<{ message: string; issueIds?: string[] } | null>(null);
+  const [lockBlock, setLockBlock] = useState<{ message: string; issueIds?: string[]; restatementRequired?: boolean } | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
   const d = st.data;
   const locked = d && (d.periodStatus === "LOCKED" || d.periodStatus === "RESTATED");
@@ -76,7 +76,7 @@ function CloseBoard() {
         } catch (e) {
           if (e instanceof EsgApiError && e.status === 409) {
             const det = e.detail as any;
-            setLockBlock({ message: e.message, issueIds: det?.issueIds });
+            setLockBlock({ message: e.message, issueIds: det?.issueIds, restatementRequired: !!det?.restatementRequired });
             return null;
           }
           throw e;
@@ -154,6 +154,7 @@ function CloseBoard() {
                   <AlertTitle>Lock refused</AlertTitle>
                   <AlertDescription className="mt-1 space-y-2">
                     <p>{lockBlock.message}</p>
+                    {lockBlock.restatementRequired && <Link href="/calculations" className="inline-block font-medium underline" data-testid="go-restate">Go to calculations to run the restatement</Link>}
                     {lockBlock.issueIds && lockBlock.issueIds.length > 0 && (
                       <div className="flex flex-wrap gap-2">
                         {lockBlock.issueIds.map((id, i) => (

@@ -3,7 +3,9 @@
 // F4 — lineage of one reported figure: result → formula → calculation run
 // (hashes) → factor versions → every source record (with maker, checker and
 // evidence). Works for internal users (ESG.READ) and assessors (ESG.ASSURE,
-// locked periods only — the server returns 403 otherwise).
+// locked periods only — the server returns 403 otherwise). For a Scope 3
+// figure of a line-item run (WS3): the library factor versions selected and
+// the line items, or for the total, what each category came to.
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -32,7 +34,14 @@ type Lineage = {
   run: { id: string; createdAt: string; inputsHash: string; outputsHash: string; kind: string };
   sources: Record<string, number>; records: Rec[]; recordCount: number;
   factors: { id: string; factorCode: string; value: number; unit: string; scope: string; citation: string | null; set: { id: string; code: string; version: number; name: string; effectiveFrom: string; effectiveTo: string | null } }[];
+  libraryFactors?: { id: string; code: string; version: number; name: string; source: string; level: string; kind: string; co2ePerUnit: number | null; gases: Record<string, number>; facilityTco2e: number | null; sharePct: number | null; activityUnit: string; validFrom: string; validTo: string | null; citation: string; status: string }[];
+  scope3Category?: { n: number; name: string };
+  scope3LineCount?: number;
+  scope3Lines?: { id: string; lineKey: string; description: string | null; supplierName: string | null; materialGroup: string | null; activityLabel: string | null; quantity: number | null; unit: string | null; factorLabel: string | null; method: string; tco2e: number | null; dqi: number | null; note: string | null }[];
+  scope3Categories?: { n: number; name: string; lines: number; tco2e: number; missing: number }[];
 };
+
+const METHOD_LABEL: Record<string, string> = { SUPPLIER_SPECIFIC: "Supplier-specific", HYBRID: "Hybrid", AVERAGE_DATA: "Average-data", SPEND: "Spend-based" };
 
 export default function LineagePage() {
   return (
@@ -72,8 +81,8 @@ function LineageView() {
         ) : <ErrorState error={st.error} onRetry={st.reload} />
       ) : d && (
         <>
-          <div className="grid gap-4 lg:grid-cols-3">
-            <Card className="lg:col-span-1">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <Card className="min-w-0 lg:col-span-1">
               <CardHeader className="pb-2"><CardDescription className="text-xs font-medium">Result · {d.result.code}</CardDescription>
                 <CardTitle className="text-3xl tabular-nums" data-testid="lineage-value">{fmtValue(d.result.value, d.result.unit, d.result.computable)}</CardTitle></CardHeader>
               <CardContent className="space-y-2 pt-0 text-sm">
@@ -83,7 +92,7 @@ function LineageView() {
                 </div>
               </CardContent>
             </Card>
-            <Card className="lg:col-span-2">
+            <Card className="min-w-0 lg:col-span-2">
               <CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-base"><Sigma className="h-4 w-4" /> Formula</CardTitle></CardHeader>
               <CardContent className="space-y-3 pt-0">
                 <p className="rounded-md bg-slate-50 p-3 font-mono text-xs leading-relaxed text-slate-800" data-testid="lineage-formula">{d.result.formula ?? "—"}</p>
@@ -99,7 +108,7 @@ function LineageView() {
           <Card>
             <CardHeader className="pb-2"><CardTitle className="text-base">Emission factors used</CardTitle><CardDescription>Exact factor versions applied to the records below.</CardDescription></CardHeader>
             <CardContent className="overflow-x-auto">
-              {d.factors.length === 0 ? <p className="text-sm text-slate-500">No emission factor is involved in this figure.</p> : (
+              {d.factors.length === 0 ? <p className="text-sm text-slate-500">{d.libraryFactors?.length ? "No factor from a Scope 1 and 2 factor set; the library factors are listed below." : "No emission factor is involved in this figure."}</p> : (
                 <Table data-testid="lineage-factors">
                   <TableHeader><TableRow><TableHead>Factor</TableHead><TableHead className="text-right">Value</TableHead><TableHead>Set · version</TableHead><TableHead>Effective</TableHead><TableHead>Citation</TableHead></TableRow></TableHeader>
                   <TableBody>
@@ -117,6 +126,69 @@ function LineageView() {
               )}
             </CardContent>
           </Card>
+
+          {!!d.libraryFactors?.length && (
+            <Card>
+              <CardHeader className="pb-2"><CardTitle className="text-base">Library factors selected</CardTitle><CardDescription>The factor versions the engine chose for the line items, by precedence: supplier-specific, site, national, default. Pinned in this run.</CardDescription></CardHeader>
+              <CardContent className="overflow-x-auto">
+                <Table data-testid="lineage-library-factors">
+                  <TableHeader><TableRow><TableHead>Factor</TableHead><TableHead className="text-right">Value</TableHead><TableHead>Valid</TableHead><TableHead>Citation</TableHead></TableRow></TableHeader>
+                  <TableBody>
+                    {d.libraryFactors.map((f) => (
+                      <TableRow key={f.id} data-testid="lineage-library-row">
+                        <TableCell className="text-sm"><Link href={`/factors/library/${f.id}`} className="font-mono text-xs text-primary-700 hover:underline">{f.code} v{f.version}</Link><div className="text-xs text-slate-500">{f.name}</div></TableCell>
+                        <TableCell className="whitespace-nowrap text-right tabular-nums text-sm">{f.kind === "ALLOCATION" ? `${groupIn(f.sharePct ?? 0, 2)}% of ${groupIn(f.facilityTco2e ?? 0, 1)} t` : f.co2ePerUnit !== null ? `${f.co2ePerUnit} kg/${f.activityUnit}` : `by gas, per ${f.activityUnit}`}</TableCell>
+                        <TableCell className="whitespace-nowrap text-xs">{fmtDate(f.validFrom)} → {f.validTo ? fmtDate(f.validTo) : "open"}</TableCell>
+                        <TableCell className="max-w-xs text-xs text-slate-600">{f.citation}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          )}
+
+          {d.scope3Lines && (
+            <Card>
+              <CardHeader className="pb-2"><CardTitle className="text-base">Scope 3 line items · Cat {d.scope3Category?.n} {d.scope3Category?.name}</CardTitle>
+                <CardDescription data-testid="lineage-s3-count">{groupIn(d.scope3LineCount ?? 0)} line items in this run{(d.scope3LineCount ?? 0) > d.scope3Lines.length ? ` (largest ${groupIn(d.scope3Lines.length)} shown)` : ""}.</CardDescription></CardHeader>
+              <CardContent className="overflow-x-auto">
+                <Table data-testid="lineage-s3-lines">
+                  <TableHeader><TableRow><TableHead>Line</TableHead><TableHead className="text-right">Quantity</TableHead><TableHead>Factor</TableHead><TableHead>Method</TableHead><TableHead className="text-right">tCO2e</TableHead><TableHead className="text-right">DQI</TableHead></TableRow></TableHeader>
+                  <TableBody>
+                    {d.scope3Lines.slice(0, 100).map((x) => (
+                      <TableRow key={x.id}>
+                        <TableCell className="text-sm">{x.supplierName ?? x.description ?? x.lineKey}<div className="text-xs text-slate-500">{[x.materialGroup, x.activityLabel].filter(Boolean).join(" · ")}</div></TableCell>
+                        <TableCell className="whitespace-nowrap text-right tabular-nums text-sm">{x.quantity !== null ? `${groupIn(x.quantity, 2)} ${x.unit ?? ""}` : "—"}</TableCell>
+                        <TableCell className="max-w-xs text-xs text-slate-700">{x.factorLabel ?? x.note ?? "—"}</TableCell>
+                        <TableCell className="text-xs">{METHOD_LABEL[x.method] ?? x.method}</TableCell>
+                        <TableCell className="text-right tabular-nums text-sm">{x.tco2e !== null ? groupIn(x.tco2e, 3) : "—"}</TableCell>
+                        <TableCell className="text-right tabular-nums text-xs">{x.dqi !== null ? groupIn(x.dqi, 1) : "—"}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                {d.scope3Lines.length > 100 && <p className="mt-2 text-xs text-slate-500">The 100 largest lines are shown here; the Scope 3 category page lists them all.</p>}
+              </CardContent>
+            </Card>
+          )}
+
+          {d.scope3Categories && (
+            <Card>
+              <CardHeader className="pb-2"><CardTitle className="text-base">Scope 3 by category</CardTitle><CardDescription>{groupIn(d.scope3LineCount ?? 0)} line items in this run.</CardDescription></CardHeader>
+              <CardContent className="overflow-x-auto">
+                <Table data-testid="lineage-s3-categories">
+                  <TableHeader><TableRow><TableHead>Category</TableHead><TableHead className="text-right">Lines</TableHead><TableHead className="text-right">tCO2e</TableHead><TableHead className="text-right">Lines without a factor</TableHead></TableRow></TableHeader>
+                  <TableBody>
+                    {d.scope3Categories.map((c) => (
+                      <TableRow key={c.n}><TableCell className="text-sm">Cat {c.n} {c.name}</TableCell><TableCell className="text-right tabular-nums text-sm">{groupIn(c.lines)}</TableCell>
+                        <TableCell className="text-right tabular-nums text-sm">{groupIn(c.tco2e, 3)}</TableCell><TableCell className="text-right tabular-nums text-sm">{c.missing ? groupIn(c.missing) : "—"}</TableCell></TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          )}
 
           <Card>
             <CardHeader className="flex flex-col gap-2 space-y-0 pb-2 sm:flex-row sm:items-center sm:justify-between">

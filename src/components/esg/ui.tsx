@@ -95,6 +95,8 @@ const STATUS_TONE: Record<string, string> = {
   RESTATED: "border-violet-200 bg-violet-50 text-violet-800",
   SUPERSEDED: "border-slate-200 bg-slate-100 text-slate-500",
   REJECTED: "border-rose-200 bg-rose-50 text-rose-800",
+  NEEDS_SOURCE_CHECK: "border-amber-300 bg-amber-50 text-amber-900",
+  RETIRED: "border-slate-200 bg-slate-100 text-slate-500",
 };
 
 export function StatusBadge({ status, label }: { status: string; label?: string }) {
