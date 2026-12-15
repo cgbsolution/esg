@@ -10,7 +10,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { Bot, CheckCircle2, ChevronRight, Truck, Undo2, UserCheck, X } from "lucide-react";
+import { Bot, CheckCircle2, ChevronRight, Plug, Truck, Undo2, UserCheck, X } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -27,7 +27,7 @@ import { LoadingState, Spinner, StatusBadge } from "@/components/esg/ui";
 import { EvidenceViewer, LangSwitch, TDataState, TError, type EvidenceItem } from "@/components/esg/core";
 import { BillDocuments } from "@/components/esg/bills";
 import {
-  ApproveDialog, ChangeCell, EvidenceThumb, FlagChips, ReviewInsights, openBlocks, useReviewActions, useReviewMessages,
+  ApproveDialog, ChangeCell, ConnectorSourceNote, EvidenceThumb, FlagChips, ReviewInsights, openBlocks, useReviewActions, useReviewMessages,
   type EvidenceRef, type Flag, type ReasonCode, type ReviewDetailData, type Severity,
 } from "@/components/esg/review";
 import { EsgApiError, esgApi, useEsg } from "@/lib/esg/api";
@@ -40,10 +40,10 @@ export type ReviewItem = TaskItem & {
   value: number; valueUnit: string; normalisedValue: number; makerName: string | null; submittedAt: string | null;
   ownSubmission: boolean; aiAssisted: boolean; evidenceCount: number;
   lastMonth: number | null; lastYear: number | null; momPct: number | null; yoyPct: number | null;
-  flags: Flag[]; worst: Severity | null; origin: string; ocr: boolean; supplier: boolean; evidence: EvidenceRef; eligibleForBulk: boolean;
+  flags: Flag[]; worst: Severity | null; origin: string; ocr: boolean; supplier: boolean; connector: boolean; evidence: EvidenceRef; eligibleForBulk: boolean;
 };
 type Queue = { items: ReviewItem[]; count: number; flagsOn: boolean; reasonCodes: ReasonCode[] };
-type Chip = "all" | "blocked" | "warnings" | "clean" | "ocr" | "supplier";
+type Chip = "all" | "blocked" | "warnings" | "clean" | "ocr" | "supplier" | "connector";
 
 const CHIP_TEST: Record<Chip, (i: ReviewItem) => boolean> = {
   all: () => true,
@@ -52,6 +52,7 @@ const CHIP_TEST: Record<Chip, (i: ReviewItem) => boolean> = {
   clean: (i) => i.worst === null,
   ocr: (i) => i.ocr,
   supplier: (i) => i.supplier,
+  connector: (i) => i.connector,
 };
 
 export default function ReviewPage() {
@@ -123,7 +124,7 @@ function ReviewInbox() {
   }
   const refused: { taskId: string; reason: string }[] = (bulkErr?.detail as any)?.refused ?? [];
   const counts = (c: Chip) => items.filter(CHIP_TEST[c]).length;
-  const chips: Chip[] = ["all", "blocked", "warnings", "clean", "ocr", "supplier"];
+  const chips: Chip[] = ["all", "blocked", "warnings", "clean", "ocr", "supplier", "connector"];
 
   return (
     <div className="space-y-5 pb-20">
@@ -216,6 +217,7 @@ function ReviewInbox() {
                           <div className="mt-0.5 flex flex-wrap gap-1.5">
                             {it.ocr && <Badge className="border-violet-200 bg-violet-50 text-violet-800"><Bot className="h-3 w-3" /> {m("ocr")}</Badge>}
                             {it.supplier && <Badge className="border-slate-200 bg-white text-slate-700"><Truck className="h-3 w-3" /> {m("supplier")}</Badge>}
+                            {it.connector && <Badge className="border-teal-200 bg-teal-50 text-teal-800" data-testid="badge-connector"><Plug className="h-3 w-3" /> {m("connector")}</Badge>}
                             {it.ownSubmission && <Badge className="border-amber-200 bg-amber-50 text-amber-900"><UserCheck className="h-3 w-3" /> {t("ownSubmission")}</Badge>}
                           </div>
                         </TableCell>
@@ -288,7 +290,7 @@ type PanelData = ReviewDetailData & {
 };
 
 function ReviewPanel({ taskId, reasons, onClose, onDone }: { taskId: string | null; reasons: ReasonCode[]; onClose: () => void; onDone: () => void }) {
-  const { me } = useEsgMe();
+  const { me, has, flag } = useEsgMe();
   const i18n = useEsgI18n(me.defaultLocale);
   const { t, locale, monthLabel, dateLabel } = i18n;
   const m = useReviewMessages();
@@ -342,6 +344,7 @@ function ReviewPanel({ taskId, reasons, onClose, onDone }: { taskId: string | nu
             {act.error && !act.askReason && <TError error={act.error} i18n={i18n} />}
             <ReviewInsights d={d} unit={d.task.unit} t={m} />
             {d.documents && d.documents.length > 0 && <BillDocuments docs={d.documents} unit={d.record?.unit ?? d.task.unit} defaultLocale={me.defaultLocale} />}
+            {d.connector && <ConnectorSourceNote src={d.connector} t={m} canOpen={has("ESG.IMPORT") && flag("ff_connectors")} />}
             <section className="space-y-2">
               <h3 className="text-sm font-semibold text-slate-800">{m("evidence")}</h3>
               <EvidenceViewer items={d.evidence} openLabel={t("openFile")} emptyLabel={t("noEvidence")} noPreviewLabel={t("noPreview")} />

@@ -18,6 +18,7 @@ import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
 import { DataState, Spinner } from "@/components/esg/ui";
 import { ActionError, useAction } from "@/components/esg/core";
 import { esgApi, useEsg } from "@/lib/esg/api";
+import { groupIn } from "@/lib/esg/format";
 import { defineMessages, useMessages } from "@/lib/esg/messages";
 import { cn } from "@/lib/utils";
 
@@ -50,7 +51,7 @@ const pct = (r: number | null) => (r === null ? "—" : `${(r * 100).toFixed(1)}
 function Rate({ r, n }: { r: number | null; n?: number }) {
   return (
     <div className="min-w-[120px]">
-      <span className="tabular-nums">{pct(r)}</span>{n !== undefined && <span className="ml-1 text-xs text-slate-500">({n.toLocaleString("en-IN")})</span>}
+      <span className="tabular-nums">{pct(r)}</span>{n !== undefined && <span className="ml-1 text-xs text-slate-500">({groupIn(n)})</span>}
       <div className="mt-1 h-1.5 w-full rounded-full bg-slate-200" aria-hidden>
         <div className={cn("h-full rounded-full", r !== null && r < 0.9 ? "bg-amber-500" : "bg-primary-600")} style={{ width: `${(r ?? 0) * 100}%` }} />
       </div>

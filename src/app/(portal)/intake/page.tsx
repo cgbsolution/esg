@@ -21,6 +21,7 @@ import { LoadingState } from "@/components/esg/ui";
 import { LangSwitch, TError } from "@/components/esg/core";
 import { docStatus, stateKey, useBillMessages } from "@/components/esg/bills";
 import { EsgApiError, esgUpload, useEsg, usePoll } from "@/lib/esg/api";
+import { groupIn } from "@/lib/esg/format";
 import { useEsgI18n } from "@/lib/esg/i18n";
 import { fmtSize, preparePhoto, type PreparedPhoto } from "@/lib/esg/photo";
 import { cn } from "@/lib/utils";
@@ -306,7 +307,7 @@ function UsageCard({ cfg, t }: { cfg: Config; t: ReturnType<typeof useBillMessag
   ) : (
     <Card>
       <CardContent className="space-y-2 pt-5">
-        <p className="text-sm text-slate-700" data-testid="pages-used">{t("pagesUsed", { used: cfg.pagesUsed.toLocaleString("en-IN"), cap: cfg.pageCap.toLocaleString("en-IN") })}</p>
+        <p className="text-sm text-slate-700" data-testid="pages-used">{t("pagesUsed", { used: groupIn(cfg.pagesUsed), cap: groupIn(cfg.pageCap) })}</p>
         <div className="h-2 overflow-hidden rounded-full bg-slate-200" aria-hidden>
           <div className="h-full rounded-full bg-primary-600" style={{ width: `${pct}%` }} />
         </div>

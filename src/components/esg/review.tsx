@@ -4,9 +4,10 @@
 // the explanations, the 13-month line, similar sites, return history, and the
 // approve dialog that asks for a reason when a value has blocking flags.
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Line, LineChart, ReferenceLine, XAxis, YAxis } from "recharts";
-import { AlertOctagon, AlertTriangle, ArrowDownRight, ArrowUpRight, CheckCircle2, FileText, Image as ImageIcon, Lightbulb, Paperclip, ShieldCheck, Undo2 } from "lucide-react";
+import { AlertOctagon, AlertTriangle, ArrowDownRight, ArrowUpRight, CheckCircle2, FileText, Image as ImageIcon, Lightbulb, Paperclip, Plug, ShieldCheck, Undo2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
@@ -19,7 +20,7 @@ import { Spinner } from "@/components/esg/ui";
 import { evidenceUrl } from "@/components/esg/core";
 import type { BillDoc } from "@/components/esg/bills";
 import { esgApi, type EsgApiError } from "@/lib/esg/api";
-import { fmtDateTime, fmtNum, fmtPct, fmtTick } from "@/lib/esg/format";
+import { fmtDateTime, fmtNum, fmtPct, fmtTick, groupIn } from "@/lib/esg/format";
 import { defineCompleteMessages, useMessages } from "@/lib/esg/messages";
 import { cn } from "@/lib/utils";
 
@@ -44,7 +45,7 @@ export const openBlocks = (flags: Flag[]) => flags.filter((f) => f.severity === 
 export const REVIEW_M = defineCompleteMessages({
   en: {
     flags: "Flags", vsLastMonth: "vs last month", vsLastYear: "vs same month last year", evidence: "Evidence",
-    all: "All", blocked: "Blocked", warnings: "Warnings", clean: "Clean", ocr: "Read from a bill", supplier: "From a supplier",
+    all: "All", blocked: "Blocked", warnings: "Warnings", clean: "Clean", ocr: "Read from a bill", supplier: "From a supplier", connector: "From a connector", viaConnector: "From {name}", connectorRun: "{rows} source rows · template version {v} · run started {at}", openRun: "Open the run",
     nBlock: "{n} blocking", nWarn: "{n} to check", noFlags: "No flags", noValue: "No value",
     found: "What the checks found", foundNone: "The checks found nothing unusual.", suggestion: "Suggested fix",
     history13: "Last 13 months at this site", peers: "Similar sites, same month", perThousand: "{unit} per 1,000 pieces",
@@ -69,7 +70,7 @@ export const REVIEW_M = defineCompleteMessages({
   },
   hi: {
     flags: "चेतावनियाँ", vsLastMonth: "पिछले महीने से", vsLastYear: "पिछले साल के इसी महीने से", evidence: "साक्ष्य",
-    all: "सभी", blocked: "रोके गए", warnings: "चेतावनी", clean: "ठीक", ocr: "बिल से पढ़ा गया", supplier: "आपूर्तिकर्ता से",
+    all: "सभी", blocked: "रोके गए", warnings: "चेतावनी", clean: "ठीक", ocr: "बिल से पढ़ा गया", supplier: "आपूर्तिकर्ता से", connector: "कनेक्टर से", viaConnector: "{name} से", connectorRun: "{rows} स्रोत पंक्तियाँ · टेम्पलेट संस्करण {v} · रन शुरू {at}", openRun: "रन खोलें",
     nBlock: "{n} रोकने वाली", nWarn: "{n} जाँचें", noFlags: "कोई चेतावनी नहीं", noValue: "कोई मान नहीं",
     found: "जाँच में क्या मिला", foundNone: "जाँच में कुछ असामान्य नहीं मिला।", suggestion: "सुझाया गया सुधार",
     history13: "इस साइट के पिछले 13 महीने", peers: "इसी महीने, इसी तरह की साइटें", perThousand: "{unit} प्रति 1,000 पीस",
@@ -94,7 +95,7 @@ export const REVIEW_M = defineCompleteMessages({
   },
   kn: {
     flags: "ಎಚ್ಚರಿಕೆಗಳು", vsLastMonth: "ಕಳೆದ ತಿಂಗಳಿಗೆ ಹೋಲಿಸಿ", vsLastYear: "ಕಳೆದ ವರ್ಷದ ಇದೇ ತಿಂಗಳಿಗೆ ಹೋಲಿಸಿ", evidence: "ಸಾಕ್ಷ್ಯ",
-    all: "ಎಲ್ಲಾ", blocked: "ತಡೆಹಿಡಿದವು", warnings: "ಎಚ್ಚರಿಕೆಗಳು", clean: "ಸರಿ", ocr: "ಬಿಲ್‌ನಿಂದ ಓದಿದ್ದು", supplier: "ಪೂರೈಕೆದಾರರಿಂದ",
+    all: "ಎಲ್ಲಾ", blocked: "ತಡೆಹಿಡಿದವು", warnings: "ಎಚ್ಚರಿಕೆಗಳು", clean: "ಸರಿ", ocr: "ಬಿಲ್‌ನಿಂದ ಓದಿದ್ದು", supplier: "ಪೂರೈಕೆದಾರರಿಂದ", connector: "ಕನೆಕ್ಟರ್‌ನಿಂದ", viaConnector: "{name} ನಿಂದ", connectorRun: "{rows} ಮೂಲ ಸಾಲುಗಳು · ಟೆಂಪ್ಲೇಟ್ ಆವೃತ್ತಿ {v} · ರನ್ ಆರಂಭ {at}", openRun: "ರನ್ ತೆರೆಯಿರಿ",
     nBlock: "{n} ತಡೆಯುವವು", nWarn: "{n} ಪರಿಶೀಲಿಸಿ", noFlags: "ಎಚ್ಚರಿಕೆ ಇಲ್ಲ", noValue: "ಮೌಲ್ಯ ಇಲ್ಲ",
     found: "ಪರಿಶೀಲನೆಯಲ್ಲಿ ಕಂಡದ್ದು", foundNone: "ಪರಿಶೀಲನೆಯಲ್ಲಿ ಅಸಾಮಾನ್ಯವಾದುದೇನೂ ಕಾಣಲಿಲ್ಲ.", suggestion: "ಸೂಚಿಸಿದ ತಿದ್ದುಪಡಿ",
     history13: "ಈ ಸೈಟ್‌ನ ಕಳೆದ 13 ತಿಂಗಳು", peers: "ಇದೇ ತಿಂಗಳು, ಇದೇ ರೀತಿಯ ಸೈಟ್‌ಗಳು", perThousand: "ಪ್ರತಿ 1,000 ಪೀಸ್‌ಗೆ {unit}",
@@ -119,7 +120,7 @@ export const REVIEW_M = defineCompleteMessages({
   },
   ta: {
     flags: "எச்சரிக்கைகள்", vsLastMonth: "கடந்த மாதத்துடன்", vsLastYear: "கடந்த ஆண்டின் இதே மாதத்துடன்", evidence: "சான்று",
-    all: "அனைத்தும்", blocked: "தடுக்கப்பட்டவை", warnings: "எச்சரிக்கைகள்", clean: "சரியானவை", ocr: "பில்லிலிருந்து படித்தது", supplier: "சப்ளையரிடமிருந்து",
+    all: "அனைத்தும்", blocked: "தடுக்கப்பட்டவை", warnings: "எச்சரிக்கைகள்", clean: "சரியானவை", ocr: "பில்லிலிருந்து படித்தது", supplier: "சப்ளையரிடமிருந்து", connector: "இணைப்பியிலிருந்து", viaConnector: "{name} இலிருந்து", connectorRun: "{rows} மூல வரிசைகள் · வார்ப்புரு பதிப்பு {v} · ஓட்டம் தொடங்கியது {at}", openRun: "ஓட்டத்தைத் திற",
     nBlock: "{n} தடுப்பவை", nWarn: "{n} சரிபார்க்க", noFlags: "எச்சரிக்கை இல்லை", noValue: "மதிப்பு இல்லை",
     found: "சரிபார்ப்பில் கண்டவை", foundNone: "சரிபார்ப்பில் அசாதாரணமாக எதுவும் இல்லை.", suggestion: "பரிந்துரைக்கப்பட்ட திருத்தம்",
     history13: "இந்த தளத்தின் கடந்த 13 மாதங்கள்", peers: "இதே மாதம், இதே வகைத் தளங்கள்", perThousand: "1,000 துண்டுகளுக்கு {unit}",
@@ -428,8 +429,26 @@ export function ApproveDialog({ open, onOpenChange, blocks, reasons, busy, error
 // ── what the panel and the full page share ──────────────────────────────────
 export type ReviewDetailData = {
   anomalies: Flag[]; series: SeriesPoint[]; peers: Peer[]; peerBasis: "perThousand" | "absolute"; returns: ReturnItem[];
-  reasonCodes: ReasonCode[]; flagsOn: boolean; siteType: string | null; documents?: BillDoc[];
+  reasonCodes: ReasonCode[]; flagsOn: boolean; siteType: string | null; documents?: BillDoc[]; connector?: ConnectorSource | null;
 };
+export type ConnectorSource = {
+  connectorId: string; connectorName: string; kind: string; runId: string; trigger: string; sourceName: string | null;
+  templateVersion: number; rows: number; rawPayloadHash: string | null; startedAt: string | null;
+};
+
+/** Where a connector's entry came from. The run is linked only for people who can open connectors. */
+export function ConnectorSourceNote({ src, t, canOpen }: { src: ConnectorSource; t: T; canOpen: boolean }) {
+  return (
+    <section className="rounded-md border border-teal-200 bg-teal-50/50 p-3 text-sm" data-testid="connector-source">
+      <p className="flex items-center gap-1.5 font-semibold text-slate-800"><Plug className="h-4 w-4 text-teal-700" aria-hidden /> {t("viaConnector", { name: src.connectorName })}</p>
+      <p className="mt-0.5 text-slate-600">
+        {t("connectorRun", { rows: groupIn(src.rows), v: src.templateVersion, at: fmtDateTime(src.startedAt) })}
+        {src.sourceName && <span className="block truncate font-mono text-xs text-slate-500" title={src.sourceName}>{src.sourceName}</span>}
+      </p>
+      {canOpen && <Link href={`/connectors/${src.connectorId}?run=${src.runId}`} className="mt-1 inline-block font-medium text-primary-700 hover:underline">{t("openRun")}</Link>}
+    </section>
+  );
+}
 
 export function ReviewInsights({ d, unit, t }: { d: ReviewDetailData; unit: string; t: T }) {
   const open = d.anomalies.filter((f) => f.status === "OPEN");

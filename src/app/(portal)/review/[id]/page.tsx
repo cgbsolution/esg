@@ -23,7 +23,7 @@ import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
 import { LoadingState, Spinner, StatusBadge } from "@/components/esg/ui";
 import { EvidenceViewer, LangSwitch, TError, type EvidenceItem } from "@/components/esg/core";
 import { BillDocuments } from "@/components/esg/bills";
-import { ApproveDialog, FlagChips, ReviewInsights, openBlocks, useReviewActions, useReviewMessages, type ReviewDetailData } from "@/components/esg/review";
+import { ApproveDialog, ConnectorSourceNote, FlagChips, ReviewInsights, openBlocks, useReviewActions, useReviewMessages, type ReviewDetailData } from "@/components/esg/review";
 import { useEsg } from "@/lib/esg/api";
 import { fmtNum, fmtValue } from "@/lib/esg/format";
 import { FIELD_KEY, metricName, useEsgI18n } from "@/lib/esg/i18n";
@@ -52,7 +52,7 @@ export default function ReviewDetailPage() {
 
 function ReviewDetail() {
   const { id } = useParams<{ id: string }>();
-  const { me } = useEsgMe();
+  const { me, has, flag } = useEsgMe();
   const i18n = useEsgI18n(me.defaultLocale);
   const { t, locale, monthLabel, dateLabel, statusLabel } = i18n;
   const m = useReviewMessages();
@@ -179,6 +179,7 @@ function ReviewDetail() {
               <CardHeader className="pb-3"><CardTitle className="text-base">{t("viewer")}</CardTitle></CardHeader>
               <CardContent className="space-y-5">
                 {d.documents && d.documents.length > 0 && <BillDocuments docs={d.documents} unit={d.record?.unit ?? d.task.unit} defaultLocale={me.defaultLocale} />}
+                {d.connector && <ConnectorSourceNote src={d.connector} t={m} canOpen={has("ESG.IMPORT") && flag("ff_connectors")} />}
                 <EvidenceViewer items={d.evidence} openLabel={t("openFile")} emptyLabel={t("noEvidence")} noPreviewLabel={t("noPreview")} />
               </CardContent>
             </Card>

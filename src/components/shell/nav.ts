@@ -16,6 +16,7 @@ export const STAGES: Omit<NavStage, "home">[] = [
       { href: "/close", label: "Close readiness", perm: "ESG.READ", period: "month" },
       { href: "/quality", label: "Data quality", perm: "ESG.READ", period: "any" },
       { href: "/migration", label: "Legacy import", perm: "ESG.IMPORT", period: "year" },
+      { href: "/connectors", label: "Connectors", perm: "ESG.IMPORT", flag: "ff_connectors" },
       { href: "/intake/admin", label: "Bill reading", perm: "ESG.ADMIN", flag: "ff_ocr" },
     ],
   },
