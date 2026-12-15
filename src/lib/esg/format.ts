@@ -131,6 +131,12 @@ export function fmtValue(n: number | null | undefined, unit?: string | null, com
   return unit === "%" ? `${s}%` : `${s} ${unit}`;
 }
 
+/** A share of a whole (0–100), so no sign: "30.5%". */
+export function fmtShare(n: number | null | undefined, digits = 1): string {
+  if (n === null || n === undefined) return "—";
+  return `${groupIn(n, digits)}%`;
+}
+
 export function fmtPct(n: number | null | undefined, digits = 1): string {
   if (n === null || n === undefined) return "—";
   const floor = 10 ** -digits;
@@ -181,6 +187,8 @@ export const STATUS_LABEL: Record<string, string> = {
   SENT: "Sent",
   RESPONDED: "Responded",
   REVIEWED: "Reviewed",
+  NEEDS_SOURCE_CHECK: "Needs source check",
+  RETIRED: "Retired",
 };
 
 /** "ESG_SUSTAINABILITY_LEAD" reads as "Sustainability lead". */

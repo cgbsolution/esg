@@ -1,5 +1,7 @@
 "use client";
 
+// Scope 3. With ff_scope3_v2 the line-item view (components/esg/scope3-v2);
+// otherwise the eight-category view from the category totals.
 
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { PageHeader } from "@/components/page-header";
@@ -7,7 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { RequirePerm } from "@/components/esg/esg-provider";
+import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
+import { Scope3V2 } from "@/components/esg/scope3-v2";
 import { DataState, EmptyState, LineageValue } from "@/components/esg/ui";
 import { useEsg } from "@/lib/esg/api";
 import { usePeriod } from "@/lib/esg/period";
@@ -42,6 +45,26 @@ export default function Scope3Page() {
 }
 
 function Scope3() {
+  const { flag } = useEsgMe();
+  if (flag("ff_scope3_v2")) return <Scope3Lines />;
+  return <Scope3Categories />;
+}
+
+function Scope3Lines() {
+  const { fysState: fys } = usePeriod();
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Scope 3 emissions"
+        description="All 15 GHG Protocol categories, calculated line by line: spend-based, average-data, hybrid or supplier-specific, with the share of each method and a data-quality score. Figures come from calculation runs only."
+        breadcrumbs={[{ label: "Scope 3" }]}
+      />
+      <DataState state={fys} rows={6} empty={(l) => l.length === 0}>{() => <Scope3V2 />}</DataState>
+    </div>
+  );
+}
+
+function Scope3Categories() {
   const { fy, fysState: fys } = usePeriod();
   const data = useEsg<Resp>(fy ? `/scope3?fy=${encodeURIComponent(fy)}` : null);
 

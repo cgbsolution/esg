@@ -1,9 +1,10 @@
 "use client";
 
-// F6 — versioned emission-factor library. Draft a new version (ESG Admin),
-// preview the recalculation diff, then a different person (Sustainability
-// Lead) approves and publishes it; affected disclosures are flagged
-// "recalculated". Factor rows are never edited in place.
+// F6 — versioned emission-factor sets for Scope 1 and 2. Draft a new version
+// (ESG Admin), preview the recalculation diff, then a different person
+// (Sustainability Lead) approves and publishes it. Publishing changes no final
+// figure: affected years wait for a restatement run. Factor rows are never
+// edited in place. WS3 adds the factor library tab (ff_scope3_v2).
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -20,6 +21,8 @@ import { Select, SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
+import { LibraryTab } from "@/components/esg/factor-library";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataState, LoadingState, Spinner, StatusBadge } from "@/components/esg/ui";
 import { ActionError, useAction } from "@/components/esg/core";
 import { esgApi, useEsg } from "@/lib/esg/api";
@@ -30,7 +33,7 @@ type FSetRow = { id: string; code: string; version: number; name: string; source
 type Factor = { id: string; factorCode: string; activityMetricCode: string | null; scope: string; value: number; unit: string; citation: string | null; scope3Category: string | null; previousValue: number | null; changed: boolean };
 type SetDetail = FSetRow & { factors: Factor[] };
 type Preview = { setId: string; effectiveFrom: string; fys: string[]; diff: { fy: string; resultCode: string; label: string; unit: string; before: number | null; after: number | null; delta: number | null; deltaPct: number | null }[]; affectedDisclosures: string[] };
-type Flag = { id: string; fy: string; resultCode: string; label: string; reason: string; refId: string; before: number | null; after: number | null; createdAt: string };
+type Flag = { id: string; fy: string; resultCode: string; label: string; reason: string; refId: string; before: number | null; after: number | null; createdAt: string; resolvedAt: string | null; resolvedRunId: string | null };
 
 function defaultEffectiveFrom(): string {
   const now = new Date();
@@ -47,6 +50,30 @@ export default function FactorsPage() {
 }
 
 function Factors() {
+  const { flag } = useEsgMe();
+  const [tab, setTab] = useState("library");
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("set") || q.get("tab") === "sets") setTab("sets");
+  }, []);
+  if (!flag("ff_scope3_v2")) return <SetsView />;
+  return (
+    <div className="space-y-5">
+      <PageHeader title="Factor library" description="Every emission factor with its source, version, validity and citation. A new or changed factor is drafted, previewed and approved by a second person; a change to a closed year waits for a restatement run."
+        breadcrumbs={[{ label: "Factor library" }]} />
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList>
+          <TabsTrigger value="library" data-testid="tab-library">Library</TabsTrigger>
+          <TabsTrigger value="sets" data-testid="tab-sets">Factor sets (Scope 1 and 2)</TabsTrigger>
+        </TabsList>
+        <TabsContent value="library" className="pt-3"><LibraryTab /></TabsContent>
+        <TabsContent value="sets" className="pt-3"><SetsView embedded /></TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+function SetsView({ embedded = false }: { embedded?: boolean }) {
   const { has } = useEsgMe();
   const sets = useEsg<FSetRow[]>("/factors/sets");
   const [sel, setSel] = useState("");
@@ -59,13 +86,17 @@ function Factors() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Factor library" description="Versioned emission-factor sets with effective windows and citations. A new version is drafted, previewed and approved by a second person before it is used."
-        breadcrumbs={[{ label: "Factor library" }]}
-        action={has("ESG.FACTOR_MANAGE") ? <Button onClick={() => setDraftOpen(true)} data-testid="draft-new-version"><FilePlus2 className="h-4 w-4" /> Draft new version</Button> : undefined} />
+      {embedded ? (
+        has("ESG.FACTOR_MANAGE") ? <div className="flex justify-end"><Button onClick={() => setDraftOpen(true)} data-testid="draft-new-version"><FilePlus2 className="h-4 w-4" /> Draft new version</Button></div> : null
+      ) : (
+        <PageHeader title="Factor library" description="Versioned emission-factor sets with effective windows and citations. A new version is drafted, previewed and approved by a second person before it is used."
+          breadcrumbs={[{ label: "Factor library" }]}
+          action={has("ESG.FACTOR_MANAGE") ? <Button onClick={() => setDraftOpen(true)} data-testid="draft-new-version"><FilePlus2 className="h-4 w-4" /> Draft new version</Button> : undefined} />
+      )}
       <DataState state={sets} rows={4} empty={(s) => s.length === 0}>
         {(rows) => (
-          <div className="grid gap-5 lg:grid-cols-3">
-            <Card className="lg:col-span-1">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+            <Card className="min-w-0 lg:col-span-1">
               <CardHeader className="pb-2"><CardTitle className="text-base">Factor sets</CardTitle><CardDescription>Newest version first.</CardDescription></CardHeader>
               <CardContent className="space-y-2" data-testid="factor-sets">
                 {rows.map((s) => (
@@ -78,7 +109,7 @@ function Factors() {
                 ))}
               </CardContent>
             </Card>
-            <div className="lg:col-span-2">{active ? <SetPanel key={active} id={active} onChanged={sets.reload} onDiscarded={() => { setSel(""); sets.reload(); }} /> : null}</div>
+            <div className="min-w-0 lg:col-span-2">{active ? <SetPanel key={active} id={active} onChanged={sets.reload} onDiscarded={() => { setSel(""); sets.reload(); }} /> : null}</div>
           </div>
         )}
       </DataState>
@@ -92,7 +123,7 @@ function SetPanel({ id, onChanged, onDiscarded }: { id: string; onChanged: () =>
   const st = useEsg<SetDetail>(`/factors/sets/${id}`);
   const act = useAction();
   const [preview, setPreview] = useState<Preview | null>(null);
-  const [published, setPublished] = useState<{ recalculated: number; runId: string } | null>(null);
+  const [published, setPublished] = useState<{ changed: number; restatementRequired: boolean; fys: string[] } | null>(null);
   const flags = useEsg<Flag[]>(published || st.data?.status === "PUBLISHED" ? "/flags" : null);
   const d = st.data;
   const ownDraft = !!d && d.status === "DRAFT" && (d.publishedById ? d.publishedById === me.user.id : d.publishedBy === me.user.name);
@@ -107,8 +138,8 @@ function SetPanel({ id, onChanged, onDiscarded }: { id: string; onChanged: () =>
     if (r) onDiscarded();
   }
   async function approve() {
-    const r = await act.run("approve", () => esgApi<any>(`/factors/sets/${id}/approve`, { method: "POST" }));
-    if (r) { setPublished({ recalculated: r.recalculated, runId: r.runId }); st.reload(); onChanged(); flags.reload(); }
+    const r = await act.run("approve", () => esgApi<{ changed: number; restatementRequired: boolean; diff: { fy: string }[] }>(`/factors/sets/${id}/approve`, { method: "POST" }));
+    if (r) { setPublished({ changed: r.changed, restatementRequired: r.restatementRequired, fys: [...new Set(r.diff.map((x) => x.fy))] }); st.reload(); onChanged(); flags.reload(); }
   }
 
   if (st.loading && !d) return <LoadingState rows={6} />;
@@ -128,7 +159,7 @@ function SetPanel({ id, onChanged, onDiscarded }: { id: string; onChanged: () =>
                 <div className="flex flex-wrap gap-2">
                   <Button variant="outline" onClick={doPreview} disabled={!!act.busy} data-testid="preview-btn">{act.busy === "preview" ? <Spinner /> : <Eye className="h-4 w-4" />} {act.busy === "preview" ? "Recalculating preview…" : "Preview recalculation"}</Button>
                   {has("ESG.FACTOR_APPROVE") && (
-                    <Button onClick={approve} disabled={!!act.busy || ownDraft} data-testid="approve-set-btn">{act.busy === "approve" ? <Spinner /> : <CheckCircle2 className="h-4 w-4" />} {act.busy === "approve" ? "Publishing and recalculating…" : "Approve & publish"}</Button>
+                    <Button onClick={approve} disabled={!!act.busy || ownDraft} data-testid="approve-set-btn">{act.busy === "approve" ? <Spinner /> : <CheckCircle2 className="h-4 w-4" />} {act.busy === "approve" ? "Publishing…" : "Approve & publish"}</Button>
                   )}
                   {has("ESG.FACTOR_MANAGE") && (
                     <Button variant="ghost" className="text-rose-700" onClick={discard} disabled={!!act.busy} data-testid="discard-draft-btn"><Trash2 className="h-4 w-4" /> Discard draft</Button>
@@ -140,8 +171,12 @@ function SetPanel({ id, onChanged, onDiscarded }: { id: string; onChanged: () =>
               {published && (
                 <Alert variant="success" data-testid="set-published">
                   <CheckCircle2 />
-                  <div><AlertTitle>Published — {count(published.recalculated, "figure")} recalculated</AlertTitle>
-                    <AlertDescription>Calculation run {published.runId.slice(0, 8)}. Affected disclosures are flagged “recalculated” below.</AlertDescription></div>
+                  <div><AlertTitle>Published{published.changed ? ` — ${count(published.changed, "figure")} will change` : ""}</AlertTitle>
+                    <AlertDescription>
+                      {published.restatementRequired
+                        ? <>No final figure has changed yet. {published.fys.join(", ")} now wait for a restatement run; the flagged figures are listed below. <Link href="/calculations" className="font-medium underline" data-testid="go-restate">Run the restatement</Link>.</>
+                        : "No reported figure changes, so no restatement is needed."}
+                    </AlertDescription></div>
                 </Alert>
               )}
             </CardContent>
@@ -178,15 +213,15 @@ function SetPanel({ id, onChanged, onDiscarded }: { id: string; onChanged: () =>
 
           {d.status !== "DRAFT" && myFlags.length > 0 && (
             <Card data-testid="recalculated-flags">
-              <CardHeader className="pb-2"><CardTitle className="text-base">Recalculated disclosures</CardTitle><CardDescription>Figures that changed when this version was published.</CardDescription></CardHeader>
+              <CardHeader className="pb-2"><CardTitle className="text-base">Figures waiting for restatement</CardTitle><CardDescription>Figures this version changes. They change only when a restatement run is made.</CardDescription></CardHeader>
               <CardContent className="overflow-x-auto">
                 <Table>
-                  <TableHeader><TableRow><TableHead>Result</TableHead><TableHead>FY</TableHead><TableHead className="text-right">Before</TableHead><TableHead className="text-right">After</TableHead><TableHead>Flag</TableHead></TableRow></TableHeader>
+                  <TableHeader><TableRow><TableHead>Result</TableHead><TableHead>FY</TableHead><TableHead className="text-right">Before</TableHead><TableHead className="text-right">After</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
                   <TableBody>
                     {myFlags.map((f) => (
                       <TableRow key={f.id} data-testid="flag-row"><TableCell className="text-sm">{f.label}</TableCell><TableCell className="text-sm">{f.fy}</TableCell>
                         <TableCell className="text-right tabular-nums text-sm">{fmtNum(f.before)}</TableCell><TableCell className="text-right tabular-nums text-sm">{fmtNum(f.after)}</TableCell>
-                        <TableCell><Badge className="border-violet-200 bg-violet-50 text-violet-800">Recalculated</Badge></TableCell></TableRow>
+                        <TableCell>{f.resolvedAt ? <Badge className="border-emerald-200 bg-emerald-50 text-emerald-800">Restated</Badge> : <Badge className="border-amber-200 bg-amber-50 text-amber-900">Waiting for restatement</Badge>}</TableCell></TableRow>
                     ))}
                   </TableBody>
                 </Table>
