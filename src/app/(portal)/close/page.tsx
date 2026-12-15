@@ -16,6 +16,12 @@ import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
 import { DataState, Spinner, StatusBadge } from "@/components/esg/ui";
+import { defineMessages, useMessages } from "@/lib/esg/messages";
+
+const CLOSE_M = defineMessages({
+  en: { dqBlockers: "{n} in data quality", flagged: "{n} flagged values in the review queue", siteFlagged: "{n} flagged", clean: "Clean" },
+  hi: { dqBlockers: "डेटा गुणवत्ता में {n}", flagged: "जाँच कतार में {n} चेतावनी वाले मान", siteFlagged: "{n} चेतावनी", clean: "ठीक" },
+});
 import { useAction } from "@/components/esg/core";
 import { EsgApiError, esgApi, useEsg } from "@/lib/esg/api";
 import { usePeriod } from "@/lib/esg/period";
@@ -23,8 +29,8 @@ import { count, fmtDateTime } from "@/lib/esg/format";
 import { cn } from "@/lib/utils";
 
 type Period = { id: string; month: string; label: string; fy: string; status: string; version: number; lockedAt: string | null; lockedBy: string | null; openBlockers: number };
-type SiteRow = { plantId: string; siteCode: string; siteName: string; siteType: string; tasks: number; approved: number; submitted: number; returned: number; open: number; completenessPct: number; blockers: number; warnings: number; info: number };
-type Readiness = { month: string; label: string; fy: string; periodStatus: string; completenessPct: number; openBlockers: number; openWarnings: number; canLock: boolean; sites: SiteRow[] };
+type SiteRow = { plantId: string; siteCode: string; siteName: string; siteType: string; tasks: number; approved: number; submitted: number; returned: number; open: number; completenessPct: number; blockers: number; anomalyBlocks?: number; warnings: number; info: number };
+type Readiness = { month: string; label: string; fy: string; periodStatus: string; completenessPct: number; openBlockers: number; anomalyBlocks?: number; openWarnings: number; canLock: boolean; sites: SiteRow[] };
 
 export default function ClosePage() {
   return (
@@ -36,6 +42,7 @@ export default function ClosePage() {
 
 function CloseBoard() {
   const { has, reload: reloadMe } = useEsgMe();
+  const cm = useMessages(CLOSE_M);
   const periods = useEsg<Period[]>("/periods");
   const { month } = usePeriod();
   const st = useEsg<Readiness>(month ? `/close-readiness?month=${month.slice(0, 7)}` : "/close-readiness");
@@ -97,7 +104,10 @@ function CloseBoard() {
               <Card>
                 <CardHeader className="pb-2"><CardDescription className="text-xs font-medium">Open blockers</CardDescription>
                   <CardTitle className={cn("text-2xl tabular-nums", r.openBlockers ? "text-rose-700" : "text-emerald-700")} data-testid="close-blockers">{r.openBlockers}</CardTitle></CardHeader>
-                <CardContent className="pt-0 text-xs text-slate-500"><Link className="text-primary-700 hover:underline" href={`/quality?month=${r.month.slice(0, 7)}&severity=BLOCKER&state=OPEN`}>View blockers</Link></CardContent>
+                <CardContent className="space-y-0.5 pt-0 text-xs text-slate-500">
+                  <Link className="block text-primary-700 hover:underline" href={`/quality?month=${r.month.slice(0, 7)}&severity=BLOCKER&state=OPEN`}>{cm("dqBlockers", { n: r.openBlockers - (r.anomalyBlocks ?? 0) })}</Link>
+                  {(r.anomalyBlocks ?? 0) > 0 && <Link className="block text-primary-700 hover:underline" href="/review?chip=blocked" data-testid="close-flagged">{cm("flagged", { n: r.anomalyBlocks ?? 0 })}</Link>}
+                </CardContent>
               </Card>
               <Card>
                 <CardHeader className="pb-2"><CardDescription className="text-xs font-medium">Open warnings</CardDescription>
@@ -194,11 +204,16 @@ function CloseBoard() {
                             <TableCell className="text-right tabular-nums">{s.returned}</TableCell>
                             <TableCell className="text-right tabular-nums">{s.open}</TableCell>
                             <TableCell>
+                              {(s.anomalyBlocks ?? 0) > 0 && (
+                                <Link href="/review?chip=blocked" className="mb-1 inline-flex" data-testid="close-site-flagged">
+                                  <Badge className="border-rose-200 bg-rose-50 text-rose-800">{cm("siteFlagged", { n: s.anomalyBlocks ?? 0 })}</Badge>
+                                </Link>
+                              )}
                               <Link href={`/quality?month=${r.month.slice(0, 7)}&plantId=${s.plantId}&state=OPEN`} className="flex flex-wrap gap-1">
-                                {s.blockers > 0 && <Badge className="border-rose-200 bg-rose-50 text-rose-800">{s.blockers} blocker{s.blockers > 1 ? "s" : ""}</Badge>}
+                                {s.blockers - (s.anomalyBlocks ?? 0) > 0 && <Badge className="border-rose-200 bg-rose-50 text-rose-800">{s.blockers - (s.anomalyBlocks ?? 0)} blocker{s.blockers - (s.anomalyBlocks ?? 0) > 1 ? "s" : ""}</Badge>}
                                 {s.warnings > 0 && <Badge className="border-amber-200 bg-amber-50 text-amber-900">{s.warnings} warning{s.warnings > 1 ? "s" : ""}</Badge>}
                                 {s.info > 0 && <Badge className="border-sky-200 bg-sky-50 text-sky-800">{s.info} info</Badge>}
-                                {!s.blockers && !s.warnings && !s.info && <span className="text-xs text-emerald-700">Clean</span>}
+                                {!s.blockers && !s.warnings && !s.info && <span className="text-xs text-emerald-700">{cm("clean")}</span>}
                               </Link>
                             </TableCell>
                           </TableRow>

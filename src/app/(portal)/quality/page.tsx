@@ -1,7 +1,9 @@
 "use client";
 
 // F3 — data-quality issues (filters: month, severity, status, site) and the
-// named rule catalogue. "Run checks" re-evaluates every rule.
+// named rule catalogue. "Run checks" re-evaluates every rule. With anomaly checks
+// on, checks on a single value live with the value (flags on entries, and their
+// thresholds); the issues here are the ones across values, sites and periods.
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -19,6 +21,13 @@ import { ActionError, useAction } from "@/components/esg/core";
 import { esgApi, useEsg } from "@/lib/esg/api";
 import { usePeriod } from "@/lib/esg/period";
 import { count } from "@/lib/esg/format";
+import { defineMessages, useMessages } from "@/lib/esg/messages";
+import { EntryFlags, Thresholds } from "@/components/esg/quality-anomalies";
+
+const QM = defineMessages({
+  en: { entryFlags: "Flags on entries", thresholds: "Thresholds" },
+  hi: { entryFlags: "प्रविष्टियों पर चेतावनियाँ", thresholds: "सीमाएँ" },
+});
 
 export type Issue = {
   id: string; ruleCode: string; ruleTitle: string; severity: string; plantId: string | null; siteName: string | null; siteCode: string | null;
@@ -36,7 +45,8 @@ export default function QualityPage() {
 }
 
 function Quality() {
-  const { me, has } = useEsgMe();
+  const { me, has, flag } = useEsgMe();
+  const qm = useMessages(QM);
   // Month and year come from the period control in the header; the rest are this page's filters.
   const period = usePeriod();
   const [f0, setF] = useState({ severity: "", state: "OPEN", plantId: "" });
@@ -80,8 +90,16 @@ function Quality() {
       <Tabs defaultValue="issues">
         <TabsList>
           <TabsTrigger value="issues">Issues</TabsTrigger>
+          {flag("ff_anomaly") && <TabsTrigger value="flags" data-testid="tab-flags">{qm("entryFlags")}</TabsTrigger>}
           <TabsTrigger value="rules" data-testid="tab-rules">Rule catalogue</TabsTrigger>
+          {flag("ff_anomaly") && <TabsTrigger value="thresholds" data-testid="tab-thresholds">{qm("thresholds")}</TabsTrigger>}
         </TabsList>
+        {flag("ff_anomaly") && (
+          <TabsContent value="flags"><EntryFlags month={f.month} fy={period.fy} /></TabsContent>
+        )}
+        {flag("ff_anomaly") && (
+          <TabsContent value="thresholds"><Thresholds /></TabsContent>
+        )}
         <TabsContent value="issues" className="space-y-4">
           <Card>
             <CardContent className="grid gap-3 pt-6 sm:grid-cols-2 lg:grid-cols-4">

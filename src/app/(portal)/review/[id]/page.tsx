@@ -1,9 +1,11 @@
 "use client";
 
 // F2 — side-by-side review: the submitted value (with AI fields, corrections,
-// conversion and variance) next to the evidence viewer. Approve, or return
-// with a required comment. Maker ≠ checker is enforced by the server; the UI
-// also disables the actions on your own submission.
+// conversion and variance) next to the evidence viewer, then what the anomaly
+// checks found, the 13-month line, similar sites and return history. Approve,
+// or return with a required comment. A value with blocking flags needs a reason
+// and a justification to approve. Maker ≠ checker is enforced by the server; the
+// UI also disables the actions on your own submission.
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -19,20 +21,21 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
 import { LoadingState, Spinner, StatusBadge } from "@/components/esg/ui";
-import { EvidenceViewer, LangSwitch, TError, useAction, type EvidenceItem } from "@/components/esg/core";
-import { esgApi, useEsg } from "@/lib/esg/api";
+import { EvidenceViewer, LangSwitch, TError, type EvidenceItem } from "@/components/esg/core";
+import { ApproveDialog, FlagChips, ReviewInsights, openBlocks, useReviewActions, useReviewMessages, type ReviewDetailData } from "@/components/esg/review";
+import { useEsg } from "@/lib/esg/api";
 import { fmtNum, fmtValue } from "@/lib/esg/format";
 import { FIELD_KEY, metricName, useEsgI18n } from "@/lib/esg/i18n";
 import { cn } from "@/lib/utils";
 import type { TaskItem } from "../../tasks/page";
 
 type AiField = { value: string | number | null; confidence: number; corrected?: boolean; original?: string | number | null };
-type Detail = {
+type Detail = ReviewDetailData & {
   task: TaskItem & { lastMonthValue: number | null };
   record: {
     id: string; value: number; unit: string; normalisedValue: number; normalisedUnit: string; conversionNote: string | null; status: string;
     aiAssisted: boolean; aiFields: { fields?: Record<string, AiField>; provider?: string } | null; comment: string | null; makerName: string | null;
-    submittedAt: string | null; version: number; sourceType: string;
+    submittedAt: string | null; version: number; sourceType: string; approvalReason?: string | null; approvalJustification?: string | null;
   } | null;
   evidence: EvidenceItem[]; periodStatus: string; ownSubmission?: boolean;
   variance?: { lastMonth: number | null; variancePct: number | null; warning: boolean };
@@ -51,28 +54,21 @@ function ReviewDetail() {
   const { me } = useEsgMe();
   const i18n = useEsgI18n(me.defaultLocale);
   const { t, locale, monthLabel, dateLabel, statusLabel } = i18n;
+  const m = useReviewMessages();
   const st = useEsg<Detail>(`/review/${id}`);
-  const act = useAction();
+  const [outcome, setOutcome] = useState<"APPROVED" | "RETURNED" | null>(null);
+  const act = useReviewActions(id, (o) => { setReturnOpen(false); setOutcome(o); });
   const [returnOpen, setReturnOpen] = useState(false);
   const [comment, setComment] = useState("");
   const [commentErr, setCommentErr] = useState(false);
-  const [outcome, setOutcome] = useState<"APPROVED" | "RETURNED" | null>(null);
   const d = st.data;
   const r = d?.record;
   const own = !!d?.ownSubmission;
   const actionable = !!d && d.task.status === "SUBMITTED" && !!r && !outcome;
 
-  async function approve() {
-    const res = await act.run("approve", () => esgApi(`/review/${id}/approve`, { method: "POST", json: {} }));
-    if (res) setOutcome("APPROVED");
-  }
   async function doReturn() {
     if (!comment.trim()) return setCommentErr(true);
-    const res = await act.run("return", () => esgApi(`/review/${id}/return`, { method: "POST", json: { comment: comment.trim() } }));
-    if (res) {
-      setReturnOpen(false);
-      setOutcome("RETURNED");
-    }
+    await act.doReturn(comment.trim());
   }
 
   return (
@@ -106,7 +102,11 @@ function ReviewDetail() {
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center justify-between gap-2 text-base">
-                  {t("submittedValue")} <StatusBadge status={outcome ?? d.task.status} label={statusLabel(outcome ?? d.task.status)} />
+                  {t("submittedValue")}
+                  <span className="flex items-center gap-2">
+                    {d.flagsOn && !outcome && d.task.status === "SUBMITTED" && <FlagChips flags={d.anomalies.filter((a) => a.status === "OPEN")} t={m} />}
+                    <StatusBadge status={outcome ?? d.task.status} label={statusLabel(outcome ?? d.task.status)} />
+                  </span>
                 </CardTitle>
                 <CardDescription>{t("submittedBy")}: {r?.makerName ?? "—"} · {dateLabel(r?.submittedAt)}</CardDescription>
               </CardHeader>
@@ -156,10 +156,15 @@ function ReviewDetail() {
                   </>
                 ) : <p className="text-slate-500">—</p>}
 
-                {act.error && <TError error={act.error} i18n={i18n} />}
+                {act.error && !act.askReason && !returnOpen && <TError error={act.error} i18n={i18n} />}
+                {r?.approvalJustification && (
+                  <p className="rounded-md border border-slate-200 bg-slate-50 p-2 text-slate-700" data-testid="approval-reason">
+                    {m("approvedReason", { reason: r.approvalReason ?? "" })} — “{r.approvalJustification}”
+                  </p>
+                )}
                 {actionable && (
                   <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row">
-                    <Button variant="success" className="sm:flex-1" onClick={approve} disabled={own || !!act.busy} data-testid="approve-btn">
+                    <Button variant="success" className="sm:flex-1" onClick={() => act.approve(d.anomalies)} disabled={own || !!act.busy} data-testid="approve-btn">
                       {act.busy === "approve" ? <Spinner /> : <CheckCircle2 className="h-4 w-4" />} {t("approve")}
                     </Button>
                     <Button variant="outline" className="sm:flex-1" onClick={() => { setComment(""); setCommentErr(false); setReturnOpen(true); }} disabled={own || !!act.busy} data-testid="return-btn">
@@ -176,6 +181,13 @@ function ReviewDetail() {
               </CardContent>
             </Card>
           </div>
+          <Card>
+            <CardHeader className="pb-3"><CardTitle className="text-base">{m("side")}</CardTitle></CardHeader>
+            <CardContent><ReviewInsights d={d} unit={d.task.unit} t={m} /></CardContent>
+          </Card>
+          <ApproveDialog open={!!act.askReason} onOpenChange={(v) => { if (!v) act.setAskReason(null); }} blocks={act.askReason ?? openBlocks(d.anomalies)}
+            reasons={d.reasonCodes} busy={act.busy === "approve"} error={act.error} errorView={<TError error={act.error} i18n={i18n} />}
+            onConfirm={act.approveWithReason} t={m} />
           <Button asChild variant="ghost" size="sm"><Link href="/review"><ArrowLeft className="h-4 w-4" /> {t("backToQueue")}</Link></Button>
         </>
       )}

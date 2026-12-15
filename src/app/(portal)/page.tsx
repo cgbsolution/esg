@@ -20,6 +20,7 @@ import { CompareWith } from "@/components/shell/period-control";
 import { useEsg, type EsgState } from "@/lib/esg/api";
 import { periodQuery, usePeriod } from "@/lib/esg/period";
 import { fmtNum, fmtPct, fmtTick } from "@/lib/esg/format";
+import { defineMessages, useMessages } from "@/lib/esg/messages";
 import { cn } from "@/lib/utils";
 
 type Res = { resultId: string | null; value: number | null; unit: string; computable: boolean; note: string | null } | null;
@@ -28,7 +29,8 @@ type Board = {
   kpis: { code: string; label: string; unit: string; betterWhen: string; current: Res; prior: Res; yoyPct: number | null; trend: string | null }[];
   missions: Mission[];
 };
-type Close = { label: string; fy: string; periodStatus: string; completenessPct: number; openBlockers: number; openWarnings: number; canLock: boolean; sites: { blockers: number; warnings: number }[] };
+type Close = { label: string; fy: string; periodStatus: string; completenessPct: number; openBlockers: number; anomalyBlocks?: number; openWarnings: number; canLock: boolean;
+  sites: { blockers: number; anomalyBlocks?: number; warnings: number }[] };
 type Target = {
   target: { baseYear: string; nearTermYear: string; nearTermReductionPct: number }; nearTerm: { year: number; target: number };
   rows: { year: number; actual: number | null; target: number }[];
@@ -99,7 +101,12 @@ function H2({ children, aside }: { children: React.ReactNode; aside?: React.Reac
 const more = "text-sm font-medium text-river-700 underline decoration-river-300 underline-offset-4 hover:decoration-river-700";
 
 /** A site user's list counts only what they can open. */
-const sum = (c: Close, k: "blockers" | "warnings") => c.sites.reduce((a, s) => a + s[k], 0);
+const sum = (c: Close, k: "blockers" | "warnings" | "anomalyBlocks") => c.sites.reduce((a, s) => a + (s[k] ?? 0), 0);
+
+const WAIT_M = defineMessages({
+  en: { flaggedOne: "value with a blocking flag in {month}", flaggedMany: "values with blocking flags in {month}" },
+  hi: { flaggedOne: "{month} में रोकने वाली चेतावनी वाला मान", flaggedMany: "{month} में रोकने वाली चेतावनियों वाले मान" },
+});
 
 // ── waiting ─────────────────────────────────────────────────────────────────
 type Item = { key: string; count: number | null; one: string; many: string; href: string };
@@ -110,11 +117,14 @@ function Waiting({ close }: { close: Close | null }) {
   const review = useEsg<{ count: number }>(has("ESG.CHECK") ? "/review" : null);
   const restate = useEsg<{ status: string; approverId: string | null }[]>(has("ESG.RESTATE_APPROVE") ? "/restatements" : null);
   const queries = useEsg<{ status: string }[]>(has("ESG.ASSURANCE_MANAGE") ? "/assurance/queries" : null);
+  const wm = useMessages(WAIT_M);
 
   const items: Item[] = [
     has("ESG.ENTER") && { key: "enter", count: tasks.data?.items.filter((t) => t.status === "OPEN" || t.status === "RETURNED").length ?? null, one: "value for you to enter", many: "values for you to enter", href: "/tasks" },
     has("ESG.CHECK") && { key: "check", count: review.data?.count ?? null, one: "entry to check", many: "entries to check", href: "/review" },
-    { key: "block", count: close ? (me.allSites ? close.openBlockers : sum(close, "blockers")) : null, one: `data blocker in ${close?.label ?? "this month"}`, many: `data blockers in ${close?.label ?? "this month"}`, href: "/quality?severity=BLOCKER&state=OPEN" },
+    { key: "flagged", count: close ? (me.allSites ? close.anomalyBlocks ?? 0 : sum(close, "anomalyBlocks")) : null,
+      one: wm("flaggedOne", { month: close?.label ?? "" }), many: wm("flaggedMany", { month: close?.label ?? "" }), href: "/review?chip=blocked" },
+    { key: "block", count: close ? (me.allSites ? close.openBlockers - (close.anomalyBlocks ?? 0) : sum(close, "blockers") - sum(close, "anomalyBlocks")) : null, one: `data blocker in ${close?.label ?? "this month"}`, many: `data blockers in ${close?.label ?? "this month"}`, href: "/quality?severity=BLOCKER&state=OPEN" },
     { key: "warn", count: close ? (me.allSites ? close.openWarnings : sum(close, "warnings")) : null, one: `data warning in ${close?.label ?? "this month"}`, many: `data warnings in ${close?.label ?? "this month"}`, href: "/quality?severity=WARN&state=OPEN" },
     has("ESG.RESTATE_APPROVE") && { key: "restate", count: restate.data?.filter((r) => r.status === "REQUESTED" && r.approverId === me.user.id).length ?? null, one: "restatement for you to approve", many: "restatements for you to approve", href: "/periods" },
     has("ESG.ASSURANCE_MANAGE") && { key: "query", count: queries.data?.filter((q) => q.status === "OPEN").length ?? null, one: "question from the assessor", many: "questions from the assessor", href: "/assurance" },
