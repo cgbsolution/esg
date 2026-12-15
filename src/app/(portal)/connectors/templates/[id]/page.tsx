@@ -166,7 +166,7 @@ function Editor({ d, meta, t, m, reload, preview, setPreview, note, setNote }: {
           <AlertDescription><ul className="list-disc pl-4">{latest.problems.map((p) => <li key={p}>{p}</li>)}</ul></AlertDescription></div></Alert>
       )}
       <datalist id="source-columns">{cols.map((c) => <option key={c} value={c} />)}</datalist>
-      <fieldset disabled={!admin} className="grid gap-5 lg:grid-cols-2">
+      <fieldset disabled={!admin} className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-2">
         <Section title={m("columns")} desc={m("columnsDesc")}>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field id="c-site" label={m("siteCol")}><Input id="c-site" list="source-columns" value={form.site} onChange={(e) => set({ site: e.target.value })} data-testid="col-site" /></Field>

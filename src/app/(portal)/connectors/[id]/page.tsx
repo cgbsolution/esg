@@ -98,8 +98,8 @@ function Connector() {
                 </div>
               </Alert>
             )}
-            <div className="grid gap-5 xl:grid-cols-5">
-              <Card className="xl:col-span-2">
+            <div className="grid grid-cols-1 gap-5 xl:grid-cols-5">
+              <Card className="min-w-0 xl:col-span-2">
                 <CardHeader className="pb-2"><CardTitle className="text-base">{t("runs")}</CardTitle></CardHeader>
                 <CardContent className="overflow-x-auto">
                   {!c.runs?.length ? <p className="text-sm text-slate-500">{t("noRuns")}</p> : (
@@ -121,7 +121,7 @@ function Connector() {
                   )}
                 </CardContent>
               </Card>
-              <Card className="xl:col-span-3">
+              <Card className="min-w-0 xl:col-span-3">
                 <CardHeader className="pb-2"><CardTitle className="text-base">{t("run")}</CardTitle></CardHeader>
                 <CardContent>{runId ? <Run cid={id} rid={runId} name={c.name} t={t} running={running} /> : <p className="text-sm text-slate-500">{t("noRuns")}</p>}</CardContent>
               </Card>
@@ -178,7 +178,7 @@ function Settings({ c, t, onSaved }: { c: ConnectorOut; t: CT; onSaved: () => vo
   }
 
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-base">{t("settings")}</CardTitle></CardHeader>
         <CardContent className="space-y-3">

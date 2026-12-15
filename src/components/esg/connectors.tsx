@@ -269,7 +269,7 @@ export function RunView({ cid, run, name, t }: { cid: string; run: RunDetail; na
                     <ConnBadge code={r.status} t={t} />
                     {r.errors.map((e, i) => <span key={i} className={cn("mt-0.5 block max-w-xs text-xs", r.status === "REJECTED" ? "text-rose-800" : "text-slate-600")}>{e.message}</span>)}
                   </TableCell>
-                  <TableCell>{r.siteCode ?? "—"}</TableCell>
+                  <TableCell className="whitespace-nowrap">{r.siteCode ?? "—"}</TableCell>
                   <TableCell>{r.metricName ?? "—"}{r.period && <span className="block text-xs text-slate-500">{r.period}</span>}</TableCell>
                   <TableCell className="whitespace-nowrap text-right tabular-nums">
                     {r.value !== null ? fmtValue(r.value, r.unit, true, r.metricCode) : "—"}
