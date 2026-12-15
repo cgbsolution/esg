@@ -112,3 +112,15 @@ export function useEsg<T = any>(path: string | null): EsgState<T> {
   }, [path, tick]);
   return { data, error, loading, reload };
 }
+
+/** Look again `ms` after each answer while `active`. The next request waits for the last one to
+ * finish: useEsg keeps only the newest answer, so a fixed interval shorter than the server's reply
+ * time would discard every answer and the page would never update. */
+export function usePoll(state: Pick<EsgState<unknown>, "loading" | "reload">, active: boolean, ms: number) {
+  const { loading, reload } = state;
+  useEffect(() => {
+    if (!active || loading) return;
+    const h = window.setTimeout(reload, ms);
+    return () => window.clearTimeout(h);
+  }, [active, loading, reload, ms]);
+}

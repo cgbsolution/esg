@@ -24,7 +24,8 @@ import { LoadingState, Spinner, StatusBadge } from "@/components/esg/ui";
 import {
   EvidenceViewer, LangSwitch, TError, evidenceUrl, fmtBytes, toCanonical, useAction, variancePct, type EvidenceItem,
 } from "@/components/esg/core";
-import { esgApi, esgUpload, useEsg } from "@/lib/esg/api";
+import { EsgApiError, esgApi, esgUpload, useEsg } from "@/lib/esg/api";
+import { useBillMessages } from "@/components/esg/bills";
 import { fmtNum, fmtValue } from "@/lib/esg/format";
 import { FIELD_KEY, metricName, useEsgI18n, type EsgI18n } from "@/lib/esg/i18n";
 import { cn } from "@/lib/utils";
@@ -39,8 +40,14 @@ type Rec = {
 type Detail = {
   task: TaskItem & { lastMonthValue: number | null; currentRecordId: string | null };
   record: Rec | null; history: Rec[]; evidence: EvidenceItem[]; periodStatus: string; allowedUnits: string[];
-  draftAiFields: { provider: string; evidenceId: string; fields: Record<string, AiField> } | null; aiEnabled: boolean; canEdit: boolean;
+  draftAiFields: {
+    provider: string; evidenceId: string; fields: Record<string, AiField>; origin?: string;
+    portions?: { documentId: string; name: string; start: string; end: string; days: number; value: number }[];
+    coverage?: { days: number; monthDays: number; overlap: number };
+  } | null;
+  aiEnabled: boolean; canEdit: boolean;
 };
+type Dup = { name: string; uploadedAt: string; sameSite: boolean; href: string | null; file: File; method: "UPLOAD" | "CAMERA" };
 type SubmitResp = { recordId: string; status: string; normalisedValue: number; conversionNote: string | null; lastMonth: number | null; variancePct: number | null; warning: boolean };
 
 const LOW = 0.7;
@@ -99,8 +106,11 @@ function EntryForm({ d, i18n, aiOn, onReload, onDone }: {
   const { t, dateLabel } = i18n;
   const task = d.task;
   const [evidence, setEvidence] = useState<EvidenceItem[]>(d.evidence);
-  const [dup, setDup] = useState<{ name: string; capturedAt: string } | null>(null);
-  const [fields, setFields] = useState<Record<string, AiField> | null>(d.draftAiFields?.fields ?? null);
+  const [dup, setDup] = useState<Dup | null>(null);
+  const ocr = d.draftAiFields?.origin === "ocr" ? d.draftAiFields : null;
+  const bt = useBillMessages(i18n.locale);
+  // a draft made by reading bills is checked on its own page; the generic AI panel is for one bill read here
+  const [fields, setFields] = useState<Record<string, AiField> | null>(ocr ? null : d.draftAiFields?.fields ?? null);
   const [value, setValue] = useState<string>(task.draftValue !== null && task.draftValue !== undefined ? String(task.draftValue) : "");
   const [unit, setUnit] = useState<string>(task.draftUnit ?? task.unit);
   const [comment, setComment] = useState("");
@@ -116,12 +126,25 @@ function EntryForm({ d, i18n, aiOn, onReload, onDone }: {
   const pct = variancePct(canon, task.lastMonthValue);
   const warn = pct !== null && Math.abs(pct) > 25;
 
-  async function upload(file: File | undefined, method: "UPLOAD" | "CAMERA") {
+  async function upload(file: File | undefined, method: "UPLOAD" | "CAMERA", attachExisting = false) {
     if (!file) return;
-    const r = await act.run("upload", () => esgUpload<any>(`/tasks/${task.id}/evidence`, file, { captureMethod: method }));
+    setDup(null);
+    const r = await act.run("upload", async () => {
+      try {
+        return await esgUpload<any>(`/tasks/${task.id}/evidence`, file, { captureMethod: method, ...(attachExisting ? { attachExisting: "true" } : {}) });
+      } catch (e) {
+        const err = e as EsgApiError;
+        const det = err.detail as { code?: string; existing?: { name: string; uploadedAt: string; sameSite?: boolean; href?: string | null } } | null;
+        if (err.status === 409 && det?.code === "DUPLICATE_FILE" && det.existing) {
+          setDup({ name: det.existing.name, uploadedAt: det.existing.uploadedAt, sameSite: !!det.existing.sameSite, href: det.existing.href ?? null, file, method });
+          return undefined;
+        }
+        throw e;
+      }
+    });
     if (r) {
-      setDup(r.duplicateOf ? { name: r.duplicateOf.name, capturedAt: r.duplicateOf.capturedAt } : null);
-      setEvidence((ev) => [...ev, { id: r.id, name: r.name, sha256: r.sha256, sizeBytes: r.sizeBytes, mimeType: r.mimeType, captureMethod: method, capturedAt: new Date().toISOString(), duplicateOfId: r.duplicateOf?.id ?? null }]);
+      setEvidence((ev) => ev.some((x) => x.id === r.id) ? ev
+        : [...ev, { id: r.id, name: r.name, sha256: r.sha256, sizeBytes: r.sizeBytes, mimeType: r.mimeType, captureMethod: method, capturedAt: new Date().toISOString(), duplicateOfId: null }]);
     }
     if (fileRef.current) fileRef.current.value = "";
     if (camRef.current) camRef.current.value = "";
@@ -198,8 +221,16 @@ function EntryForm({ d, i18n, aiOn, onReload, onDone }: {
               <Alert variant="warning" data-testid="duplicate-warning">
                 <AlertTriangle />
                 <div>
-                  <AlertTitle>{t("duplicateFile")}</AlertTitle>
-                  <AlertDescription>{t("duplicateFileDesc", { name: dup.name, date: dateLabel(dup.capturedAt) })}</AlertDescription>
+                  <AlertTitle>{bt("dupTitle")}</AlertTitle>
+                  <AlertDescription>{t("duplicateFileDesc", { name: dup.name, date: dateLabel(dup.uploadedAt) })}</AlertDescription>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {dup.sameSite && (
+                      <Button size="sm" variant="outline" onClick={() => upload(dup.file, dup.method, true)} disabled={!!act.busy} data-testid="attach-stored">
+                        <Paperclip className="h-4 w-4" /> {bt("attachStored")}
+                      </Button>
+                    )}
+                    {dup.href && <Button asChild size="sm" variant="ghost"><Link href={dup.href}>{bt("openWhere")}</Link></Button>}
+                  </div>
                 </div>
               </Alert>
             )}
@@ -222,6 +253,36 @@ function EntryForm({ d, i18n, aiOn, onReload, onDone }: {
             )}
           </CardContent>
         </Card>
+
+        {ocr && (
+          <Card className="border-river-200" data-testid="ocr-draft">
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center gap-2 text-base"><FileText className="h-4 w-4 text-river-700" /> {bt("ocrDraft")}</CardTitle>
+              <CardDescription>{bt("ocrDraftDesc")}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              <ul className="divide-y rounded-md border text-sm">
+                {(ocr.portions ?? []).map((p) => (
+                  <li key={p.documentId} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium text-slate-800">{p.name}</span>
+                      <span className="block text-xs text-slate-500">{dateLabel(p.start)} – {dateLabel(p.end)} · {p.days}</span>
+                    </span>
+                    <span className="flex items-center gap-3">
+                      <span className="tabular-nums">{fmtNum(p.value)} {task.unit}</span>
+                      <Link href={`/intake/${p.documentId}`} className="text-river-700 underline underline-offset-4">{bt("ocrCheck")}</Link>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {ocr.coverage && (
+                <p className={cn("text-sm", ocr.coverage.days < ocr.coverage.monthDays ? "text-amber-900" : "text-emerald-800")} data-testid="ocr-coverage">
+                  {bt("ocrCoverage", { n: ocr.coverage.days, m: ocr.coverage.monthDays })}
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         {/* AI bill reading — hidden entirely when AI is off */}
         {aiOn && evidence.length > 0 && (

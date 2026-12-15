@@ -22,6 +22,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
 import { LoadingState, Spinner, StatusBadge } from "@/components/esg/ui";
 import { EvidenceViewer, LangSwitch, TError, type EvidenceItem } from "@/components/esg/core";
+import { BillDocuments } from "@/components/esg/bills";
 import { ApproveDialog, FlagChips, ReviewInsights, openBlocks, useReviewActions, useReviewMessages, type ReviewDetailData } from "@/components/esg/review";
 import { useEsg } from "@/lib/esg/api";
 import { fmtNum, fmtValue } from "@/lib/esg/format";
@@ -176,7 +177,8 @@ function ReviewDetail() {
             </Card>
             <Card>
               <CardHeader className="pb-3"><CardTitle className="text-base">{t("viewer")}</CardTitle></CardHeader>
-              <CardContent>
+              <CardContent className="space-y-5">
+                {d.documents && d.documents.length > 0 && <BillDocuments docs={d.documents} unit={d.record?.unit ?? d.task.unit} defaultLocale={me.defaultLocale} />}
                 <EvidenceViewer items={d.evidence} openLabel={t("openFile")} emptyLabel={t("noEvidence")} noPreviewLabel={t("noPreview")} />
               </CardContent>
             </Card>

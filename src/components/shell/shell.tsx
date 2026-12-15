@@ -28,9 +28,9 @@ export function Shell({ children }: { children: ReactNode }) {
   // same page with other filters has to open it afresh. The period is not one of
   // them: pages follow it live, so changing it keeps the page and its state.
   const filters = withoutPeriod(useSearchParams().toString());
-  const { me, has, reload } = useEsgMe();
+  const { me, has, flag, reload } = useEsgMe();
   const [open, setOpen] = useState(false);
-  const stages = stagesFor(has, me.aiEnabled);
+  const stages = stagesFor(has, me.aiEnabled, flag);
   const { stage, page } = locate(stages, path);
   const home = stages[0]?.home ?? "/";
 

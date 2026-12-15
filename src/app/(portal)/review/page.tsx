@@ -25,6 +25,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
 import { LoadingState, Spinner, StatusBadge } from "@/components/esg/ui";
 import { EvidenceViewer, LangSwitch, TDataState, TError, type EvidenceItem } from "@/components/esg/core";
+import { BillDocuments } from "@/components/esg/bills";
 import {
   ApproveDialog, ChangeCell, EvidenceThumb, FlagChips, ReviewInsights, openBlocks, useReviewActions, useReviewMessages,
   type EvidenceRef, type Flag, type ReasonCode, type ReviewDetailData, type Severity,
@@ -340,6 +341,7 @@ function ReviewPanel({ taskId, reasons, onClose, onDone }: { taskId: string | nu
             )}
             {act.error && !act.askReason && <TError error={act.error} i18n={i18n} />}
             <ReviewInsights d={d} unit={d.task.unit} t={m} />
+            {d.documents && d.documents.length > 0 && <BillDocuments docs={d.documents} unit={d.record?.unit ?? d.task.unit} defaultLocale={me.defaultLocale} />}
             <section className="space-y-2">
               <h3 className="text-sm font-semibold text-slate-800">{m("evidence")}</h3>
               <EvidenceViewer items={d.evidence} openLabel={t("openFile")} emptyLabel={t("noEvidence")} noPreviewLabel={t("noPreview")} />

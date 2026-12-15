@@ -3,7 +3,7 @@
 
 /** What period a page is filtered by; see lib/esg/period.tsx. */
 export type PeriodKind = "month" | "year" | "any" | "none";
-export type NavPage = { href: string; label: string; perm: string | string[]; ai?: boolean; also?: string[]; period?: PeriodKind };
+export type NavPage = { href: string; label: string; perm: string | string[]; ai?: boolean; also?: string[]; period?: PeriodKind; flag?: string };
 export type NavStage = { key: string; label: string; pages: NavPage[]; home: string };
 
 export const STAGES: Omit<NavStage, "home">[] = [
@@ -11,10 +11,12 @@ export const STAGES: Omit<NavStage, "home">[] = [
   {
     key: "collect", label: "Collect", pages: [
       { href: "/tasks", label: "My entries", perm: "ESG.ENTER", period: "month" },
+      { href: "/intake", label: "Bills", perm: "ESG.ENTER", flag: "ff_ocr" },
       { href: "/review", label: "Review queue", perm: "ESG.CHECK" },
       { href: "/close", label: "Close readiness", perm: "ESG.READ", period: "month" },
       { href: "/quality", label: "Data quality", perm: "ESG.READ", period: "any" },
       { href: "/migration", label: "Legacy import", perm: "ESG.IMPORT", period: "year" },
+      { href: "/intake/admin", label: "Bill reading", perm: "ESG.ADMIN", flag: "ff_ocr" },
     ],
   },
   {
@@ -57,9 +59,9 @@ export const STAGES: Omit<NavStage, "home">[] = [
   { key: "assessor", label: "Assessor workspace", pages: [{ href: "/assessor", label: "Assessor workspace", perm: "ESG.ASSURE", also: ["/lineage", "/records"] }] },
 ];
 
-export function stagesFor(has: (p: string) => boolean, aiEnabled: boolean): NavStage[] {
+export function stagesFor(has: (p: string) => boolean, aiEnabled: boolean, flag: (code: string) => boolean = () => true): NavStage[] {
   return STAGES.flatMap((s) => {
-    const pages = s.pages.filter((p) => (!p.ai || aiEnabled) && (Array.isArray(p.perm) ? p.perm.some(has) : has(p.perm)));
+    const pages = s.pages.filter((p) => (!p.ai || aiEnabled) && (!p.flag || flag(p.flag)) && (Array.isArray(p.perm) ? p.perm.some(has) : has(p.perm)));
     if (!pages.length) return [];
     // People who check others' entries start at the queue, not at their own (usually empty) list.
     const home = s.key === "collect" && has("ESG.CHECK") ? "/review" : pages[0].href;

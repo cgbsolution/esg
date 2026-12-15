@@ -12,5 +12,5 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api/|login|esg-supplier/|esg-survey/|_next/|icon.svg|favicon.ico).*)"],
+  matcher: ["/((?!api/|login|esg-supplier/|esg-survey/|_next/|icon.svg|favicon.ico|manifest.webmanifest).*)"],
 };

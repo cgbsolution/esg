@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start -p 3021",
     "typecheck": "tsc --noEmit",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "eval:ocr": "node scripts/eval-ocr.mjs"
   },
   "dependencies": {
     "@fontsource-variable/hanken-grotesk": "5.3.1",

@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Spinner } from "@/components/esg/ui";
 import { evidenceUrl } from "@/components/esg/core";
+import type { BillDoc } from "@/components/esg/bills";
 import { esgApi, type EsgApiError } from "@/lib/esg/api";
 import { fmtDateTime, fmtNum, fmtPct, fmtTick } from "@/lib/esg/format";
 import { defineCompleteMessages, useMessages } from "@/lib/esg/messages";
@@ -427,7 +428,7 @@ export function ApproveDialog({ open, onOpenChange, blocks, reasons, busy, error
 // ── what the panel and the full page share ──────────────────────────────────
 export type ReviewDetailData = {
   anomalies: Flag[]; series: SeriesPoint[]; peers: Peer[]; peerBasis: "perThousand" | "absolute"; returns: ReturnItem[];
-  reasonCodes: ReasonCode[]; flagsOn: boolean; siteType: string | null;
+  reasonCodes: ReasonCode[]; flagsOn: boolean; siteType: string | null; documents?: BillDoc[];
 };
 
 export function ReviewInsights({ d, unit, t }: { d: ReviewDetailData; unit: string; t: T }) {
