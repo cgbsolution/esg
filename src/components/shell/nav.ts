@@ -48,6 +48,9 @@ export const STAGES: Omit<NavStage, "home">[] = [
     key: "value-chain", label: "Value chain", pages: [
       { href: "/value-chain", label: "Partners", perm: "ESG.VALUE_CHAIN", period: "year" },
       { href: "/value-chain/disclosures", label: "Disclosures", perm: "ESG.VALUE_CHAIN", period: "year" },
+      { href: "/value-chain/campaigns", label: "Supplier campaigns", perm: "ESG.VALUE_CHAIN", flag: "ff_supplier_portal" },
+      { href: "/value-chain/supplier-answers", label: "Supplier answers", perm: "ESG.VALUE_CHAIN", flag: "ff_supplier_portal" },
+      { href: "/value-chain/questionnaires", label: "Questionnaires", perm: "ESG.VALUE_CHAIN", flag: "ff_supplier_portal" },
     ],
   },
   {

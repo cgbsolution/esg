@@ -6,6 +6,9 @@ import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 
 export const SESSION_COOKIE = "esg_session";
+/** A supplier contact's portal session (WS7). Separate from staff sign-in: neither unlocks the other. */
+export const SUPPLIER_COOKIE = "esg_supplier";
+export const SUPPLIER_HEADER = "x-supplier-session";
 export const apiBase = () => (process.env.ESG_API_URL || "http://127.0.0.1:8021").replace(/\/+$/, "");
 
 const MAX_BODY = 30 * 1024 * 1024;
@@ -24,7 +27,9 @@ export function safePath(p: unknown): string | null {
 }
 
 /** Forward a request byte for byte (bills are binary) and stream the answer back. */
-export async function forward(req: NextRequest, path: string, opts: { token?: string; timeoutMs?: number } = {}): Promise<NextResponse> {
+export async function forward(
+  req: NextRequest, path: string, opts: { token?: string; timeoutMs?: number; headers?: Record<string, string> } = {},
+): Promise<NextResponse> {
   if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY) return detail(413, "This file is too large.");
   const headers: Record<string, string> = {};
   for (const h of ["content-type", "accept", "x-forwarded-for"]) {
@@ -32,6 +37,7 @@ export async function forward(req: NextRequest, path: string, opts: { token?: st
     if (v) headers[h] = v;
   }
   if (opts.token) headers.authorization = `Bearer ${opts.token}`;
+  Object.assign(headers, opts.headers ?? {});
   const body = req.method === "GET" || req.method === "HEAD" ? undefined : await req.arrayBuffer();
   let res: Response;
   try {
