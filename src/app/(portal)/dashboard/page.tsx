@@ -5,13 +5,14 @@ import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { RequirePerm } from "@/components/esg/esg-provider";
+import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
 import { type Mission, type ObjectiveSummary, type Rag, RAG_BAR, RAG_LABEL, RAGS, RagBadge } from "@/components/esg/missions";
 import { DataState, KpiCard, LineageValue, StatusBadge } from "@/components/esg/ui";
 import { useEsg } from "@/lib/esg/api";
 import { periodQuery, usePeriod } from "@/lib/esg/period";
 import { CompareWith } from "@/components/shell/period-control";
 import { fmtPct, fmtValue } from "@/lib/esg/format";
+import { BoardPaper } from "./board-paper";
 
 type ResOut = { resultId: string | null; value: number | null; unit: string; computable: boolean; note: string | null } | null;
 type Kpi = { code: string; label: string; unit: string; betterWhen: string; current: ResOut; prior: ResOut; priorFy: string; yoyPct: number | null; trend: string | null };
@@ -31,13 +32,17 @@ export default function BoardDashboardPage() {
 
 function BoardDashboard() {
   const { fy, compare, fysState: fys } = usePeriod();
+  const { flag } = useEsgMe();
+  const paper = flag("ff_board_v2");
   const data = useEsg<Board>(fy ? `/dashboard/board?${periodQuery({ fy, month: null }, { compare })}` : null);
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Board dashboard"
-        description="Missions on track, BRSR Core headline KPIs year on year, this month's close and open assurance queries — every figure links to its lineage."
+        description={paper
+          ? "The board paper: why each headline figure moved, where it stands against its target, and a board pack in which every figure names its calculation run."
+          : "Missions on track, BRSR Core headline KPIs year on year, this month's close and open assurance queries — every figure links to its lineage."}
         breadcrumbs={[{ label: "Board dashboard" }]}
         action={<CompareWith />}
       />
@@ -46,6 +51,7 @@ function BoardDashboard() {
           <DataState state={data} rows={8}>
             {(d) => (
               <div className="space-y-6">
+                {paper && fy ? <BoardPaper fy={d.fy} compare={compare} /> : (
                 <section>
                   <h2 className="mb-3 text-sm font-semibold text-slate-500">Headline KPIs · {d.fy} vs {d.priorFy}</h2>
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5" data-testid="board-kpis">
@@ -58,6 +64,7 @@ function BoardDashboard() {
                     ))}
                   </div>
                 </section>
+                )}
 
                 <div className="grid gap-4 lg:grid-cols-3">
                   <Card data-testid="missions-rag-summary">

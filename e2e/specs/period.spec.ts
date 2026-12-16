@@ -56,7 +56,8 @@ test("comparison pages say what they compare with, defaulting to the year before
   const prev = `FY ${start - 1}-${String(start % 100).padStart(2, "0")}`;
   await expect(page.getByTestId("compare-with")).toContainText("Compare with");
   await expect(page.getByRole("combobox", { name: "Compare with" })).toHaveText(prev);
-  await expect(page.getByText(`Headline KPIs · ${fy} vs ${prev}`)).toBeVisible();
+  // the older KPI row, or the board paper (WS5) when ff_board_v2 is on
+  await expect(page.getByText(new RegExp(`^(Headline KPIs|Board paper) · ${fy} vs ${prev}$`))).toBeVisible();
 });
 
 test("the Overview keeps the large month cards and no second strip", async ({ page }) => {

@@ -14,6 +14,7 @@ import { useEsg } from "@/lib/esg/api";
 import { periodQuery, usePeriod } from "@/lib/esg/period";
 import { CompareWith } from "@/components/shell/period-control";
 import { fmtDate, fmtPct, fmtTick, fmtValue } from "@/lib/esg/format";
+import { type Decomposition, EffectsTable, Waterfall } from "../board-paper";
 
 type ResOut = { resultId: string | null; value: number | null; unit: string; computable: boolean; note: string | null } | null;
 type Series = { code: string; label: string; unit: string; current: ResOut; prior: ResOut; yoyPct: number | null };
@@ -35,7 +36,7 @@ export default function PlantDashboardPage() {
 }
 
 function PlantDashboard() {
-  const { me } = useEsgMe();
+  const { me, flag } = useEsgMe();
   const { fy, compare, fysState: fys } = usePeriod();
   const [plantId, setPlantId] = useState("");
   const q = fy ? `/dashboard/plant?${periodQuery({ fy, month: null }, { compare, plantId })}` : null;
@@ -83,6 +84,8 @@ function PlantDashboard() {
                     </div>
                   ))}
                 </div>
+
+                {flag("ff_board_v2") && <SiteWhy plantId={d.site.id} fy={d.fy} compare={compare} />}
 
                 <section>
                   <h2 className="mb-3 text-sm font-semibold text-slate-500">Monthly trend · {d.fy}</h2>
@@ -220,6 +223,54 @@ function TrendCard({ s, trend }: { s: Series; trend: Record<string, any>[] }) {
           </BarChart>
         </ChartContainer>
         )}
+      </CardContent>
+    </Card>
+  );
+}
+
+// WS5: the board paper's split for this site: how much of the change came from
+// producing more or less, and how much from producing more or less efficiently.
+type SiteSplit = {
+  fy: string; compareFy: string; site: { code: string; name: string }; production: { before: number | null; after: number | null; changePct: number | null };
+  series: { key: string; label: string; unit: string; before: number | null; after: number | null; changePct: number | null; runs: Record<string, string | null>;
+    decomposition: (Decomposition & { effects: Decomposition["effects"] }) | null; reason: string | null }[];
+};
+
+function SiteWhy({ plantId, fy, compare }: { plantId: string; fy: string; compare: string | null }) {
+  const st = useEsg<SiteSplit>(`/board/site?${periodQuery({ fy, month: null }, { compare, plantId })}`);
+  const [key, setKey] = useState("GHG_S12");
+  return (
+    <Card data-testid="site-why">
+      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 space-y-0 pb-2">
+        <div>
+          <CardTitle className="text-sm">Why it moved at this site</CardTitle>
+          <CardDescription className="mt-1">The change split into what production did and what intensity per piece did (LMDI), as on the board paper.</CardDescription>
+        </div>
+        {st.data && (
+          <Select value={key} onValueChange={setKey} aria-label="Figure to explain" className="w-full sm:w-64">
+            {st.data.series.map((s) => <SelectItem key={s.key} value={s.key}>{s.label}</SelectItem>)}
+          </Select>
+        )}
+      </CardHeader>
+      <CardContent>
+        <DataState state={st} rows={4}>
+          {(d) => {
+            const s = d.series.find((x) => x.key === key) ?? d.series[0];
+            const dec = s.decomposition;
+            if (!dec) return <p className="text-sm text-slate-500" data-testid="site-why-none">{s.reason}</p>;
+            const full: Decomposition = { ...dec, kpi: s.key, label: s.label, unit: s.unit, basis: "PRODUCTION", level: "SITE", available: true,
+              fy: d.fy, compareFy: d.compareFy, runs: s.runs };
+            return (
+              <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                <Waterfall d={full} height={220} />
+                <div className="space-y-2">
+                  <EffectsTable d={full} />
+                  <p className="text-xs text-slate-500">Production {fmtPct(d.production.changePct)} ({fmtValue(d.production.before, "pcs")} to {fmtValue(d.production.after, "pcs")}).</p>
+                </div>
+              </div>
+            );
+          }}
+        </DataState>
       </CardContent>
     </Card>
   );
