@@ -41,6 +41,8 @@ export const STAGES: Omit<NavStage, "home">[] = [
     key: "improve", label: "Improve", pages: [
       { href: "/missions", label: "Missions", perm: "ESG.READ" },
       { href: "/climate", label: "Climate and net zero", perm: "ESG.STRATEGY" },
+      { href: "/analytics/macc", label: "Abatement cost curve", perm: "ESG.READ", flag: "ff_analytics", also: ["/analytics"] },
+      { href: "/analytics/scenarios", label: "Scenarios", perm: "ESG.READ", flag: "ff_analytics" },
       { href: "/chemistry", label: "Chemistry", perm: "ESG.CHEMISTRY" },
     ],
   },
@@ -60,12 +62,19 @@ export const STAGES: Omit<NavStage, "home">[] = [
       { href: "/benchmarks", label: "Peer benchmarks", perm: "ESG.BENCHMARK", period: "year" },
     ],
   },
-  { key: "assessor", label: "Assessor workspace", pages: [{ href: "/assessor", label: "Assessor workspace", perm: "ESG.ASSURE", also: ["/lineage", "/records"] }] },
+  {
+    key: "assessor", label: "Assessor workspace", pages: [
+      { href: "/assessor", label: "Assessor workspace", perm: "ESG.ASSURE", also: ["/lineage", "/records"] },
+      { href: "/copilot", label: "Ask the data", perm: "ESG.ASSURE", ai: true, flag: "ff_copilot_v2" },
+    ],
+  },
 ];
 
-export function stagesFor(has: (p: string) => boolean, aiEnabled: boolean, flag: (code: string) => boolean = () => true): NavStage[] {
+/** `hidden` names pages the server says have nothing to show yet, such as peer benchmarks before a cited dataset exists. */
+export function stagesFor(has: (p: string) => boolean, aiEnabled: boolean, flag: (code: string) => boolean = () => true, hidden: string[] = []): NavStage[] {
   return STAGES.flatMap((s) => {
-    const pages = s.pages.filter((p) => (!p.ai || aiEnabled) && (!p.flag || flag(p.flag)) && (Array.isArray(p.perm) ? p.perm.some(has) : has(p.perm)));
+    const pages = s.pages.filter((p) => !hidden.includes(p.href) && (!p.ai || aiEnabled) && (!p.flag || flag(p.flag))
+      && (Array.isArray(p.perm) ? p.perm.some(has) : has(p.perm)));
     if (!pages.length) return [];
     // People who check others' entries start at the queue, not at their own (usually empty) list.
     const home = s.key === "collect" && has("ESG.CHECK") ? "/review" : pages[0].href;

@@ -16,12 +16,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { RequirePerm } from "@/components/esg/esg-provider";
+import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
 import { DataState, DemoBadge, LineageValue, Section, Spinner } from "@/components/esg/ui";
 import { EsgApiError, esgUpload, useEsg } from "@/lib/esg/api";
 import { YearsWithData } from "@/components/shell/period-control";
 import { usePeriod } from "@/lib/esg/period";
 import { fmtNum, fmtTick, fmtValue } from "@/lib/esg/format";
+import { CitedBenchmarks } from "./cited";
 
 type PeerVal = { peerId: string; name: string; segment: string; isDemoData: boolean; source: string; value: number };
 type Metric = {
@@ -44,9 +45,16 @@ const PEER = "#93a49d";
 export default function BenchmarksPage() {
   return (
     <RequirePerm perm="ESG.BENCHMARK">
-      <BenchmarksInner />
+      <BenchmarksMode />
     </RequirePerm>
   );
+}
+
+// With ff_analytics on, only cited, published figures are shown; the fictional
+// demo peer set below is the older screen.
+function BenchmarksMode() {
+  const { flag } = useEsgMe();
+  return flag("ff_analytics") ? <CitedBenchmarks /> : <BenchmarksInner />;
 }
 
 function BenchmarksInner() {
