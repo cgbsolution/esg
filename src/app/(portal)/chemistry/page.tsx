@@ -115,7 +115,7 @@ function Chemistry() {
         <Alert variant={result.nonConformant ? "warning" : "success"} size="lg" data-testid="screening-result">
           <FlaskConical />
           <div>
-            <AlertTitle>Screening complete — {fmtNum(result.screened)} inventory lines at {fmtDateTime(result.screenedAt)}</AlertTitle>
+            <AlertTitle>Screening complete — {fmtNum(result.screened, "count")} inventory lines at {fmtDateTime(result.screenedAt)}</AlertTitle>
             <AlertDescription className="mt-1">
               {result.conformant} conformant · <span className="font-semibold">{result.nonConformant} non-conformant</span> · {result.unscreened} without a CAS number (unscreened).{" "}
               {result.capasCreated.length ? `New CAPAs raised: ${result.capasCreated.join(", ")}.` : "No new CAPAs — every failure already has one."}
@@ -166,7 +166,7 @@ function Chemistry() {
                         <div className="grid grid-cols-3 gap-1 pt-1 text-center">
                           <div><div className="text-base font-semibold text-emerald-700">{s.conformant}</div>conformant</div>
                           <div><div className={`text-base font-semibold ${s.nonConformant ? "text-rose-700" : "text-slate-400"}`}>{s.nonConformant}</div>failing</div>
-                          <div><div className="text-base font-semibold text-slate-500">{s.unscreened}</div>no CAS</div>
+                          <div><div className="text-base font-semibold text-slate-500">{s.unscreened}</div>{s.screenedPct > 0 ? "no CAS" : "to screen"}</div>
                         </div>
                         <div className="flex justify-between border-t pt-2 text-slate-600">
                           <span>{s.openCapas} open CAPA{s.openCapas === 1 ? "" : "s"}</span>

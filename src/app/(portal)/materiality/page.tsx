@@ -132,7 +132,7 @@ function Workspace({ d, reload }: { d: MatOut; reload: () => void }) {
               </Button>
             )}
             {!approved && a.scored && (
-              <Button onClick={() => act("approve", `/materiality/${a.id}/approve`, "Assessment approved — NARR.P4 draft written")} disabled={!!busy} data-testid="approve-btn">
+              <Button onClick={() => act("approve", `/materiality/${a.id}/approve`, "Assessment approved. A draft of the BRSR Principle 4 narrative has been written.")} disabled={!!busy} data-testid="approve-btn">
                 {busy === "approve" ? <Spinner /> : <CheckCircle2 className="h-4 w-4" />} Approve material topics
               </Button>
             )}

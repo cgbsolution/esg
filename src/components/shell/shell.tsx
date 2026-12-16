@@ -35,14 +35,15 @@ export function Shell({ children }: { children: ReactNode }) {
 
   const periods = useEsg<Period[]>(has("ESG.READ") ? "/periods" : null);
   // Locking or reopening a month happens on another page, so look again on arrival.
+  // This must run on arrival only: run on every render, it would close the menu as it opens.
   const seen = useRef(path);
+  const reloadPeriods = periods.reload;
   useEffect(() => {
+    if (seen.current === path) return;
+    seen.current = path;
     setOpen(false);
-    if (seen.current !== path) {
-      seen.current = path;
-      periods.reload();
-    }
-  }, [path, periods]);
+    reloadPeriods();
+  }, [path, reloadPeriods]);
 
   const subPages = stage && stage.pages.length > 1 ? stage.pages : [];
 

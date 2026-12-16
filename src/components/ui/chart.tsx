@@ -3,6 +3,7 @@
 import * as React from "react";
 import * as RechartsPrimitive from "recharts";
 import { cn } from "@/lib/utils";
+import { fmtTick } from "@/lib/esg/format";
 
 // ── Config type ───────────────────────────────────────────────────────────────
 export type ChartConfig = {
@@ -114,7 +115,7 @@ export function ChartTooltipContent({
               />
               <span className="text-slate-500">{cfg?.label ?? item.name}</span>
               <span className="ml-auto font-semibold tabular-nums text-slate-800">
-                {item.value?.toLocaleString()}
+                {typeof item.value === "number" ? fmtTick(item.value) : item.value}
               </span>
             </div>
           );
