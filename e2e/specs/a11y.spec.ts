@@ -4,9 +4,10 @@ import { USERS, signIn, watchErrors } from "../helpers";
 // Accessibility (WS9): the review queue works from the keyboard, and severity chips meet WCAG AA
 // contrast (4.5:1 for their small text), measured from the colours the browser actually renders.
 
-/** Contrast of each matching element's text against its own background, flattened onto the page. */
+/** Contrast of each rendered matching element's text against its own background, flattened onto the page.
+ *  Copies hidden by the layout (the compact view's chips) are not what anyone reads, so they are skipped. */
 async function contrasts(page: Page, selector: string): Promise<{ text: string; ratio: number }[]> {
-  return page.locator(selector).evaluateAll((els) => {
+  return page.locator(`${selector}:visible`).evaluateAll((els) => {
     const cv = document.createElement("canvas");
     cv.width = cv.height = 1;
     const cx = cv.getContext("2d", { willReadFrequently: true })!;
@@ -75,7 +76,7 @@ test("severity chips meet WCAG AA contrast", async ({ page }) => {
   const measured: { where: string; text: string; ratio: number }[] = [];
 
   await page.goto("/review");
-  await expect(page.getByTestId("chip-block").first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('[data-testid="chip-block"]:visible').first()).toBeVisible({ timeout: 60_000 });
   for (const sel of ['[data-testid="chip-block"]', '[data-testid="chip-warn"]', '[data-testid="review-chips"] button']) {
     for (const c of await contrasts(page, sel)) measured.push({ where: `/review ${sel}`, ...c });
   }

@@ -38,13 +38,22 @@ export async function forward(
   }
   if (opts.token) headers.authorization = `Bearer ${opts.token}`;
   Object.assign(headers, opts.headers ?? {});
-  const body = req.method === "GET" || req.method === "HEAD" ? undefined : await req.arrayBuffer();
+  const readOnly = req.method === "GET" || req.method === "HEAD";
+  const body = readOnly ? undefined : await req.arrayBuffer();
+  // A full recalculation on lock takes minutes, hence the long default.
+  const send = () => fetch(`${apiBase()}${path}${req.nextUrl.search}`, {
+    method: req.method, headers, body, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(opts.timeoutMs ?? 290_000),
+  });
   let res: Response;
   try {
-    // A full recalculation on lock takes minutes, hence the long default.
-    res = await fetch(`${apiBase()}${path}${req.nextUrl.search}`, {
-      method: req.method, headers, body, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(opts.timeoutMs ?? 290_000),
-    });
+    try {
+      res = await send();
+    } catch (e) {
+      // A pooled connection the API has just closed as idle fails before the request is sent. A read is safe to
+      // send again once; a write never is, as it may have reached the API.
+      if (!readOnly || (e as Error)?.name === "TimeoutError") throw e;
+      res = await send();
+    }
   } catch (e) {
     return (e as Error)?.name === "TimeoutError"
       ? detail(504, "This is taking longer than expected. Check the list of runs in a minute before trying again.")
