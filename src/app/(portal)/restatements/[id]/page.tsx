@@ -3,6 +3,9 @@
 // F5 — one restatement: request, decision, and the before/after diff per
 // metric, per calculated result and per framework disclosure. Approve /
 // Reject appear only for the named approver (the server enforces it too).
+// A request filed by SafeOps360 (WS6) names no approver: anyone who may approve
+// restatements decides it, other than the requester, and the figures filed with
+// it for the same site and month are decided together.
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -20,8 +23,8 @@ import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
 import { DataState, Spinner, StatusBadge } from "@/components/esg/ui";
 import { ActionError, useAction } from "@/components/esg/core";
 import { esgApi, useEsg } from "@/lib/esg/api";
-import { actionLabel, fmtDateTime, fmtNum, fmtPct, fmtValue } from "@/lib/esg/format";
-import type { Restatement } from "../../periods/page";
+import { actionLabel, fmtDate, fmtDateTime, fmtMonth, fmtNum, fmtPct, fmtValue } from "@/lib/esg/format";
+import { approverText, type Restatement } from "@/lib/esg/restatements";
 
 type Detail = Restatement & {
   oldRecord: { id: string; value: number; unit: string; normalisedValue: number; normalisedUnit: string; version: number; status: string; siteCode: string | null };
@@ -45,13 +48,16 @@ function Delta({ before, after }: { before: number | null; after: number | null 
 
 function RestatementView() {
   const { id } = useParams<{ id: string }>();
-  const { me } = useEsgMe();
+  const { me, has } = useEsgMe();
   const st = useEsg<Detail>(`/restatements/${id}`);
+  const all = useEsg<Restatement[]>(st.data?.groupKey ? "/restatements" : null);
+  const group = (all.data ?? []).filter((r) => st.data?.groupKey && r.groupKey === st.data.groupKey);
   const act = useAction();
   const [dlg, setDlg] = useState<"approve" | "reject" | null>(null);
   const [note, setNote] = useState("");
   const d = st.data;
-  const isApprover = !!d && d.approverId === me.user.id && d.status === "REQUESTED";
+  const isApprover = !!d && d.status === "REQUESTED" && d.requestedById !== me.user.id &&
+    (d.anyApprover ? has("ESG.RESTATE_APPROVE") : d.approverId === me.user.id);
 
   async function decide() {
     if (!dlg) return;
@@ -76,7 +82,7 @@ function RestatementView() {
               <Card>
                 <CardHeader className="pb-2"><CardDescription className="text-xs font-medium">Status</CardDescription>
                   <CardTitle><span data-testid="rs-status"><StatusBadge status={d.status} /></span></CardTitle></CardHeader>
-                <CardContent className="pt-0 text-sm text-slate-600">Approver: <strong>{d.approver}</strong>{d.decidedAt && <> · decided {fmtDateTime(d.decidedAt)}</>}{d.decisionNote && <p className="mt-1">“{d.decisionNote}”</p>}</CardContent>
+                <CardContent className="pt-0 text-sm text-slate-600">Approver: <strong data-testid="rs-approver">{approverText(d)}</strong>{d.decidedAt && <> · decided {fmtDateTime(d.decidedAt)}</>}{d.decisionNote && <p className="mt-1">“{d.decisionNote}”</p>}</CardContent>
               </Card>
               <Card>
                 <CardHeader className="pb-2"><CardDescription className="text-xs font-medium">Before → after</CardDescription>
@@ -92,8 +98,13 @@ function RestatementView() {
               </Card>
             </div>
             {d.status === "REQUESTED" && !isApprover && (
-              <Alert variant="info"><AlertDescription>Waiting for {d.approver}. Only the named approver can approve or reject this request{d.requestedById === me.user.id ? " — you requested it, so you cannot approve it yourself" : ""}.</AlertDescription></Alert>
+              <Alert variant="info"><AlertDescription>
+                {d.anyApprover
+                  ? "Waiting for a person who may approve restatements to decide it."
+                  : <>Waiting for {d.approver}. Only the named approver can approve or reject this request{d.requestedById === me.user.id ? " — you requested it, so you cannot approve it yourself" : ""}.</>}
+              </AlertDescription></Alert>
             )}
+            {d.sourceDetail && <FromSafeOps360 d={d} group={group} />}
             {!d.diff ? (
               <Card><CardContent className="py-8 text-center text-sm text-slate-500">The before/after diff for results and disclosures is produced when the restatement is approved.</CardContent></Card>
             ) : (
@@ -138,6 +149,43 @@ function RestatementView() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+function FromSafeOps360({ d, group }: { d: Detail; group: Restatement[] }) {
+  const s = d.sourceDetail!;
+  const others = group.filter((g) => g.id !== d.id);
+  return (
+    <Card data-testid="rs-safeops360">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-base">From SafeOps360</CardTitle>
+        <CardDescription>
+          {s.site} · {fmtMonth(`${s.month}-01`)} changed in SafeOps360 after the month was locked.{" "}
+          {s.approvedInSafeOps360 ? `SafeOps360 approved the month on ${fmtDateTime(s.approvedAt)}.` : "SafeOps360 has not approved the month again yet."}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        {others.length > 0 && (
+          <p data-testid="rs-group">
+            Filed with {others.length} other figure{others.length > 1 ? "s" : ""} for the same site and month ({others.map((g) => g.metricName ?? g.metricCode).join(", ")}).
+            {d.status === "REQUESTED" ? " Approving or rejecting this request decides them together." : ""}
+          </p>
+        )}
+        {s.incidents.length === 0 ? <p className="text-slate-500">No incident is behind this figure (hours worked or a count that went to zero).</p> : (
+          <Table data-testid="rs-incidents">
+            <TableHeader><TableRow><TableHead>Incident</TableHead><TableHead>Date</TableHead><TableHead>Category</TableHead><TableHead>Title</TableHead><TableHead>Version</TableHead></TableRow></TableHeader>
+            <TableBody>
+              {s.incidents.map((i) => (
+                <TableRow key={i.ref}>
+                  <TableCell><Link className="font-mono text-xs text-primary-700 hover:underline" href={i.url.startsWith("/") ? i.url : `/safeops360/incidents/${encodeURIComponent(i.ref)}`}>{i.ref}</Link></TableCell>
+                  <TableCell className="whitespace-nowrap">{fmtDate(i.date)}</TableCell><TableCell>{i.category}</TableCell><TableCell>{i.title}</TableCell><TableCell>v{i.version}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

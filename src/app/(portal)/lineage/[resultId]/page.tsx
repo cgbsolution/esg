@@ -5,7 +5,8 @@
 // evidence). Works for internal users (ESG.READ) and assessors (ESG.ASSURE,
 // locked periods only — the server returns 403 otherwise). For a Scope 3
 // figure of a line-item run (WS3): the library factor versions selected and
-// the line items, or for the total, what each category came to.
+// the line items, or for the total, what each category came to. For a safety
+// figure from SafeOps360 (WS6): the incidents behind it, each a deep link.
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -39,6 +40,8 @@ type Lineage = {
   scope3LineCount?: number;
   scope3Lines?: { id: string; lineKey: string; description: string | null; supplierName: string | null; materialGroup: string | null; activityLabel: string | null; quantity: number | null; unit: string | null; factorLabel: string | null; method: string; tco2e: number | null; dqi: number | null; note: string | null }[];
   scope3Categories?: { n: number; name: string; lines: number; tco2e: number; missing: number }[];
+  incidents?: { ref: string; title: string | null; date: string | null; category: string | null; group: string | null; version: number | null; url: string;
+    site: string | null; month: string; recordIds: string[]; metrics: string[] }[];
 };
 
 const METHOD_LABEL: Record<string, string> = { SUPPLIER_SPECIFIC: "Supplier-specific", HYBRID: "Hybrid", AVERAGE_DATA: "Average-data", SPEND: "Spend-based" };
@@ -186,6 +189,32 @@ function LineageView() {
                     ))}
                   </TableBody>
                 </Table>
+              </CardContent>
+            </Card>
+          )}
+
+          {!!d.incidents?.length && (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base">Incidents in SafeOps360</CardTitle>
+                <CardDescription>The incidents behind the safety counts in this figure, as SafeOps360 reported them. Each opens the incident, read from SafeOps360 now.</CardDescription>
+              </CardHeader>
+              <CardContent className="overflow-x-auto">
+                <Table data-testid="lineage-incidents">
+                  <TableHeader><TableRow><TableHead>Incident</TableHead><TableHead>Site · month</TableHead><TableHead>Category</TableHead><TableHead>Title</TableHead><TableHead>Counted in</TableHead></TableRow></TableHeader>
+                  <TableBody>
+                    {d.incidents.slice(0, 200).map((i) => (
+                      <TableRow key={i.ref} data-testid="lineage-incident" data-ref={i.ref}>
+                        <TableCell><Link href={i.url.startsWith("/") ? i.url : `/safeops360/incidents/${encodeURIComponent(i.ref)}`} className="font-mono text-xs text-primary-700 hover:underline">{i.ref}</Link><div className="text-xs text-slate-500">{fmtDate(i.date)} · v{i.version}</div></TableCell>
+                        <TableCell className="whitespace-nowrap text-sm">{i.site} · {fmtMonth(i.month)}</TableCell>
+                        <TableCell className="text-sm">{i.category}{i.group ? ` · ${i.group === "EMP" ? "employee" : "worker"}` : ""}</TableCell>
+                        <TableCell className="text-sm">{i.title}</TableCell>
+                        <TableCell className="text-xs text-slate-600">{i.metrics.join(", ")}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                {d.incidents.length > 200 && <p className="mt-2 text-xs text-slate-500">First 200 of {groupIn(d.incidents.length)} incidents shown.</p>}
               </CardContent>
             </Card>
           )}

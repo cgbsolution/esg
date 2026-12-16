@@ -52,7 +52,7 @@ export function RelevanceBadge({ v }: { v: string }) {
 
 export function runLabel(run: Run | null): string {
   if (!run) return "No calculation run yet";
-  return `${run.kind === "RESTATEMENT" ? "Restatement" : "Final"} run ${run.id.slice(0, 8)} · ${fmtDateTime(run.createdAt)}${run.engineVersion === 2 ? "" : " · category totals only"}`;
+  return `${run.kind === "RESTATEMENT" ? "Restatement" : "Final"} run ${run.id.slice(0, 8)} · ${fmtDateTime(run.createdAt)}${run.engineVersion === 2 || run.engineVersion === 4 ? "" : " · category totals only"}`;
 }
 
 export function Scope3V2() {

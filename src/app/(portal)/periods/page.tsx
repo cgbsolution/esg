@@ -22,13 +22,9 @@ import { DataState, EmptyState, LoadingState, Spinner, StatusBadge } from "@/com
 import { ActionError, useAction } from "@/components/esg/core";
 import { esgApi, useEsg } from "@/lib/esg/api";
 import { fmtDateTime, fmtMonth, fmtNum, fmtValue } from "@/lib/esg/format";
+import { approverText, type Restatement } from "@/lib/esg/restatements";
 
 type Period = { id: string; month: string; label: string; fy: string; status: string; version: number; lockedAt: string | null; lockedBy: string | null; openBlockers: number };
-export type Restatement = {
-  id: string; periodMonth: string; periodLabel: string; plantId: string; siteName: string | null; metricCode: string; metricName: string | null;
-  oldRecordId: string; newRecordId: string | null; newValue: number; newUnit: string; reason: string; requestedBy: string | null; requestedById: string;
-  approver: string | null; approverId: string; status: string; decidedAt: string | null; decisionNote: string | null; diff: any; createdAt: string | null;
-};
 type Metric = { code: string; name: string; unit: string; allowedUnits: string[]; frequency?: string };
 
 export default function PeriodsPage() {
@@ -69,7 +65,7 @@ function Periods() {
                         <TableCell className="text-sm">{r.metricName}</TableCell>
                         <TableCell className="text-right tabular-nums text-sm">{fmtNum(r.newValue)} {r.newUnit}</TableCell>
                         <TableCell className="text-sm">{r.requestedBy}<div className="text-xs text-slate-500">{fmtDateTime(r.createdAt)}</div></TableCell>
-                        <TableCell className="text-sm">{r.approver}</TableCell>
+                        <TableCell className="text-sm">{approverText(r)}{r.origin === "safeops360" && <div className="text-xs text-slate-500">From SafeOps360</div>}</TableCell>
                         <TableCell><StatusBadge status={r.status} /></TableCell>
                         <TableCell><Link href={`/restatements/${r.id}`} aria-label="Open restatement" className="text-slate-400 hover:text-primary-700"><ChevronRight className="h-4 w-4" /></Link></TableCell>
                       </TableRow>
