@@ -46,7 +46,7 @@ export const STAGES: Omit<NavStage, "home">[] = [
       { href: "/climate", label: "Climate and net zero", perm: "ESG.STRATEGY" },
       { href: "/analytics/macc", label: "Abatement cost curve", perm: "ESG.READ", flag: "ff_analytics", also: ["/analytics"] },
       { href: "/analytics/scenarios", label: "Scenarios", perm: "ESG.READ", flag: "ff_analytics" },
-      { href: "/chemistry", label: "Chemistry", perm: "ESG.CHEMISTRY" },
+      { href: "/chemistry", label: "Chemistry", perm: "ESG.CHEMISTRY", flag: "ff_apparel" },
     ],
   },
   {
@@ -56,6 +56,7 @@ export const STAGES: Omit<NavStage, "home">[] = [
       { href: "/value-chain/campaigns", label: "Supplier campaigns", perm: "ESG.VALUE_CHAIN", flag: "ff_supplier_portal" },
       { href: "/value-chain/supplier-answers", label: "Supplier answers", perm: "ESG.VALUE_CHAIN", flag: "ff_supplier_portal" },
       { href: "/value-chain/questionnaires", label: "Questionnaires", perm: "ESG.VALUE_CHAIN", flag: "ff_supplier_portal" },
+      { href: "/value-chain/higg", label: "Higg imports", perm: "ESG.VALUE_CHAIN", flag: "ff_apparel" },
     ],
   },
   {
