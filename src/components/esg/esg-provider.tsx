@@ -31,6 +31,8 @@ export type EsgMe = {
   aiProvider: string;
   defaultLocale: string;
   isAssessor: boolean;
+  /** Pages with nothing to show yet; the menu leaves them out. */
+  hiddenPages?: string[];
 };
 
 type Ctx = { me: EsgMe; has: (p: string) => boolean; flag: (code: string) => boolean; reload: () => void };

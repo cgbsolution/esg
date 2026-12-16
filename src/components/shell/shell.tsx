@@ -30,7 +30,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const filters = withoutPeriod(useSearchParams().toString());
   const { me, has, flag, reload } = useEsgMe();
   const [open, setOpen] = useState(false);
-  const stages = stagesFor(has, me.aiEnabled, flag);
+  const stages = stagesFor(has, me.aiEnabled, flag, me.hiddenPages);
   const { stage, page } = locate(stages, path);
   const home = stages[0]?.home ?? "/";
 

@@ -25,6 +25,7 @@ import { usePeriod } from "@/lib/esg/period";
 import { YearsWithData } from "@/components/shell/period-control";
 import { count, fmtDateTime } from "@/lib/esg/format";
 import { type Citation, CitedText, Field } from "../_assurance/shared";
+import { CopilotChat } from "./chat";
 
 type Slot = { slotKey: string; title: string; framework: string | null; disclosureCode: string | null; factCodes: string[] };
 type Slots = { slots: Slot[]; lockedFys: string[]; provider: string };
@@ -41,11 +42,16 @@ export default function CopilotPage() {
 }
 
 function CopilotGate() {
-  const { me, has } = useEsgMe();
+  const { me, has, flag } = useEsgMe();
+  // With Copilot v2 on, questions go through read-only look-ups with a citation on
+  // every figure; assessors may ask too. Drafting narrative stays with ESG.COPILOT.
+  const v2 = flag("ff_copilot_v2");
+  const canDraft = has("ESG.COPILOT");
+  const canAsk = v2 && (canDraft || has("ESG.ASSURE"));
   const header = (
     <PageHeader
       title="ESG Copilot"
-      description="Drafts disclosure narrative and answers questions using only this company's locked, calculated figures — every number cites its source."
+      description="Answers questions and drafts disclosure narrative from this company's own calculated figures. Every number cites its source."
       breadcrumbs={[{ label: "Copilot" }]}
     />
   );
@@ -65,7 +71,7 @@ function CopilotGate() {
       </div>
     );
   }
-  if (!has("ESG.COPILOT")) {
+  if (!canDraft && !canAsk) {
     return (
       <div className="space-y-6">
         {header}
@@ -76,12 +82,13 @@ function CopilotGate() {
   return (
     <div className="space-y-6">
       {header}
-      <CopilotWorkspace />
+      {canAsk && <CopilotChat />}
+      {canDraft && <CopilotWorkspace v2={v2} />}
     </div>
   );
 }
 
-function CopilotWorkspace() {
+function CopilotWorkspace({ v2 }: { v2: boolean }) {
   const slots = useEsg<Slots>("/copilot/slots");
   const [historyTick, setHistoryTick] = useState(0);
   return (
@@ -98,10 +105,12 @@ function CopilotWorkspace() {
       </Alert>
       <DataState state={slots} rows={4}>
         {(d) => (
-          <div className="grid gap-6 xl:grid-cols-5">
-            <div className="xl:col-span-3"><DraftPanel data={d} onDone={() => setHistoryTick((t) => t + 1)} /></div>
-            <div className="xl:col-span-2"><AskPanel lockedFys={d.lockedFys} onDone={() => setHistoryTick((t) => t + 1)} /></div>
-          </div>
+          v2 ? <DraftPanel data={d} onDone={() => setHistoryTick((t) => t + 1)} /> : (
+            <div className="grid gap-6 xl:grid-cols-5">
+              <div className="xl:col-span-3"><DraftPanel data={d} onDone={() => setHistoryTick((t) => t + 1)} /></div>
+              <div className="xl:col-span-2"><AskPanel lockedFys={d.lockedFys} onDone={() => setHistoryTick((t) => t + 1)} /></div>
+            </div>
+          )
         )}
       </DataState>
       <History tick={historyTick} />
