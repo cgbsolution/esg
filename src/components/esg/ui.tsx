@@ -138,8 +138,9 @@ export function AiBadge({ label = "AI-assisted" }: { label?: string }) {
   );
 }
 
-export function DemoBadge() {
-  return <Badge className="border-amber-300 bg-amber-100 text-amber-900">DEMO DATA</Badge>;
+/** Marks fictional figures (a sample peer set, illustrative hazard scores) so nobody reads them as real. */
+export function SampleBadge() {
+  return <Badge className="border-amber-300 bg-amber-100 text-amber-900" title="Fictional values, for illustration" data-testid="sample-badge">Sample data</Badge>;
 }
 
 // ── figures ─────────────────────────────────────────────────────────────────

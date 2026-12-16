@@ -8,19 +8,23 @@ import { PASSWORD, USERS, watchErrors } from "../helpers";
 // text that a translation left unfilled, "demo" wording, or the other company's
 // names.
 
-type Persona = { tenant: "KTW" | "PAGE"; role: "admin" | "assessor"; email: string; foreign: RegExp[] };
+type Persona = { tenant: "KTW" | "PAGE"; role: "admin" | "assessor" | "contributor"; email: string; foreign: RegExp[] };
 
 const PERSONAS: Persona[] = [
   { tenant: "KTW", role: "admin", email: USERS.admin, foreign: [/\bPAGE-S\d/] },
   { tenant: "PAGE", role: "admin", email: USERS.pageAdmin, foreign: [/kaveri/i, /\bKTW-S\d/] },
   { tenant: "KTW", role: "assessor", email: "assessor@northgate-assurance.demo", foreign: [/\bPAGE-S\d/] },
   { tenant: "PAGE", role: "assessor", email: "assessor.page@northgate-assurance.demo", foreign: [/kaveri/i, /\bKTW-S\d/] },
+  { tenant: "KTW", role: "contributor", email: USERS.contributor, foreign: [/\bPAGE-S\d/] },
+  { tenant: "PAGE", role: "contributor", email: "contributor.co@page.demo", foreign: [/kaveri/i, /\bKTW-S\d/] },
 ];
 
-/** Words no customer should see. Email domains and the tenant slug end in ".demo" / "-demo" and are allowed. */
+/** Text no customer should see from the product itself. Seeded fictional names keep their "(demo)"
+ *  marker on purpose: the data is synthetic until the company's own replaces it. */
 const BANNED: [RegExp, string][] = [
   [/demo seed/i, "demo-seed text"],
-  [/(?<![@.\-\w])demo(?![\w.\-@])/i, "the word demo"],
+  [/(?<![-\w])DEMO(?![-\w])/, "a DEMO label"],
+  [/\bdemo (scenario|instance|link|projects?|peers?|data|SafeOps360)\b/i, "demo wording in the product"],
   [/\bundefined\b/, "undefined"],
   [/\bNaN\b/, "NaN"],
   [/\{[a-zA-Z]\w*\}/, "an unfilled {placeholder}"],
@@ -37,13 +41,23 @@ const DETAIL = [
 ];
 
 /** Empty states that are the right answer for seeded data, with the reason. Keep this list short. */
-const ALLOWED_EMPTY: { where: RegExp; title: RegExp; why: string }[] = [];
+const ALLOWED_EMPTY: { where: RegExp; title: RegExp; role?: Persona["role"]; why: string }[] = [
+  { where: /^\/tasks$/, title: /^No tasks for this month/, role: "admin",
+    why: "My entries lists the signed-in person's own tasks and an admin has none; the contributor run checks the page with content" },
+  { where: /^\/value-chain\/disclosures$/, title: /^No customers recorded for this year/,
+    why: "customers at 2% or more of sales are business input (TODO: the company's customer concentration); the seed does not invent them" },
+  { where: /^\/dashboard\/plant$/, title: /^No open issues/, why: "the site has nothing open in the year shown, and the page says so" },
+  { where: /^\/benchmarks$/, title: /^No cited benchmark yet/,
+    why: "WS8: a peer figure is shown only with its publisher and citation; the page stays out of the menu until one is entered" },
+];
 
 function routes(p: Persona): string[] {
   const pages = STAGES.flatMap((s) => s.pages);
   const mine = p.role === "assessor"
     ? pages.filter((x) => x.perm === "ESG.ASSURE")
-    : pages.filter((x) => x.perm !== "ESG.ASSURE");
+    : p.role === "contributor"
+      ? pages.filter((x) => x.perm === "ESG.ENTER")
+      : pages.filter((x) => x.perm !== "ESG.ASSURE");
   const hrefs = [...new Set(mine.map((x) => x.href))];
   return p.role === "admin" ? [...hrefs, "/settings", "/connectors/templates"] : hrefs;
 }
@@ -71,7 +85,7 @@ async function check(page: Page, where: string, p: Persona, problems: string[]) 
   }
   for (const e of await page.locator('#content [data-testid="esg-empty"]:visible').allInnerTexts()) {
     const title = e.split("\n")[0];
-    if (!ALLOWED_EMPTY.some((a) => a.where.test(where) && a.title.test(title))) problems.push(`${where}: empty state — ${e.replace(/\s+/g, " ").slice(0, 160)}`);
+    if (!ALLOWED_EMPTY.some((a) => a.where.test(where) && a.title.test(title) && (!a.role || a.role === p.role))) problems.push(`${where}: empty state — ${e.replace(/\s+/g, " ").slice(0, 160)}`);
   }
   const tables = await page.locator("#content table:visible").evaluateAll((ts) => ts.map((t) => {
     const rows = Array.from(t.querySelectorAll("tbody tr"));

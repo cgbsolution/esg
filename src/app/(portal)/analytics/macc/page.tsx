@@ -82,7 +82,7 @@ export default function MaccPage() {
                 </CardContent></Card>
               )}
             </DataState>
-            <Section title="Projects" description="Abatement and costs are each project's own estimate. The demo projects' cost figures are assumptions marked for a source check.">
+            <Section title="Projects" description="Abatement and costs are each project's own estimate. Cost figures on the sample projects are assumptions marked for a source check.">
               <DataState state={projects} rows={5}>
                 {(p) => <ProjectTable items={p.items.filter((x) => x.abatementUnit === unit)} canEdit={s.canEdit} selected={selected}
                   onSelect={setSelected} onEdit={setEditing} />}

@@ -15,6 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { ActionError, useAction } from "@/components/esg/core";
 import { DataState, Section } from "@/components/esg/ui";
 import { esgApi, esgDownload, useEsg } from "@/lib/esg/api";
+import { fmtDate } from "@/lib/esg/format";
 import { fmtQty, type Setup } from "../../parts";
 import { describeAssumptions, type Scenario, ScenarioChart, type Series, SeriesPicker, TargetList, YearTable, short } from "../../scenario-parts";
 
@@ -66,7 +67,7 @@ export default function ScenarioPage() {
                 <Card><CardContent className="space-y-2 pt-6 text-sm">
                   <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Base</p>
                   <p>{s.baseFy}, run <Link className="font-mono text-river-700 underline" href="/calculations" data-testid="scenario-run-hash">{short(s.baseRunHash)}</Link></p>
-                  <p className="text-xs text-slate-500">{s.createdBy ? `Saved by ${s.createdBy}` : "Demo scenario"}{s.createdAt ? ` on ${new Date(s.createdAt).toLocaleDateString("en-IN")}` : ""}</p>
+                  <p className="text-xs text-slate-500">{s.createdBy ? `Saved by ${s.createdBy}` : "Sample scenario"}{s.createdAt ? ` on ${fmtDate(s.createdAt)}` : ""}</p>
                   {canEdit && (
                     <div className="space-y-2 border-t border-slate-100 pt-2">
                       <label className="flex items-center justify-between gap-2">

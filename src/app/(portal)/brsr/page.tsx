@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AlertTriangle, FileCode2, FileSpreadsheet, FileText, Info } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, CheckCircle2, ChevronRight, FileCode2, FileSpreadsheet, FileText } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +17,12 @@ import { esgDownload, useEsg } from "@/lib/esg/api";
 import { usePeriod } from "@/lib/esg/period";
 import { BrsrTable, PolicyMatrixTable, type PolicyMatrix } from "@/components/esg/social";
 import { DisclosureHeader, FiguresTable, NarrativeBlock, RecalcBadge, type DisclosureRow, type FrameworkView, type NarrativeMeta } from "../_reporting/figures";
+
+/** GET /brsr/filing-readiness (admins): what stands between the next XBRL export and a filing. */
+type Readiness = {
+  fy: string; ready: boolean; official: boolean; entryPoint: string | null; lastVersion: string | null; nextVersion: string;
+  checks: { key: string; ok: boolean; label: string; detail: string; unmapped?: string[] }[];
+};
 
 type CoreFigure = { resultCode: string; label: string; unit: string; resultId: string | null; value: number | null; computable: boolean; note: string | null; recalculated: boolean };
 type CoreAttr = { attribute: number; title: string; figures: CoreFigure[]; status: "COMPLETE" | "PARTIAL" | "CANNOT_BE_COMPUTED" };
@@ -38,6 +45,47 @@ const PRINCIPLE_TITLE: Record<string, string> = {
   P5: "Human rights", P6: "Environment", P7: "Public & regulatory policy", P8: "Inclusive growth", P9: "Consumer engagement",
 };
 
+/** Admins only, folded away: whether the XBRL export can be filed with SEBI as it stands. */
+function FilingReadiness({ r }: { r: Readiness }) {
+  const open = r.checks.filter((c) => !c.ok).length;
+  return (
+    <details className="group rounded-lg border border-slate-200 px-4 py-3" data-testid="filing-readiness">
+      <summary className="flex cursor-pointer select-none items-center gap-2 text-sm font-medium text-slate-800">
+        <ChevronRight className="h-4 w-4 text-slate-500 transition-transform group-open:rotate-90" aria-hidden />
+        Filing readiness
+        {r.ready
+          ? <Badge className="border-emerald-200 bg-emerald-50 text-emerald-800" data-testid="readiness-state">Ready to file</Badge>
+          : <Badge className="border-amber-300 bg-amber-50 text-amber-900" data-testid="readiness-state">{open} to resolve</Badge>}
+      </summary>
+      <div className="mt-3 space-y-3 text-sm">
+        <p className="measure text-slate-600">
+          {r.official
+            ? `XBRL exports for ${r.fy} use the SEBI BRSR taxonomy set below.`
+            : `XBRL exports for ${r.fy} use a schema generated from your disclosure catalogue. It passes an XBRL processor's checks and suits internal review and assurance; a SEBI filing needs the official BRSR taxonomy, so set its entry point and element map, then export again.`}
+        </p>
+        <ul className="space-y-2">
+          {r.checks.map((c) => (
+            <li key={c.key} className="flex gap-2" data-testid={`readiness-${c.key}`} data-ok={c.ok}>
+              {c.ok
+                ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-label="Done" />
+                : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-label="To resolve" />}
+              <div>
+                <p className="font-medium text-slate-800">{c.label}</p>
+                <p className="text-slate-600">{c.detail}</p>
+                {!!c.unmapped?.length && <p className="mt-0.5 font-mono text-xs text-slate-500">{c.unmapped.join(", ")}</p>}
+              </div>
+            </li>
+          ))}
+        </ul>
+        <p className="text-xs text-slate-500">
+          Last export: <span data-testid="xbrl-taxonomy-version">{r.lastVersion ?? "none yet"}</span>. The entry point is kept in{" "}
+          <Link href="/settings" className="text-primary-700 underline underline-offset-2">Settings</Link>.
+        </p>
+      </div>
+    </details>
+  );
+}
+
 export default function BrsrPage() {
   return (
     <RequirePerm perm="ESG.READ">
@@ -52,7 +100,7 @@ function BrsrWorkspace() {
   const { fy, fysState: fys } = usePeriod();
   const data = useEsg<Brsr>(fy ? `/brsr?fy=${encodeURIComponent(fy)}` : null);
   const narr = useEsg<NarrativeMeta[]>(fy ? `/narratives?fy=${encodeURIComponent(fy)}` : null);
-  const settings = useEsg<{ xbrlTaxonomyVersion: string | null }>("/settings");
+  const readiness = useEsg<Readiness>(fy && has("ESG.ADMIN") ? `/brsr/filing-readiness?fy=${encodeURIComponent(fy)}` : null);
   const [cls, setCls] = useState("ALL");
   const [tab, setTab] = useState("core");
   const [principle, setPrinciple] = useState("P6");
@@ -69,7 +117,7 @@ function BrsrWorkspace() {
     setBusy(kind);
     try {
       await esgDownload(`/brsr/export.${kind}?fy=${encodeURIComponent(fy)}`, `BRSR-${fy.replace(/\s/g, "")}.${ext}`);
-      if (kind === "xbrl") settings.reload();
+      if (kind === "xbrl") readiness.reload();
       toast({ title: `${kind.toUpperCase()} export downloaded`, variant: "success" });
     } catch (e: any) {
       toast({ title: "Export failed", description: e.message, variant: "error" });
@@ -151,25 +199,11 @@ function BrsrWorkspace() {
                   </div>
                 )}
               </CardHeader>
-              <CardContent>
-                <Alert variant="muted" data-testid="xbrl-taxonomy-note">
-                  <Info />
-                  <div>
-                    <AlertTitle>XBRL taxonomy</AlertTitle>
-                    <AlertDescription className="mt-1 space-y-1">
-                      <p>
-                        Taxonomy version used on the last XBRL export:{" "}
-                        <span className="font-medium" data-testid="xbrl-taxonomy-version">{settings.data?.xbrlTaxonomyVersion ?? "no XBRL export yet"}</span>
-                      </p>
-                      <p>
-                        The official SEBI BRSR taxonomy is published by the exchanges and is <strong>not bundled</strong> with this demo. The instance references a
-                        schema generated from the disclosure catalogue (esg-brsr-demo.xsd) so it validates with an XBRL processor; point the export at the official
-                        taxonomy entry point and element map before filing.
-                      </p>
-                    </AlertDescription>
-                  </div>
-                </Alert>
-              </CardContent>
+              {readiness.data && (
+                <CardContent>
+                  <FilingReadiness r={readiness.data} />
+                </CardContent>
+              )}
             </Card>
 
             <Tabs value={tab} onValueChange={setTab}>

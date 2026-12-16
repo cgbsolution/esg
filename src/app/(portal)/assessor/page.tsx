@@ -2,11 +2,12 @@
 
 // F15 (assessor side) — read-only workspace for an external assessor:
 // BRSR Core figures of a fully locked FY, one click to lineage, evidence
-// downloads (logged) and queries on individual figures.
+// downloads (logged), queries on individual figures, and every value approved
+// over an anomaly flag (with the reviewer's justification) and restatement.
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Download, Eye, FileText, Lock, MessageSquarePlus, Reply, Scale } from "lucide-react";
+import { AlertOctagon, AlertTriangle, Download, Eye, FileText, Lock, MessageSquarePlus, Reply, Scale } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -19,7 +20,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { RequirePerm } from "@/components/esg/esg-provider";
 import { DataState, EmptyState, LineageValue, Section, Spinner } from "@/components/esg/ui";
 import { EsgApiError, esgApi, esgDownload, useEsg } from "@/lib/esg/api";
-import { fmtDate, fmtMonth } from "@/lib/esg/format";
+import { fmtDate, fmtMonth, fmtValue } from "@/lib/esg/format";
 import { type AssuranceQuery, type Engagement, QueryStatusBadge, Thread } from "../_assurance/shared";
 
 type Figure = { resultCode: string; label: string; unit: string; resultId: string | null; value: number | null; computable: boolean; note: string | null; recalculated: boolean; openQueries: number };
@@ -31,6 +32,15 @@ type Core = {
   attributes: { attribute: number; title: string; status: string; figures: Figure[] }[];
 };
 type Evidence = { id: string; originalName: string; sizeBytes: number; periodMonth: string | null; siteName: string | null; metricName: string | null };
+type Override = {
+  recordId: string; current: boolean; periodMonth: string | null; siteName: string | null; metricName: string; value: number | null; unit: string;
+  severity: "BLOCK" | "WARN"; reviewer: string | null; reviewedAt: string | null; reasonCode: string | null; reason: string | null; justification: string | null;
+  flags: { ruleCode: string; severity: string; explanation: string }[];
+};
+type Restated = {
+  id: string; periodMonth: string | null; siteName: string | null; metricName: string; newValue: number; newUnit: string; reason: string;
+  status: string; decisionNote: string | null; decidedAt: string | null; requestedBy: string | null; approvedBy: string | null;
+};
 
 export default function AssessorPage() {
   return (
@@ -87,7 +97,10 @@ function AssessorInner() {
                 </CardContent>
               </Card>
               {eng.fyLocked ? (
-                <CoreFigures engagement={eng} />
+                <>
+                  <CoreFigures engagement={eng} />
+                  <Overrides engagement={eng} />
+                </>
               ) : (
                 <EmptyState
                   title={`${eng.fy} is not locked yet`}
@@ -163,6 +176,85 @@ function CoreFigures({ engagement }: { engagement: Engagement }) {
       <EvidenceDialog engagementId={engagement.id} figure={evFor} onClose={() => setEvFor(null)} />
       <RaiseQueryDialog engagement={engagement} figure={askFor} onClose={() => setAskFor(null)} onDone={core.reload} />
     </>
+  );
+}
+
+function Overrides({ engagement }: { engagement: Engagement }) {
+  const st = useEsg<{ fy: string; overrides: Override[]; restatements: Restated[] }>(`/assessor/overrides?engagementId=${engagement.id}`);
+  return (
+    <Section title="Overrides and restatements"
+      description={`Values approved in ${engagement.fy} although a check flagged them, with the reviewer's reason, and every restatement decided for the year.`}>
+      <DataState state={st} rows={4}>
+        {(d) => (
+          <div className="space-y-6">
+            {d.overrides.length === 0 ? (
+              <p className="text-sm text-slate-600">No value in {d.fy} was approved over a flag.</p>
+            ) : (
+              <Table data-testid="override-table">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Site · month</TableHead>
+                    <TableHead>Value</TableHead>
+                    <TableHead>Flag</TableHead>
+                    <TableHead>Reviewer&apos;s reason</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {d.overrides.map((o) => (
+                    <TableRow key={o.recordId} data-testid="override-row" data-severity={o.severity}>
+                      <TableCell className="text-sm">{o.siteName}<div className="text-xs text-slate-500">{fmtMonth(o.periodMonth)}</div></TableCell>
+                      <TableCell className="text-sm">
+                        {o.metricName}
+                        <div className="tabular-nums"><Link href={`/records/${o.recordId}`} className="text-primary-700 underline underline-offset-2">{fmtValue(o.value, o.unit)}</Link>
+                          {!o.current && <span className="ml-1 text-xs text-slate-500">(since restated)</span>}</div>
+                      </TableCell>
+                      <TableCell className="max-w-xs text-sm">
+                        {o.severity === "BLOCK"
+                          ? <Badge className="border-rose-200 bg-rose-50 text-rose-800"><AlertOctagon className="h-3 w-3" /> Blocker</Badge>
+                          : <Badge className="border-amber-200 bg-amber-50 text-amber-900"><AlertTriangle className="h-3 w-3" /> Warning</Badge>}
+                        <div className="mt-1 text-xs text-slate-600">{o.flags.map((f) => f.explanation).join(" ")}</div>
+                      </TableCell>
+                      <TableCell className="max-w-sm text-sm">
+                        {o.reason ?? (o.severity === "WARN" ? "Warning accepted on approval" : "—")}
+                        {o.justification && <div className="mt-0.5 text-slate-700" data-testid="override-justification">“{o.justification}”</div>}
+                        <div className="text-xs text-slate-500">{o.reviewer ?? "—"}{o.reviewedAt ? `, ${fmtDate(o.reviewedAt)}` : ""}</div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+            {d.restatements.length === 0 ? (
+              <p className="text-sm text-slate-600">No restatement was decided for {d.fy}.</p>
+            ) : (
+              <Table data-testid="assessor-restatements">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Site · month</TableHead>
+                    <TableHead>Restated value</TableHead>
+                    <TableHead>Reason</TableHead>
+                    <TableHead>Decision</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {d.restatements.map((r) => (
+                    <TableRow key={r.id} data-testid="assessor-restatement-row">
+                      <TableCell className="text-sm">{r.siteName}<div className="text-xs text-slate-500">{fmtMonth(r.periodMonth)}</div></TableCell>
+                      <TableCell className="text-sm">{r.metricName}<div className="tabular-nums">{fmtValue(r.newValue, r.newUnit)}</div></TableCell>
+                      <TableCell className="max-w-sm text-sm">{r.reason}<div className="text-xs text-slate-500">Requested by {r.requestedBy ?? "—"}</div></TableCell>
+                      <TableCell className="text-sm">
+                        {r.status === "APPROVED" ? "Approved" : "Rejected"}{r.approvedBy ? ` by ${r.approvedBy}` : ""}
+                        <div className="text-xs text-slate-500">{fmtDate(r.decidedAt)}{r.decisionNote ? ` · ${r.decisionNote}` : ""}</div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </div>
+        )}
+      </DataState>
+    </Section>
   );
 }
 

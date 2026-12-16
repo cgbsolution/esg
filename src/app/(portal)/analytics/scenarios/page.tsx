@@ -23,7 +23,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ActionError, useAction } from "@/components/esg/core";
 import { DataState, EmptyState, Section, Spinner } from "@/components/esg/ui";
 import { EsgApiError, esgApi, useEsg } from "@/lib/esg/api";
-import { fmtTick, groupTrim } from "@/lib/esg/format";
+import { fmtDate, fmtTick, groupTrim } from "@/lib/esg/format";
 import { type Project, type Setup, STATUS_LABEL, ValidationBadge, fmtQty } from "../parts";
 import {
   type Assumptions, type Base, LINE_COLORS, type Outputs, type Scenario, ScenarioChart, type Series, SeriesPicker, TargetList, YearTable,
@@ -88,7 +88,7 @@ export default function ScenariosPage() {
                         <TableCell>{s.horizonYear}</TableCell>
                         <TableCell className="text-right tabular-nums">{s.projects}</TableCell>
                         <TableCell>{s.inBoardPack ? "Included" : "—"}</TableCell>
-                        <TableCell className="text-xs text-slate-600">{s.createdBy ?? "Demo scenario"}{s.createdAt ? ` · ${new Date(s.createdAt).toLocaleDateString("en-IN")}` : ""}</TableCell>
+                        <TableCell className="text-xs text-slate-600">{s.createdBy ?? "Sample scenario"}{s.createdAt ? ` · ${fmtDate(s.createdAt)}` : ""}</TableCell>
                         <TableCell className="font-mono text-xs text-slate-600">{short(s.outputsHash)}</TableCell>
                       </TableRow>
                     ))}

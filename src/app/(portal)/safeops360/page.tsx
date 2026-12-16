@@ -129,7 +129,7 @@ function FeedBody({ d, reload }: { d: Feed; reload: () => void }) {
           <CardContent className="space-y-1 text-sm">
             <p className="flex items-center gap-2">
               {d.enabled ? <Badge className="border-emerald-200 bg-emerald-50 text-emerald-800">On</Badge> : <Badge className="border-slate-200 bg-slate-100 text-slate-600">Off</Badge>}
-              {d.mock && <Badge className="border-amber-200 bg-amber-50 text-amber-900">Demo instance</Badge>}
+              {d.mock && <Badge className="border-amber-200 bg-amber-50 text-amber-900">Sandbox</Badge>}
               {d.mock && d.instanceUp === false && <Badge className="border-rose-200 bg-rose-50 text-rose-800" data-testid="instance-down">Down</Badge>}
             </p>
             <p className="text-slate-600">Tenant <span className="font-mono text-xs">{d.tenantRef}</span> · key <span className="font-mono text-xs">{d.keyId}</span></p>
@@ -321,7 +321,7 @@ const CATEGORY: Record<string, string> = {
   FATALITY: "Fatality", LTI: "Lost-time injury", MTC: "Medical treatment", RWC: "Restricted work", FAC: "First aid", NEAR_MISS: "Near miss", PROPERTY: "Property damage",
 };
 
-/** The demo SafeOps360 instance: change what SafeOps360 says, then sync and watch the figures follow. */
+/** The SafeOps360 sandbox: change what SafeOps360 says, then sync and watch the figures follow. */
 function DemoControls({ months, instanceUp, onChanged }: { months: string[]; instanceUp: boolean; onChanged: () => void }) {
   const [month, setMonth] = useState(months[0] ?? "");
   const st = useEsg<DemoMonth>(month ? `/social/safeops360/demo/incidents?month=${month}` : null);
@@ -330,8 +330,8 @@ function DemoControls({ months, instanceUp, onChanged }: { months: string[]; ins
   return (
     <Card className="border-dashed" data-testid="demo-controls">
       <CardHeader className="pb-3">
-        <CardTitle className="text-base">Demo SafeOps360</CardTitle>
-        <CardDescription>This company is linked to a demo SafeOps360 instance. Changes here stand for work done in SafeOps360 itself; they reach the portal at the next sync.</CardDescription>
+        <CardTitle className="text-base">SafeOps360 sandbox</CardTitle>
+        <CardDescription>This company is linked to a SafeOps360 sandbox. Changes here stand for work done in SafeOps360 itself; they reach the portal at the next sync.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-end gap-4">

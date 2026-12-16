@@ -170,7 +170,7 @@ function Quality() {
                           <TableCell className="font-mono text-xs">{r.code}</TableCell>
                           <TableCell><SeverityBadge severity={r.severity} /></TableCell>
                           <TableCell className="text-sm font-medium">{r.title}</TableCell>
-                          <TableCell className="text-xs text-slate-600">{r.template}</TableCell>
+                          <TableCell className="text-xs text-slate-600"><RuleTemplate text={r.template} /></TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -182,5 +182,16 @@ function Quality() {
         </TabsContent>
       </Tabs>
     </div>
+  );
+}
+
+/** "{metric} has not been reported for {site}, {month}." with each placeholder shown as the word it stands for. */
+function RuleTemplate({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/(\{[a-zA-Z]\w*\})/).map((part, i) => /^\{\w+\}$/.test(part)
+        ? <span key={i} className="rounded bg-slate-100 px-1 font-medium text-slate-700">{part.slice(1, -1)}</span>
+        : part)}
+    </>
   );
 }

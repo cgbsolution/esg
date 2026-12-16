@@ -1,9 +1,8 @@
 "use client";
 
 // F17 — peer benchmarking. The company's own figures (from the latest calculation,
-// with lineage) against a peer set of FICTIONAL companies. Every peer value
-// is synthetic and labelled DEMO DATA. Peers can be added from a public BRSR
-// XBRL filing (tested with a synthetic fixture).
+// with lineage) against a peer set. Fictional peers are labelled "Sample data";
+// peers can be added from a public BRSR XBRL filing (tested with a synthetic fixture).
 
 import { useRef, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ReferenceLine, XAxis, YAxis } from "recharts";
@@ -17,7 +16,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
-import { DataState, DemoBadge, LineageValue, Section, Spinner } from "@/components/esg/ui";
+import { DataState, LineageValue, SampleBadge, Section, Spinner } from "@/components/esg/ui";
 import { EsgApiError, esgUpload, useEsg } from "@/lib/esg/api";
 import { YearsWithData } from "@/components/shell/period-control";
 import { usePeriod } from "@/lib/esg/period";
@@ -40,6 +39,8 @@ type Bench = {
 type IngestResult = { peer: { id: string; name: string; isDemoData: boolean; source: string }; created: boolean; fys: string[]; metrics: { code: string; label: string; fy: string; value: number; unit: string; action: string }[]; unmappedElements: string[] };
 
 const OWN = "#1f74a8";
+/** Seeded peers carry "(DEMO)" in their stored name; the badge says it instead. */
+const peerName = (n: string) => n.replace(/\s*\(DEMO\)$/i, "");
 const PEER = "#93a49d";
 
 export default function BenchmarksPage() {
@@ -50,8 +51,8 @@ export default function BenchmarksPage() {
   );
 }
 
-// With ff_analytics on, only cited, published figures are shown; the fictional
-// demo peer set below is the older screen.
+// With ff_analytics on, only cited, published figures are shown; the sample
+// peer set below is the older screen.
 function BenchmarksMode() {
   const { flag } = useEsgMe();
   return flag("ff_analytics") ? <CitedBenchmarks /> : <BenchmarksInner />;
@@ -64,16 +65,16 @@ function BenchmarksInner() {
     <div className="space-y-6">
       <PageHeader
         title="Peer benchmarks"
-        description="Intensity and people metrics against listed apparel & textile peers. Peer companies and their values are fictional demo data."
+        description="Intensity and people metrics against listed apparel & textile peers."
         breadcrumbs={[{ label: "Peer benchmarks" }]}
       />
       {st.data && <YearsWithData years={st.data.availableFys} what="peer figures" />}
       <Alert variant="warning" size="lg" data-testid="demo-banner">
         <Info />
         <div>
-          <AlertTitle className="flex items-center gap-2">Peer figures are <DemoBadge /></AlertTitle>
+          <AlertTitle className="flex items-center gap-2">The peer set is sample data <SampleBadge /></AlertTitle>
           <AlertDescription className="mt-1">
-            The peer set is synthetic: fictional company names and values, for demonstration only. Your own figures come from your locked calculations and link to their lineage.
+            Its companies and values are fictional, so the charts show how the comparison works, not where you stand. Add a listed peer&apos;s BRSR filing below to compare with published figures. Your own figures come from your locked calculations and link to their lineage.
           </AlertDescription>
         </div>
       </Alert>
@@ -97,7 +98,7 @@ function BenchmarksInner() {
 
 function MetricCard({ m, fy, company }: { m: Metric; fy: string; company: string }) {
   const own = { name: company.replace(/ Ltd$/, ""), value: m.own.value, own: true };
-  const rows = [own, ...m.peers.map((p) => ({ name: p.name.replace(" (DEMO)", ""), value: p.value, own: false }))]
+  const rows = [own, ...m.peers.map((p) => ({ name: peerName(p.name), value: p.value, own: false }))]
     .filter((r) => r.value !== null)
     .sort((a, b) => (m.direction === "LOWER_IS_BETTER" ? (a.value as number) - (b.value as number) : (b.value as number) - (a.value as number)));
   const config: ChartConfig = { value: { label: m.unit, color: PEER } };
@@ -110,7 +111,7 @@ function MetricCard({ m, fy, company }: { m: Metric; fy: string; company: string
             <CardTitle className="text-sm">{m.label}</CardTitle>
             <CardDescription className="mt-1 text-xs">{fy} · {m.unit} · {m.direction === "LOWER_IS_BETTER" ? "lower is better" : "higher is better"}</CardDescription>
           </div>
-          <DemoBadge />
+          {m.peers.some((p) => p.isDemoData) && <SampleBadge />}
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -120,11 +121,11 @@ function MetricCard({ m, fy, company }: { m: Metric; fy: string; company: string
             <div className="text-lg"><LineageValue resultId={m.own.resultId} value={m.own.value} unit={m.unit} computable={m.own.computable} note={m.own.note} /></div>
           </div>
           <div>
-            <span className="text-xs text-slate-500">Peer median (demo)</span>
+            <span className="text-xs text-slate-500">Peer median</span>
             <div className="text-lg tabular-nums">{m.stats.median === null ? "—" : fmtValue(m.stats.median, m.unit)}</div>
           </div>
           {m.betterThan !== null && (
-            <Badge className="border-slate-200 bg-slate-50 text-slate-700" data-testid="better-than">Better than {m.betterThan} of {m.stats.count} demo peers</Badge>
+            <Badge className="border-slate-200 bg-slate-50 text-slate-700" data-testid="better-than">Better than {m.betterThan} of {m.stats.count} peers</Badge>
           )}
         </div>
         {rows.length > 0 ? (
@@ -146,7 +147,7 @@ function MetricCard({ m, fy, company }: { m: Metric; fy: string; company: string
         )}
         <div className="flex items-center gap-4 text-[11px] text-slate-500">
           <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: OWN }} /> {company}</span>
-          <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: PEER }} /> Peers (demo data)</span>
+          <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: PEER }} /> Peers</span>
         </div>
       </CardContent>
     </Card>
@@ -155,7 +156,7 @@ function MetricCard({ m, fy, company }: { m: Metric; fy: string; company: string
 
 function PeerTable({ peers }: { peers: Bench["peers"] }) {
   return (
-    <Section title="Peer set" description="Fictional listed apparel / textile companies. Peers ingested from an XBRL filing show source XBRL.">
+    <Section title="Peer set" description="Listed apparel and textile companies. Peers marked Sample data are fictional; peers added from an XBRL filing show source XBRL.">
       <Table data-testid="peer-table">
         <TableHeader>
           <TableRow>
@@ -169,8 +170,8 @@ function PeerTable({ peers }: { peers: Bench["peers"] }) {
           {peers.map((p) => (
             <TableRow key={p.id} data-testid="peer-row" data-source={p.source}>
               <TableCell className="font-medium">
-                <span className="mr-2">{p.name}</span>
-                {p.isDemoData && <DemoBadge />}
+                <span className="mr-2">{peerName(p.name)}</span>
+                {p.isDemoData && <SampleBadge />}
               </TableCell>
               <TableCell className="text-sm">{p.segment}</TableCell>
               <TableCell><Badge className={p.source === "XBRL" ? "border-teal-200 bg-teal-50 text-teal-800" : "border-slate-200 bg-slate-50 text-slate-700"}>{p.source === "XBRL" ? "XBRL filing" : "Synthetic"}</Badge></TableCell>
@@ -222,7 +223,7 @@ function IngestCard({ onDone }: { onDone: () => void }) {
           <Alert variant="success" size="lg" data-testid="xbrl-result">
             <div className="space-y-2">
               <AlertTitle className="flex flex-wrap items-center gap-2">
-                {res.created ? "Peer added" : "Peer already known — figures checked"}: {res.peer.name} {res.peer.isDemoData && <DemoBadge />}
+                {res.created ? "Peer added" : "Peer already known — figures checked"}: {peerName(res.peer.name)} {res.peer.isDemoData && <SampleBadge />}
               </AlertTitle>
               <AlertDescription>
                 {res.metrics.map((m) => (

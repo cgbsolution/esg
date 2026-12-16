@@ -123,6 +123,22 @@ function ReviewInbox() {
     }
   }
   const refused: { taskId: string; reason: string }[] = (bulkErr?.detail as any)?.refused ?? [];
+  /** ↑ ↓ / J K move focus from row to row, X selects the focused row; Enter opens it (the row's own button). */
+  function onRowKeys(e: React.KeyboardEvent<HTMLTableSectionElement>) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const rows = Array.from(e.currentTarget.querySelectorAll<HTMLTableRowElement>("tr[data-task-id]"));
+    const at = rows.indexOf((document.activeElement as HTMLElement | null)?.closest("tr") as HTMLTableRowElement);
+    const step = ({ ArrowDown: 1, j: 1, J: 1, ArrowUp: -1, k: -1, K: -1 } as Record<string, number>)[e.key];
+    if (step) {
+      const next = rows[at < 0 ? 0 : Math.min(rows.length - 1, Math.max(0, at + step))];
+      next?.querySelector<HTMLButtonElement>('[data-testid="review-link"]')?.focus();
+      e.preventDefault();
+    } else if ((e.key === "x" || e.key === "X") && selectable && at >= 0) {
+      const it = shown.find((i) => i.id === rows[at].dataset.taskId);
+      if (it && !it.ownSubmission) toggle(it.id, !sel.has(it.id));
+      e.preventDefault();
+    }
+  }
   const counts = (c: Chip) => items.filter(CHIP_TEST[c]).length;
   const chips: Chip[] = ["all", "blocked", "warnings", "clean", "ocr", "supplier", "connector"];
 
@@ -180,7 +196,8 @@ function ReviewInbox() {
             </div>
             <Card className="hidden md:block">
               <CardContent className="pt-6">
-                <Table data-testid="review-table">
+                <p id="review-keys" className="mb-2 text-xs text-slate-500" data-testid="review-keys">{m("keysHint")}</p>
+                <Table data-testid="review-table" aria-describedby="review-keys">
                   <TableHeader>
                     <TableRow>
                       {selectable && (
@@ -200,7 +217,7 @@ function ReviewInbox() {
                       <TableHead className="w-8" />
                     </TableRow>
                   </TableHeader>
-                  <TableBody>
+                  <TableBody onKeyDown={onRowKeys}>
                     {shown.map((it) => (
                       <TableRow key={it.id} data-testid={`review-row-${it.metricCode}-${it.periodMonth.slice(0, 7)}`} data-task-id={it.id}
                         data-site={it.siteCode} data-worst={it.worst ?? "CLEAN"}
@@ -212,7 +229,7 @@ function ReviewInbox() {
                           </TableCell>
                         )}
                         <TableCell>
-                          <button type="button" className="text-left font-medium text-primary-700 hover:underline" data-testid="review-link"
+                          <button type="button" className="rounded-sm text-left font-medium text-primary-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2" data-testid="review-link"
                             onClick={(e) => { e.stopPropagation(); setPanel(it.id); }}>{metricName(it, locale)}</button>
                           <div className="mt-0.5 flex flex-wrap gap-1.5">
                             {it.ocr && <Badge className="border-violet-200 bg-violet-50 text-violet-800"><Bot className="h-3 w-3" /> {m("ocr")}</Badge>}

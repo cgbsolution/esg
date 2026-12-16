@@ -17,7 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 import { RequirePerm } from "@/components/esg/esg-provider";
-import { DataState, DemoBadge, EmptyState, LineageValue, Section, Spinner } from "@/components/esg/ui";
+import { DataState, EmptyState, LineageValue, SampleBadge, Section, Spinner } from "@/components/esg/ui";
 import { esgApi, useEsg } from "@/lib/esg/api";
 import { fmtInrCompact, fmtNum, fmtTick } from "@/lib/esg/format";
 import { cn } from "@/lib/utils";
@@ -94,7 +94,7 @@ function RiskView() {
           description={d.method}
           action={
             <div className="flex items-center gap-2">
-              <DemoBadge />
+              <SampleBadge />
               <Select id="scenario" aria-label="Climate scenario" value={d.scenario} onValueChange={setScenario} className="w-36">
                 {d.scenarios.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
               </Select>

@@ -260,7 +260,7 @@ function SurveyLinks({ aid, closed }: { aid: string; closed: boolean }) {
                   ) : (
                     <p className="text-xs text-slate-500">{l.active ? "Link active — it is stored hashed and cannot be shown again. Regenerate to get a copyable link." : "No link issued yet."}</p>
                   )}
-                  {l.demoToken && <p className="text-[11px] text-slate-400">Published demo link.</p>}
+                  {l.demoToken && <p className="text-[11px] text-slate-400">Issued with the setup data, so it stays readable. Regenerate it before sending it outside the company.</p>}
                   {l.fresh && <p className="text-[11px] text-amber-700">Copy it now — it will not be shown again.</p>}
                 </div>
               );
