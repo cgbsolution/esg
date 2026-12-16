@@ -12,6 +12,7 @@ export const STAGES: Omit<NavStage, "home">[] = [
     key: "collect", label: "Collect", pages: [
       { href: "/tasks", label: "My entries", perm: "ESG.ENTER", period: "month" },
       { href: "/intake", label: "Bills", perm: "ESG.ENTER", flag: "ff_ocr" },
+      { href: "/social", label: "Social and governance forms", perm: "ESG.READ", flag: "ff_social", period: "year" },
       { href: "/review", label: "Review queue", perm: "ESG.CHECK" },
       { href: "/close", label: "Close readiness", perm: "ESG.READ", period: "month" },
       { href: "/quality", label: "Data quality", perm: "ESG.READ", period: "any" },
@@ -24,6 +25,7 @@ export const STAGES: Omit<NavStage, "home">[] = [
     key: "measure", label: "Measure", pages: [
       { href: "/calculations", label: "Calculations", perm: "ESG.READ", also: ["/lineage", "/records"], period: "year" },
       { href: "/scope3", label: "Scope 3", perm: "ESG.READ", period: "year" },
+      { href: "/safeops360", label: "SafeOps360 safety feed", perm: "ESG.READ", flag: "ff_social" },
       { href: "/factors", label: "Factor library", perm: "ESG.READ" },
       { href: "/periods", label: "Periods and restatements", perm: "ESG.READ", also: ["/restatements"] },
     ],
@@ -32,6 +34,7 @@ export const STAGES: Omit<NavStage, "home">[] = [
     key: "report", label: "Report", pages: [
       { href: "/brsr", label: "BRSR", perm: "ESG.READ", period: "year" },
       { href: "/frameworks", label: "Frameworks", perm: "ESG.READ", period: "year" },
+      { href: "/governance", label: "Policy register", perm: "ESG.READ", flag: "ff_social", period: "year" },
       { href: "/materiality", label: "Materiality", perm: "ESG.STRATEGY" },
       { href: "/assurance", label: "Assurance", perm: "ESG.ASSURANCE_MANAGE" },
       { href: "/copilot", label: "Copilot", perm: "ESG.COPILOT", ai: true, period: "year" },

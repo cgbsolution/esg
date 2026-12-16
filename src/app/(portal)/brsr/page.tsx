@@ -14,11 +14,23 @@ import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
 import { DataState, EmptyState, LineageValue, Spinner } from "@/components/esg/ui";
 import { esgDownload, useEsg } from "@/lib/esg/api";
 import { usePeriod } from "@/lib/esg/period";
+import { BrsrTable, PolicyMatrixTable, type PolicyMatrix } from "@/components/esg/social";
 import { DisclosureHeader, FiguresTable, NarrativeBlock, RecalcBadge, type DisclosureRow, type FrameworkView, type NarrativeMeta } from "../_reporting/figures";
 
 type CoreFigure = { resultCode: string; label: string; unit: string; resultId: string | null; value: number | null; computable: boolean; note: string | null; recalculated: boolean };
 type CoreAttr = { attribute: number; title: string; figures: CoreFigure[]; status: "COMPLETE" | "PARTIAL" | "CANNOT_BE_COMPUTED" };
-type Brsr = FrameworkView & { sections: Record<string, DisclosureRow[]>; core: { fy: string; runId: string | null; attributes: CoreAttr[] }; fyLocked: boolean };
+type Brsr = FrameworkView & {
+  sections: Record<string, DisclosureRow[]>; core: { fy: string; runId: string | null; attributes: CoreAttr[] }; fyLocked: boolean;
+  /** Section B's policy and management process matrix, from the policy register (WS6). */
+  policyMatrix?: PolicyMatrix;
+};
+
+/** The figures of a row that its BRSR table does not already show. */
+function outsideTable(r: DisclosureRow) {
+  if (!r.table) return r.figures;
+  const shown = new Set(r.table.rows.flatMap((x) => Object.values(x.cells).map((c) => c.code)));
+  return r.figures.filter((f) => f.kind !== "METRIC" || !shown.has(f.resultCode));
+}
 
 const PRINCIPLES = ["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9"];
 const PRINCIPLE_TITLE: Record<string, string> = {
@@ -80,7 +92,8 @@ function BrsrWorkspace() {
               <DisclosureHeader row={r} flags={d.flags} />
             </CardHeader>
             <CardContent className="space-y-3">
-              <FiguresTable figures={r.figures} fys={d.fys} flags={d.flags} />
+              {r.table && <BrsrTable table={r.table} figures={r.figures} fys={d.fys} />}
+              <FiguresTable figures={outsideTable(r)} fys={d.fys} flags={d.flags} />
               {r.figures.filter((f) => f.kind === "NARRATIVE").map((f) => (
                 <NarrativeBlock key={f.resultCode} slotKey={f.resultCode} fy={fyLatest} cell={(f.byFy as any)[fyLatest]}
                   meta={narrBySlot[f.resultCode]} editable onChanged={reloadAll} />
@@ -188,6 +201,15 @@ function BrsrWorkspace() {
               </TabsContent>
               <TabsContent value="B" className="mt-4" data-testid="section-B">
                 <p className="mb-3 text-sm text-slate-600">Section B — Management and process disclosures</p>
+                {d.policyMatrix && (
+                  <Card className="mb-4" data-testid="section-B-matrix">
+                    <CardHeader className="pb-3">
+                      <CardTitle className="text-base">Policy and management processes</CardTitle>
+                      <CardDescription>Questions 1 to 11 of Section B, answered from the policy register.</CardDescription>
+                    </CardHeader>
+                    <CardContent><PolicyMatrixTable m={d.policyMatrix} /></CardContent>
+                  </Card>
+                )}
                 {renderRows(filterRows(d.sections.B), d)}
               </TabsContent>
               <TabsContent value="C" className="mt-4" data-testid="section-C">

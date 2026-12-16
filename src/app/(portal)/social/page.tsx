@@ -17,7 +17,7 @@ import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
 import { LangSwitch, TDataState } from "@/components/esg/core";
 import { FormStatus, sayCode, useSocialMessages, type FormItem, type FormsOut } from "@/components/esg/social";
 import { useEsg } from "@/lib/esg/api";
-import { usePeriod } from "@/lib/esg/period";
+import { fyToParam, usePeriod } from "@/lib/esg/period";
 import { useEsgI18n } from "@/lib/esg/i18n";
 
 export default function SocialFormsPage() {
@@ -99,7 +99,7 @@ function FormsBody({ d, tab, setTab }: { d: FormsOut; tab: string; setTab: (v: s
 function FormRow({ f, fy }: { f: FormItem; fy: string }) {
   const { me } = useEsgMe();
   const t = useSocialMessages(me.defaultLocale);
-  const href = `/social/${f.key}?fy=${encodeURIComponent(fy)}`;
+  const href = `/social/${f.key}?fy=${fyToParam(fy)}`;  // the form opens on this list's year
   const cells = f.counts.cells ?? 0;
   const approved = f.counts.APPROVED ?? 0;
   return (

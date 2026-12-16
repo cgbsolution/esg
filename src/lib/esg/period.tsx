@@ -37,7 +37,8 @@ const CLOSED = new Set(["LOCKED", "RESTATED"]);
 const KEYS = ["fy", "month", "compare"] as const;
 
 /** "FY 2025-26" <-> "2025-26" in the address. */
-const fyToParam = (fy: string) => fy.replace(/^FY\s*/, "");
+/** "FY 2025-26" as the address writes it: 2025-26. Links that keep the year use it. */
+export const fyToParam = (fy: string) => fy.replace(/^FY\s*/, "");
 const fyFromParam = (v: string | null) => (v ? (v.startsWith("FY") ? v : `FY ${v}`) : null);
 /** "2025-04" or "2025-04-01" -> "2025-04-01". */
 const monthFromParam = (v: string | null) => (v && /^\d{4}-\d{2}/.test(v) ? `${v.slice(0, 7)}-01` : null);

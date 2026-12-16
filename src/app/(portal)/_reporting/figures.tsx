@@ -25,6 +25,8 @@ export type Figure =
 export type DisclosureRow = {
   id: string; code: string; title: string; section: string | null; principle: string | null; indicatorClass: string | null;
   isCore: boolean; coreAttribute: number | null; valueKind: string; xbrlElement: string | null; coverage: string; figures: Figure[];
+  /** A BRSR social table (WS6): its cells are figures of this row, laid out as the BRSR lays them out. */
+  table?: import("@/components/esg/social").Layout;
 };
 export type FrameworkView = {
   framework: string; label: string; fys: string[]; runId: string | null; runIds?: Record<string, string>;
