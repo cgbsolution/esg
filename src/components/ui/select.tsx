@@ -205,6 +205,8 @@ export interface SelectProps {
   defaultValue?: string | number;
   onChange?: (event: SelectChangeEvent) => void;
   onValueChange?: (value: string) => void;
+  /** Told when the list opens or closes: a long list can be built only while it is open. */
+  onOpenChange?: (open: boolean) => void;
   name?: string;
   id?: string;
   required?: boolean;
@@ -229,6 +231,7 @@ const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
       defaultValue,
       onChange,
       onValueChange,
+      onOpenChange,
       name,
       id,
       required,
@@ -284,7 +287,7 @@ const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
 
     return (
       <>
-        <SelectRoot value={radixValue} onValueChange={handleChange} disabled={disabled}>
+        <SelectRoot value={radixValue} onValueChange={handleChange} onOpenChange={onOpenChange} disabled={disabled}>
           <SelectTrigger ref={ref} id={id} className={className} {...triggerProps}>
             <SelectValue placeholder={resolvedPlaceholder} />
           </SelectTrigger>

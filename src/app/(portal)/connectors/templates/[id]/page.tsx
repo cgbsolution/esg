@@ -185,19 +185,13 @@ function Editor({ d, meta, t, m, reload, preview, setPreview, note, setNote }: {
           </Field>
           {form.metricBy === "fixed" && (
             <Field id="mf" label={t("measure")}>
-              <Select id="mf" value={form.metricFixed} onValueChange={(v) => set({ metricFixed: v })}>
-                <SelectItem value="" disabled>—</SelectItem>
-                {metrics.map((x) => <SelectItem key={x.code} value={x.code}>{x.name} ({x.unit})</SelectItem>)}
-              </Select>
+              <MeasurePicker id="mf" value={form.metricFixed} onChange={(v) => set({ metricFixed: v })} metrics={metrics} empty="—" emptyDisabled />
             </Field>
           )}
           {form.metricBy === "map" && (
             <Pairs rows={form.metricMap} onChange={(metricMap) => set({ metricMap })} keyLabel={m("sourceValue")} valueLabel={m("portalMeasure")} addLabel={m("addRow")} testid="metric-map"
               value={(v, on) => (
-                <Select aria-label={m("portalMeasure")} value={v} onValueChange={on}>
-                  <SelectItem value="">{m("notTracked")}</SelectItem>
-                  {metrics.map((x) => <SelectItem key={x.code} value={x.code}>{x.name} ({x.unit})</SelectItem>)}
-                </Select>
+                <MeasurePicker label={m("portalMeasure")} value={v} onChange={on} metrics={metrics} empty={m("notTracked")} />
               )} />
           )}
           {form.metricBy === "meter" && (
@@ -245,10 +239,7 @@ function Editor({ d, meta, t, m, reload, preview, setPreview, note, setNote }: {
           <p className="text-sm font-medium text-slate-800">{m("aggregateBy")}</p>
           <Pairs rows={form.aggregateBy} onChange={(aggregateBy) => set({ aggregateBy })} keyLabel={t("measure")} valueLabel={m("aggregateHow")} addLabel={m("addRow")} testid="aggregate-by"
             keyEditor={(k, on) => (
-              <Select aria-label={t("measure")} value={k} onValueChange={on}>
-                <SelectItem value="" disabled>—</SelectItem>
-                {metrics.map((x) => <SelectItem key={x.code} value={x.code}>{x.name}</SelectItem>)}
-              </Select>
+              <MeasurePicker label={t("measure")} value={k} onChange={on} metrics={metrics} empty="—" emptyDisabled noUnit />
             )}
             value={(v, on) => (
               <Select aria-label={m("aggregateHow")} value={v} onValueChange={on}>{meta.aggregates.map((a) => <SelectItem key={a} value={a}>{m(a as "sum" | "avg" | "last")}</SelectItem>)}</Select>
@@ -319,6 +310,22 @@ function Section({ title, desc, children }: { title: string; desc?: string; chil
       <CardHeader className="pb-2"><CardTitle className="text-base">{title}</CardTitle>{desc && <CardDescription>{desc}</CardDescription>}</CardHeader>
       <CardContent className="space-y-3">{children}</CardContent>
     </Card>
+  );
+}
+
+// The HRMS template maps some 140 measures, each picked from close to 300. A closed
+// picker lists only its own measure, so the page does not build every list up front.
+function MeasurePicker({ id, label, value, onChange, metrics, empty, emptyDisabled, noUnit }: {
+  id?: string; label?: string; value: string; onChange: (v: string) => void; metrics: MetaOut["metrics"];
+  empty: string; emptyDisabled?: boolean; noUnit?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const shown = open ? metrics : metrics.filter((x) => x.code === value);
+  return (
+    <Select id={id} aria-label={label} value={value} onValueChange={onChange} onOpenChange={setOpen}>
+      <SelectItem value="" disabled={emptyDisabled}>{empty}</SelectItem>
+      {shown.map((x) => <SelectItem key={x.code} value={x.code}>{noUnit ? x.name : `${x.name} (${x.unit})`}</SelectItem>)}
+    </Select>
   );
 }
 
