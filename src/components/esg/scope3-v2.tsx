@@ -29,7 +29,7 @@ import { esgApi, esgDownload, esgUpload, useEsg } from "@/lib/esg/api";
 import { usePeriod } from "@/lib/esg/period";
 import { fmtDate, fmtDateTime, fmtShare, groupIn, groupTrim } from "@/lib/esg/format";
 
-export type Run = { id: string; kind: string; title: string; engineVersion: number; createdAt: string; inputsHash: string; outputsHash: string };
+export type Run = { id: string; kind: string; title: string; engineVersion: number; createdAt: string; inputsHash: string; outputsHash: string; byLine?: boolean };
 export type Cat = {
   n: number; name: string; side: string; relevance: string; justification: string | null; resultId: string | null; tco2e: number | null;
   computable: boolean; note: string | null; dqi: number | null; dqiResultId: string | null; shares: Shares; lines: number;
@@ -52,7 +52,7 @@ export function RelevanceBadge({ v }: { v: string }) {
 
 export function runLabel(run: Run | null): string {
   if (!run) return "No calculation run yet";
-  return `${run.kind === "RESTATEMENT" ? "Restatement" : "Final"} run ${run.id.slice(0, 8)} · ${fmtDateTime(run.createdAt)}${run.engineVersion === 2 || run.engineVersion === 4 ? "" : " · category totals only"}`;
+  return `${run.kind === "RESTATEMENT" ? "Restatement" : "Final"} run ${run.id.slice(0, 8)} · ${fmtDateTime(run.createdAt)}${run.byLine ? "" : " · category totals only"}`;
 }
 
 export function Scope3V2() {
@@ -152,6 +152,8 @@ function Categories({ d, onChanged }: { d: Overview; onChanged: () => void }) {
                 </TableCell>
                 <TableCell className="text-right">
                   {c.resultId ? <LineageValue resultId={c.resultId} value={c.tco2e} computable={c.computable} note={c.note} className="tabular-nums text-sm" /> : <span className="text-sm text-slate-400">—</span>}
+                  {/* a relevant category without a figure is a disclosed gap, with its reason on the row */}
+                  {!c.computable && c.relevance === "RELEVANT" && c.note && <p className="ml-auto mt-1 max-w-[220px] text-xs text-amber-800" data-testid={`s3-gap-${c.n}`}>{c.note}</p>}
                   {c.tco2e !== null && max > 0 && <div className="ml-auto mt-1 h-1 rounded-full bg-[#1f74a8]" style={{ width: `${Math.max(2, (c.tco2e / max) * 100)}%`, maxWidth: 96 }} aria-hidden />}
                 </TableCell>
                 <TableCell>{c.tco2e ? <MethodBar shares={c.shares} compact testId={`s3-method-${c.n}`} /> : <span className="text-xs text-slate-400">—</span>}</TableCell>

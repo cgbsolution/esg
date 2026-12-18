@@ -23,7 +23,7 @@ import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
 import { DataState, Spinner, StatusBadge } from "@/components/esg/ui";
 import { ActionError, useAction } from "@/components/esg/core";
 import { esgApi, useEsg } from "@/lib/esg/api";
-import { actionLabel, fmtDate, fmtDateTime, fmtMonth, fmtNum, fmtPct, fmtValue } from "@/lib/esg/format";
+import { actionLabel, fmtDate, fmtDateTime, fmtMonth, fmtNum, fmtPct, fmtValue, groupIn } from "@/lib/esg/format";
 import { approverText, type Restatement } from "@/lib/esg/restatements";
 
 type Detail = Restatement & {
@@ -38,6 +38,15 @@ export default function RestatementPage() {
       <RestatementView />
     </RequirePerm>
   );
+}
+
+/** Before and after with the same decimals, so 116.79 → 116.80 does not read as 116.79 → 116.8. */
+function pair(before: number | null, after: number | null, unit?: string | null): [string, string] {
+  const a = fmtNum(before, unit), b = fmtNum(after, unit);
+  if (before === null || after === null || unit === "INR") return [a, b];
+  const dec = (s: string) => (s.match(/\.(\d+)/)?.[1].length ?? 0);
+  const d = Math.max(dec(a), dec(b));
+  return [groupIn(before, d), groupIn(after, d)];
 }
 
 function Delta({ before, after }: { before: number | null; after: number | null }) {
@@ -110,11 +119,11 @@ function RestatementView() {
             ) : (
               <>
                 <DiffCard title="Metric" testid="diff-metric" head={["Metric", "Before", "After", "Change"]}
-                  rows={(d.diff.metric ?? []).map((m: any) => [m.label, `${fmtNum(m.before)} ${m.unit}`, `${fmtNum(m.after)} ${m.unit}`, <Delta key="d" before={m.before} after={m.after} />])} />
+                  rows={(d.diff.metric ?? []).map((m: any) => { const [b, a] = pair(m.before, m.after, m.unit); return [m.label, `${b} ${m.unit}`, `${a} ${m.unit}`, <Delta key="d" before={m.before} after={m.after} />]; })} />
                 <DiffCard title="Calculated results" desc="Entity-level financial-year totals that changed." testid="diff-results" head={["Result", "FY", "Before", "After", "Change"]}
-                  rows={(d.diff.results ?? []).map((r: any) => [r.label, r.fy, `${fmtNum(r.before)} ${r.unit}`, `${fmtNum(r.after)} ${r.unit}`, <Delta key="d" before={r.before} after={r.after} />])} />
+                  rows={(d.diff.results ?? []).map((r: any) => { const [b, a] = pair(r.before, r.after, r.unit); return [r.label, r.fy, `${b} ${r.unit}`, `${a} ${r.unit}`, <Delta key="d" before={r.before} after={r.after} />]; })} />
                 <DiffCard title="Disclosures" desc="Framework disclosures that use a changed result — flagged “recalculated”." testid="diff-disclosures" head={["Framework", "Disclosure", "Result", "Before", "After"]}
-                  rows={(d.diff.disclosures ?? []).map((x: any) => [x.framework, `${x.code} ${x.title}`, x.resultCode, fmtNum(x.before), fmtNum(x.after)])} />
+                  rows={(d.diff.disclosures ?? []).map((x: any) => [x.framework, `${x.code} ${x.title}`, x.resultCode, ...pair(x.before, x.after)])} />
               </>
             )}
             <Card>

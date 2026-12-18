@@ -22,7 +22,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
 import { LoadingState, Spinner } from "@/components/esg/ui";
 import { LangSwitch, TError, useAction } from "@/components/esg/core";
-import { BillPages, docStatus, fieldText, stateKey, useBillMessages, type BillField, type BillPage } from "@/components/esg/bills";
+import { BillPages, docStatus, fieldText, readerName, stateKey, useBillMessages, type BillField, type BillPage } from "@/components/esg/bills";
 import { EsgApiError, esgApi, useEsg, usePoll } from "@/lib/esg/api";
 import { fmtNum } from "@/lib/esg/format";
 import { useEsgI18n, type EsgLocale } from "@/lib/esg/i18n";
@@ -41,7 +41,8 @@ type Doc = {
   checks: Check[]; drafts: Draft[]; locked: boolean; canEdit: boolean; note: string | null; provider: string | null; promptVersions: Record<string, string> | null;
   docTypes: { code: string; label: string }[]; lowConfidence: number;
 };
-type Result = { key: string; status: "submitted" | "skipped"; reason?: string; recordId?: string; partial?: boolean };
+type Flag = { rule: string; severity: string; explanation: string };
+type Result = { key: string; status: "submitted" | "skipped"; reason?: string; recordId?: string; partial?: boolean; flags?: Flag[] };
 
 const LIVE = ["complete", "partial"];
 const keyOf = (d: Draft) => `${d.metricCode}|${d.month}`;
@@ -205,7 +206,7 @@ function Review({ doc, t, locale, monthLabel, dateLabel, onChanged, onResults, r
       <div className="lg:col-span-7">
         <div className="lg:sticky lg:top-[76px]">
           <BillPages docId={doc.id} pages={doc.pages} fields={doc.fields} active={active} onActive={setActive} t={t} />
-          <p className="mt-2 text-xs text-slate-500">{t("source", { provider: doc.provider ?? "—", prompt: doc.promptVersions?.extract ?? "—" })}</p>
+          <p className="mt-2 text-xs text-slate-500">{t("source", { provider: readerName(doc.provider, t) })}</p>
         </div>
       </div>
       <div className="space-y-5 lg:col-span-5">
@@ -392,6 +393,13 @@ function Results({ results, drafts, t, locale, monthLabel }: {
           {results.map((r) => (
             <li key={r.key} data-testid={`result-${r.key}`} data-status={r.status}>
               {label(r.key)}: {r.status === "submitted" ? t("submitted") : t("skipped", { reason: r.reason ?? "" })}
+              {(r.flags ?? []).length > 0 && (
+                <ul className="mt-1 space-y-0.5 text-xs text-amber-800" data-testid="result-flags">
+                  {(r.flags ?? []).map((f) => (
+                    <li key={f.rule}>{f.severity === "BLOCK" ? t("flagBlocked") : t("flagWarn")}: {f.explanation}</li>
+                  ))}
+                </ul>
+              )}
             </li>
           ))}
         </ul>

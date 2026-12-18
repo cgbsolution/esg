@@ -19,8 +19,15 @@ import { DataState, Spinner, StatusBadge } from "@/components/esg/ui";
 import { defineMessages, useMessages } from "@/lib/esg/messages";
 
 const CLOSE_M = defineMessages({
-  en: { dqBlockers: "{n} in data quality", flagged: "{n} flagged values in the review queue", siteFlagged: "{n} flagged", clean: "Clean" },
-  hi: { dqBlockers: "डेटा गुणवत्ता में {n}", flagged: "जाँच कतार में {n} चेतावनी वाले मान", siteFlagged: "{n} चेतावनी", clean: "ठीक" },
+  en: { dqBlockers: "{n} in data quality", flagged: "{n} flagged values (waiting or returned)", flaggedOne: "1 flagged value (waiting or returned)",
+        siteFlagged: "{n} flagged", clean: "Clean",
+        noBill: "{n} values without their bill", noBillOne: "1 value without its bill", siteNoBill: "{n} bills missing", siteNoBillOne: "1 bill missing",
+        waiting: "Waiting for {n}", missingFeed: "{what} not received",
+        warnNote: "Warnings do not block the lock. Missing bills, returned values and flagged values do." },
+  hi: { dqBlockers: "डेटा गुणवत्ता में {n}", flagged: "{n} चेतावनी वाले मान (प्रतीक्षा में या लौटाए गए)", flaggedOne: "1 चेतावनी वाला मान (प्रतीक्षा में या लौटाया गया)",
+        siteFlagged: "{n} चेतावनी", clean: "ठीक",
+        noBill: "{n} मान बिना बिल के", noBillOne: "1 मान बिना बिल के", siteNoBill: "{n} बिल नहीं", siteNoBillOne: "1 बिल नहीं", waiting: "{n} बाकी", missingFeed: "{what} नहीं मिला",
+        warnNote: "चेतावनियाँ लॉक नहीं रोकतीं। बिना बिल के, लौटाए गए और चेतावनी वाले मान रोकते हैं।" },
 });
 import { useAction } from "@/components/esg/core";
 import { EsgApiError, esgApi, useEsg } from "@/lib/esg/api";
@@ -29,8 +36,8 @@ import { count, fmtDateTime } from "@/lib/esg/format";
 import { cn } from "@/lib/utils";
 
 type Period = { id: string; month: string; label: string; fy: string; status: string; version: number; lockedAt: string | null; lockedBy: string | null; openBlockers: number };
-type SiteRow = { plantId: string; siteCode: string; siteName: string; siteType: string; tasks: number; approved: number; submitted: number; returned: number; open: number; completenessPct: number; blockers: number; anomalyBlocks?: number; warnings: number; info: number };
-type Readiness = { month: string; label: string; fy: string; periodStatus: string; completenessPct: number; openBlockers: number; anomalyBlocks?: number; openWarnings: number; canLock: boolean; sites: SiteRow[] };
+type SiteRow = { plantId: string; siteCode: string; siteName: string; siteType: string; tasks: number; approved: number; submitted: number; returned: number; open: number; completenessPct: number; blockers: number; anomalyBlocks?: number; evidenceMissing?: number; missingFeeds?: string[]; warnings: number; info: number; state?: string };
+type Readiness = { month: string; label: string; fy: string; periodStatus: string; completenessPct: number; openBlockers: number; anomalyBlocks?: number; evidenceMissing?: number; openWarnings: number; canLock: boolean; sites: SiteRow[] };
 
 export default function ClosePage() {
   return (
@@ -47,7 +54,7 @@ function CloseBoard() {
   const { month } = usePeriod();
   const st = useEsg<Readiness>(month ? `/close-readiness?month=${month.slice(0, 7)}` : "/close-readiness");
   const act = useAction();
-  const [lockBlock, setLockBlock] = useState<{ message: string; issueIds?: string[]; restatementRequired?: boolean } | null>(null);
+  const [lockBlock, setLockBlock] = useState<{ message: string; issueIds?: string[]; flagged?: number; restatementRequired?: boolean } | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
   const d = st.data;
   const locked = d && (d.periodStatus === "LOCKED" || d.periodStatus === "RESTATED");
@@ -76,7 +83,7 @@ function CloseBoard() {
         } catch (e) {
           if (e instanceof EsgApiError && e.status === 409) {
             const det = e.detail as any;
-            setLockBlock({ message: e.message, issueIds: det?.issueIds, restatementRequired: !!det?.restatementRequired });
+            setLockBlock({ message: e.message, issueIds: det?.issueIds, flagged: det?.flagged, restatementRequired: !!det?.restatementRequired });
             return null;
           }
           throw e;
@@ -105,14 +112,15 @@ function CloseBoard() {
                 <CardHeader className="pb-2"><CardDescription className="text-xs font-medium">Open blockers</CardDescription>
                   <CardTitle className={cn("text-2xl tabular-nums", r.openBlockers ? "text-rose-700" : "text-emerald-700")} data-testid="close-blockers">{r.openBlockers}</CardTitle></CardHeader>
                 <CardContent className="space-y-0.5 pt-0 text-xs text-slate-500">
-                  <Link className="block text-primary-700 hover:underline" href={`/quality?month=${r.month.slice(0, 7)}&severity=BLOCKER&state=OPEN`}>{cm("dqBlockers", { n: r.openBlockers - (r.anomalyBlocks ?? 0) })}</Link>
-                  {(r.anomalyBlocks ?? 0) > 0 && <Link className="block text-primary-700 hover:underline" href="/review?chip=blocked" data-testid="close-flagged">{cm("flagged", { n: r.anomalyBlocks ?? 0 })}</Link>}
+                  <Link className="block text-primary-700 hover:underline" href={`/quality?month=${r.month.slice(0, 7)}&severity=BLOCKER&state=OPEN`}>{cm("dqBlockers", { n: r.openBlockers - (r.anomalyBlocks ?? 0) - (r.evidenceMissing ?? 0) })}</Link>
+                  {(r.anomalyBlocks ?? 0) > 0 && <Link className="block text-primary-700 hover:underline" href="/review?chip=blocked" data-testid="close-flagged">{r.anomalyBlocks === 1 ? cm("flaggedOne") : cm("flagged", { n: r.anomalyBlocks ?? 0 })}</Link>}
+                  {(r.evidenceMissing ?? 0) > 0 && <span className="block text-rose-700" data-testid="close-no-bill">{r.evidenceMissing === 1 ? cm("noBillOne") : cm("noBill", { n: r.evidenceMissing ?? 0 })}</span>}
                 </CardContent>
               </Card>
               <Card>
                 <CardHeader className="pb-2"><CardDescription className="text-xs font-medium">Open warnings</CardDescription>
                   <CardTitle className="text-2xl tabular-nums text-amber-700" data-testid="close-warnings">{r.openWarnings}</CardTitle></CardHeader>
-                <CardContent className="pt-0 text-xs text-slate-500">Warnings do not block the lock.</CardContent>
+                <CardContent className="pt-0 text-xs text-slate-500">{cm("warnNote")}</CardContent>
               </Card>
               <Card>
                 <CardHeader className="pb-2"><CardDescription className="text-xs font-medium">Period status · {r.fy}</CardDescription>
@@ -155,13 +163,18 @@ function CloseBoard() {
                   <AlertDescription className="mt-1 space-y-2">
                     <p>{lockBlock.message}</p>
                     {lockBlock.restatementRequired && <Link href="/calculations" className="inline-block font-medium underline" data-testid="go-restate">Go to calculations to run the restatement</Link>}
-                    {lockBlock.issueIds && lockBlock.issueIds.length > 0 && (
+                    {((lockBlock.issueIds?.length ?? 0) > 0 || (lockBlock.flagged ?? 0) > 0) && (
                       <div className="flex flex-wrap gap-2">
-                        {lockBlock.issueIds.map((id, i) => (
+                        {(lockBlock.issueIds ?? []).map((id, i) => (
                           <Link key={id} href={`/quality/${id}`} className="rounded border border-rose-300 bg-white px-2 py-0.5 text-xs font-medium text-rose-800 hover:bg-rose-100" data-testid="blocking-issue-link">
-                            Blocking issue {i + 1}
+                            Data-quality issue {i + 1}
                           </Link>
                         ))}
+                        {(lockBlock.flagged ?? 0) > 0 && (
+                          <Link href="/review?chip=blocked" className="rounded border border-rose-300 bg-white px-2 py-0.5 text-xs font-medium text-rose-800 hover:bg-rose-100" data-testid="blocking-flagged-link">
+                            {lockBlock.flagged === 1 ? "The flagged value" : `The ${lockBlock.flagged} flagged values`}
+                          </Link>
+                        )}
                       </div>
                     )}
                   </AlertDescription>
@@ -211,10 +224,13 @@ function CloseBoard() {
                                 </Link>
                               )}
                               <Link href={`/quality?month=${r.month.slice(0, 7)}&plantId=${s.plantId}&state=OPEN`} className="flex flex-wrap gap-1">
-                                {s.blockers - (s.anomalyBlocks ?? 0) > 0 && <Badge className="border-rose-200 bg-rose-50 text-rose-800">{s.blockers - (s.anomalyBlocks ?? 0)} blocker{s.blockers - (s.anomalyBlocks ?? 0) > 1 ? "s" : ""}</Badge>}
+                                {(s.evidenceMissing ?? 0) > 0 && <Badge className="border-rose-200 bg-rose-50 text-rose-800" data-testid="close-site-no-bill">{s.evidenceMissing === 1 ? cm("siteNoBillOne") : cm("siteNoBill", { n: s.evidenceMissing ?? 0 })}</Badge>}
+                                {s.blockers - (s.anomalyBlocks ?? 0) - (s.evidenceMissing ?? 0) > 0 && <Badge className="border-rose-200 bg-rose-50 text-rose-800">{s.blockers - (s.anomalyBlocks ?? 0) - (s.evidenceMissing ?? 0)} blocker{s.blockers - (s.anomalyBlocks ?? 0) - (s.evidenceMissing ?? 0) > 1 ? "s" : ""}</Badge>}
+                                {(s.missingFeeds ?? []).map((f) => <Badge key={f} className="border-rose-200 bg-rose-50 text-rose-800">{cm("missingFeed", { what: f })}</Badge>)}
                                 {s.warnings > 0 && <Badge className="border-amber-200 bg-amber-50 text-amber-900">{s.warnings} warning{s.warnings > 1 ? "s" : ""}</Badge>}
                                 {s.info > 0 && <Badge className="border-sky-200 bg-sky-50 text-sky-800">{s.info} info</Badge>}
-                                {!s.blockers && !s.warnings && !s.info && <span className="text-xs text-emerald-700">{cm("clean")}</span>}
+                                {(s.state ? s.state === "CLEAN" : !s.blockers && !s.warnings && !s.info) && <span className="text-xs text-emerald-700">{cm("clean")}</span>}
+                                {s.state === "WAITING" && !s.warnings && !s.info && <span className="text-xs text-slate-600" data-testid="close-site-waiting">{cm("waiting", { n: s.tasks - s.approved })}</span>}
                               </Link>
                             </TableCell>
                           </TableRow>

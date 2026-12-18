@@ -27,14 +27,14 @@ import {
 import { EsgApiError, esgApi, esgUpload, useEsg } from "@/lib/esg/api";
 import { useBillMessages } from "@/components/esg/bills";
 import { fmtNum, fmtValue } from "@/lib/esg/format";
-import { FIELD_KEY, metricName, useEsgI18n, type EsgI18n } from "@/lib/esg/i18n";
+import { fieldLabel, metricName, useEsgI18n, type EsgI18n } from "@/lib/esg/i18n";
 import { cn } from "@/lib/utils";
 import type { TaskItem } from "../page";
 
-type AiField = { value: string | number | null; confidence: number; corrected?: boolean; original?: string | number | null };
+type AiField = { value: string | number | null; confidence: number; corrected?: boolean; original?: string | number | null; label?: string };
 type Rec = {
   id: string; value: number; unit: string; normalisedValue: number; normalisedUnit: string; conversionNote: string | null; status: string;
-  aiAssisted: boolean; aiFields: { fields?: Record<string, AiField> } | null; comment: string | null; reviewComment: string | null;
+  aiAssisted: boolean; aiFields: { fields?: Record<string, AiField>; provider?: string | null } | null; comment: string | null; reviewComment: string | null;
   makerName: string | null; checkerName: string | null; submittedAt: string | null; version: number;
 };
 type Detail = {
@@ -85,7 +85,7 @@ function TaskEntry() {
       ) : !d ? null : done ? (
         <SubmittedState d={d} res={done} i18n={i18n} />
       ) : d.canEdit ? (
-        <EntryForm d={d} i18n={i18n} aiOn={me.aiEnabled && d.aiEnabled} onReload={st.reload} onDone={setDone} />
+        <EntryForm d={d} i18n={i18n} aiOn={me.aiEnabled && d.aiEnabled} builtIn={me.aiProvider === "mock"} onReload={st.reload} onDone={setDone} />
       ) : (
         <ReadOnly d={d} i18n={i18n} />
       )}
@@ -100,8 +100,8 @@ function TaskEntry() {
 }
 
 // ── editable form ───────────────────────────────────────────────────────────
-function EntryForm({ d, i18n, aiOn, onReload, onDone }: {
-  d: Detail; i18n: EsgI18n; aiOn: boolean; onReload: () => void; onDone: (r: SubmitResp) => void;
+function EntryForm({ d, i18n, aiOn, builtIn, onReload, onDone }: {
+  d: Detail; i18n: EsgI18n; aiOn: boolean; builtIn: boolean; onReload: () => void; onDone: (r: SubmitResp) => void;
 }) {
   const { t, dateLabel } = i18n;
   const task = d.task;
@@ -210,7 +210,7 @@ function EntryForm({ d, i18n, aiOn, onReload, onDone }: {
                 {act.busy === "upload" ? <Spinner /> : <Upload className="h-4 w-4" />} {act.busy === "upload" ? t("uploading") : t("uploadBill")}
               </Button>
               <Button variant="outline" onClick={() => camRef.current?.click()} disabled={!!act.busy} data-testid="camera-btn" className="sm:flex-1">
-                <Camera className="h-4 w-4" /> {t("takePhoto")}
+                <Camera className="h-4 w-4" /> {builtIn ? t("attachPhoto") : t("takePhoto")}
               </Button>
               <Input ref={fileRef} type="file" accept="application/pdf,image/*" className="hidden" data-testid="evidence-file"
                 onChange={(e) => upload(e.target.files?.[0], "UPLOAD")} aria-label={t("uploadBill")} />
@@ -288,19 +288,19 @@ function EntryForm({ d, i18n, aiOn, onReload, onDone }: {
         {aiOn && evidence.length > 0 && (
           <Card className="border-violet-200" data-testid="ai-panel">
             <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-base"><Bot className="h-4 w-4 text-violet-700" /> {t("extract")}</CardTitle>
-              <CardDescription>{t("aiNote")}</CardDescription>
+              <CardTitle className="flex items-center gap-2 text-base"><Bot className="h-4 w-4 text-violet-700" /> {builtIn ? t("readBill") : t("extract")}</CardTitle>
+              <CardDescription>{builtIn ? t("readerNote") : t("aiNote")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <Button variant="outline" className="border-violet-300 text-violet-800" onClick={extract} disabled={!!act.busy} data-testid="ai-extract">
-                {act.busy === "extract" ? <Spinner /> : <Bot className="h-4 w-4" />} {act.busy === "extract" ? t("extracting") : t("extract")}
+                {act.busy === "extract" ? <Spinner /> : <Bot className="h-4 w-4" />} {act.busy === "extract" ? t("extracting") : builtIn ? t("readBill") : t("extract")}
               </Button>
               {fields && (
                 <div className="space-y-2" data-testid="ai-fields">
-                  <p className="text-xs text-slate-600">{t("extracted")}</p>
+                  <p className="text-xs text-slate-600">{builtIn ? t("extractedBuiltIn") : t("extracted")}</p>
                   {Object.entries(fields).map(([k, f]) => {
                     const low = (f.confidence ?? 0) < LOW;
-                    const label = FIELD_KEY[k] ? t(FIELD_KEY[k]) : k;
+                    const label = fieldLabel(k, f, t);
                     return (
                       <div key={k} data-testid={`ai-field-${k}`} data-low={low ? "true" : "false"} data-corrected={f.corrected ? "true" : "false"}
                         className={cn("rounded-md border p-3", low && !f.corrected ? "border-amber-300 bg-amber-50" : low ? "border-emerald-200 bg-emerald-50" : "bg-white")}>
@@ -326,7 +326,7 @@ function EntryForm({ d, i18n, aiOn, onReload, onDone }: {
                               )}
                             </div>
                             {f.corrected && f.original !== undefined && String(f.original) !== String(f.value) && (
-                              <p className="text-xs text-slate-500">{t("aiRead", { v: String(f.original ?? "—") })}</p>
+                              <p className="text-xs text-slate-500">{builtIn ? t("builtInRead", { v: String(f.original ?? "—") }) : t("aiRead", { v: String(f.original ?? "—") })}</p>
                             )}
                           </div>
                         ) : (
@@ -473,6 +473,8 @@ function ReadOnly({ d, i18n }: { d: Detail; i18n: EsgI18n }) {
   const r = d.record;
   const locked = d.periodStatus === "LOCKED" || d.periodStatus === "RESTATED";
   const ai = r?.aiFields?.fields ?? null;
+  // Read by the built-in reader (PDF text), not by an AI model: never labelled AI.
+  const readByBuiltIn = (r?.aiFields?.provider ?? "mock") === "mock";
   return (
     <div className="grid gap-5 lg:grid-cols-5" data-testid="readonly-view">
       <div className="space-y-4 lg:col-span-2">
@@ -494,7 +496,7 @@ function ReadOnly({ d, i18n }: { d: Detail; i18n: EsgI18n }) {
                 {r.submittedAt && <div className="flex justify-between"><span className="text-slate-600">{t("submittedOn")}</span><span>{dateLabel(r.submittedAt)}</span></div>}
                 {r.comment && <p className="rounded bg-slate-50 p-2 text-slate-700">{r.comment}</p>}
                 {r.reviewComment && <p className="rounded bg-amber-50 p-2 text-amber-900"><span className="font-semibold">{t("checkerComment")}:</span> {r.reviewComment}</p>}
-                {r.aiAssisted && <Badge className="border-violet-200 bg-violet-50 text-violet-800"><Bot className="h-3 w-3" /> {t("aiAssisted")}</Badge>}
+                {r.aiAssisted && <Badge className="border-violet-200 bg-violet-50 text-violet-800"><Bot className="h-3 w-3" /> {readByBuiltIn ? t("readFromBill") : t("aiAssisted")}</Badge>}
               </>
             ) : (
               <p className="text-slate-500">—</p>
@@ -503,11 +505,11 @@ function ReadOnly({ d, i18n }: { d: Detail; i18n: EsgI18n }) {
         </Card>
         {ai && (
           <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-sm">{t("aiFields")}</CardTitle></CardHeader>
+            <CardHeader className="pb-2"><CardTitle className="text-sm">{readByBuiltIn ? t("billFields") : t("aiFields")}</CardTitle></CardHeader>
             <CardContent className="space-y-1.5 text-sm">
               {Object.entries(ai).map(([k, f]) => (
                 <div key={k} className="flex flex-wrap justify-between gap-2">
-                  <span className="text-slate-600">{FIELD_KEY[k] ? t(FIELD_KEY[k]) : k}</span>
+                  <span className="text-slate-600">{fieldLabel(k, f, t)}</span>
                   <span className="tabular-nums">{f.value === null ? "—" : String(f.value)} <span className="text-xs text-slate-500">({Math.round((f.confidence ?? 0) * 100)}%{f.corrected ? ` · ${t("corrected")}` : ""})</span></span>
                 </div>
               ))}

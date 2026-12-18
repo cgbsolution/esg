@@ -30,11 +30,28 @@ export type AssuranceQuery = {
   thread: ThreadEntry[];
 };
 
+/** BRSR Core may be assured (reasonable or limited) or assessed; each engagement says which. */
+export const ENGAGEMENT_TYPES = [
+  { value: "REASONABLE", label: "Reasonable assurance" },
+  { value: "LIMITED", label: "Limited assurance" },
+  { value: "ASSESSMENT", label: "Assessment" },
+] as const;
+
+export function engagementTypeLabel(level: string): string {
+  return ENGAGEMENT_TYPES.find((t) => t.value === level)?.label ?? level;
+}
+
+/** Assessor queries the same way on every screen: open waits for the company, answered waits for the assessor. */
+export function queryCountText(open: number, answered: number): string {
+  return `${open} open · ${answered} answered`;
+}
+
 export type Engagement = {
   id: string;
   name: string;
   firmName: string;
   assuranceLevel: string;
+  assuranceLevelLabel?: string;
   fy: string;
   fyLocked: boolean;
   status: string;

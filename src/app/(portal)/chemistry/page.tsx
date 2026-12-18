@@ -1,8 +1,11 @@
 "use client";
 
-// F12 — apparel chemistry: inventory screened against the RSL / MRSL,
-// conformance per site, failures raised as CAPAs, wastewater results per
-// facility and the input-certificate validity tracker.
+// F12 — apparel chemistry: inventory screened against the company's RSL / MRSL
+// (named and versioned in the header), matched on every CAS number of a
+// substance group and judged on the lab result against the group's limit;
+// conformance per site, failures raised as CAPAs, wastewater results judged
+// against both limits (each exceedance raises a CAPA) and the
+// input-certificate validity tracker.
 // WS4 — the company's ZDHC conformance list (MRSL conformance / Gateway
 // export), supplier inventories screened against it, supplier wastewater
 // tests judged against the ZDHC limits. Supplier problems become findings on
@@ -31,34 +34,57 @@ import { esgApi, EsgApiError, esgUpload, useEsg } from "@/lib/esg/api";
 import { count, fmtDate, fmtDateTime, fmtNum, fmtValue } from "@/lib/esg/format";
 
 type SiteRow = {
-  plantId: string; siteCode: string; siteName: string; total: number; conformant: number; notFound: number; nonConformant: number; unscreened: number;
+  plantId: string; siteCode: string; siteName: string; total: number; conformant: number; notFound: number; nonConformant: number; needsTest: number; unscreened: number;
   screenedAt: string | null; status: string; screenedPct: number; openCapas: number; wastewaterTests: number; wastewaterFailures: number;
 };
+// The company's own restricted-substance list, as it names it.
+type ListInfo = { name: string; version: string | null; effectiveFrom: string | null; basis: string | null; label: string };
 type Summary = {
-  sites: SiteRow[]; lastScreenedAt: string | null; rslVersion: string | null;
-  totals: { sites: number; chemicals: number; conformant: number; notFound: number; nonConformant: number; unscreened: number; sitesNonConformant: number;
-    openCapas: number; wastewaterFailures: number; certificatesExpiring: number; certificatesExpired: number };
+  sites: SiteRow[]; lastScreenedAt: string | null; rslVersion: string | null; restrictedList: ListInfo | null;
+  totals: { sites: number; chemicals: number; conformant: number; notFound: number; nonConformant: number; needsTest: number; unscreened: number; sitesNonConformant: number;
+    openCapas: number; openCapasChemistry: number; openCapasWastewater: number; wastewaterFailures: number; certificatesExpiring: number; certificatesExpired: number };
+};
+// A line's CAS number found in a substance group, and how the lab result compares with the group's limit.
+type Match = {
+  casNumber: string; substance: string; groupCode: string; group: string; basis: string; groupMembers: number; listCode: string; listVersion: string;
+  limitValue: number | null; limitUnit: string | null; notIntentionallyAdded: boolean; status: "ABOVE_LIMIT" | "WITHIN_LIMIT" | "NEEDS_TEST";
+  testedValue: number | null; testedUnit: string | null;
 };
 type Chem = {
   id: string; plantId: string; siteCode: string; productName: string; supplierName: string; casNumber: string | null; usage: string; quantityKg: number;
-  conformance: string; screenedAt: string | null;
-  matchedSubstance: { id: string; substance: string; listCode: string; substanceGroup: string; limitValue: number | null; limitUnit: string | null } | null;
-  capa: { id: string; refNo: string; status: string; dueDate: string } | null;
+  conformance: string; screenedAt: string | null; screenNote: string | null;
+  matchedSubstance: { id: string; substance: string; listCode: string; substanceGroup: string; casNumber: string; group: string; limitValue: number | null; limitUnit: string | null } | null;
+  match: Match | null;
+  test: { value: number; unit: string; reportRef: string | null; testedOn: string | null } | null;
+  capa: { id: string; refNo: string; status: string; dueDate: string; ownerName: string } | null;
+};
+type WwItem = {
+  id: string; plantId: string; siteCode: string; sampleDate: string; labName: string; parameter: string; value: number; unit: string; limitValue: number | null;
+  limitMin: number | null; limitMax: number | null; limit: string; passed: boolean; side: "above" | "below" | null; exceedancePct: number | null;
+  recordedAt: string | null; reportRef: string | null;
+  capa: { id: string; refNo: string; ownerName: string; dueDate: string; status: string; overdue: boolean } | null;
 };
 type Capa = {
-  id: string; refNo: string; siteCode: string; title: string; action: string; ownerName: string; dueDate: string; status: string; overdue: boolean;
-  createdAt: string; chemical: { productName: string; casNumber: string; conformance: string } | null;
+  id: string; refNo: string; sourceKind: "CHEMISTRY" | "WASTEWATER"; siteCode: string; title: string; action: string; ownerName: string; dueDate: string; status: string;
+  overdue: boolean; createdAt: string;
+  chemical: { productName: string; casNumber: string; conformance: string; matchedCas: string | null; testedValue: number | null; testedUnit: string | null } | null;
+  wastewater: Omit<WwItem, "capa"> | null;
 };
 type Screen = {
-  screened: number; conformant: number; notFound: number; nonConformant: number; unscreened: number; capasCreated: string[]; screenedAt: string;
+  screened: number; conformant: number; notFound: number; nonConformant: number; needsTest: number; unscreened: number; capasCreated: string[];
+  wastewaterCapasCreated: string[]; screenedAt: string; restrictedList: ListInfo | null;
   zdhcList: { id: string; version: string; fileName: string } | null;
-  suppliers: { screened: number; notFound: number; nonConformant: number; findings: Record<string, number> };
+  suppliers: { screened: number; notFound: number; nonConformant: number; needsTest?: number; findings: Record<string, number> };
 };
 type Ww = {
   facilities: { plantId: string; siteCode: string; siteName: string; tests: number; failures: number; samples: number; lastSample: string }[];
-  items: { id: string; siteCode: string; sampleDate: string; labName: string; parameter: string; value: number; unit: string; limitValue: number; passed: boolean; exceedancePct: number | null }[];
-  failures: number;
+  items: WwItem[];
+  failures: number; withoutCapa: number;
 };
+
+// Concentrations keep their small decimals (a limit of 0.025 mg/kg must not read 0.03).
+const conc = (v: number) => v.toLocaleString("en-IN", { maximumFractionDigits: 4 });
+const limitText = (v: number | null, unit: string | null, nia?: boolean) => (nia || !v ? "not intentionally added" : `${conc(v)} ${unit ?? ""}`.trim());
 type Certs = {
   asOf: string; counts: { VALID: number; EXPIRING: number; EXPIRED: number };
   items: { id: string; partnerName: string; certType: string; certNumber: string; scope: string | null; validFrom: string; validUntil: string; status: string; daysToExpiry: number }[];
@@ -67,7 +93,8 @@ type Certs = {
 function ConformanceBadge({ status }: { status: string }) {
   if (status === "NON_CONFORMANT") return <Badge className="border-rose-200 bg-rose-50 text-rose-800"><XCircle className="h-3 w-3" /> Non-conformant</Badge>;
   if (status === "CONFORMANT") return <Badge className="border-emerald-200 bg-emerald-50 text-emerald-800"><CheckCircle2 className="h-3 w-3" /> Conformant</Badge>;
-  if (status === "NOT_FOUND") return <Badge className="border-amber-200 bg-amber-50 text-amber-900" data-testid="not-found"><HelpCircle className="h-3 w-3" /> Not on the ZDHC list</Badge>;
+  if (status === "NEEDS_TEST") return <Badge className="border-sky-200 bg-sky-50 text-sky-900" data-testid="needs-result"><FlaskConical className="h-3 w-3" /> Needs lab result</Badge>;
+  if (status === "NOT_FOUND") return <Badge className="border-amber-200 bg-amber-50 text-amber-900" data-testid="not-found"><HelpCircle className="h-3 w-3" /> Not on the conformance list</Badge>;
   if (status === "UNSCREENED") return <Badge className="border-slate-200 bg-slate-50 text-slate-600">No CAS — unscreened</Badge>;
   return <Badge className="border-slate-200 bg-white text-slate-500">Not screened</Badge>;
 }
@@ -88,9 +115,12 @@ export default function ChemistryPage() {
 
 function Chemistry() {
   const summary = useEsg<Summary>("/chemistry/summary");
-  const failures = useEsg<{ items: Chem[] }>("/chemistry/inventory?conformance=NON_CONFORMANT");
+  const failures = useEsg<{ items: Chem[] }>("/chemistry/inventory?conformance=NON_CONFORMANT,NEEDS_TEST");
   const capas = useEsg<{ items: Capa[] }>("/chemistry/capas");
   const [tab, setTab] = useState("board");
+  const [capaKind, setCapaKind] = useState("");
+  const [resultFor, setResultFor] = useState<Chem | null>(null);
+  const reloadAll = () => { summary.reload(); failures.reload(); capas.reload(); };
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<Screen | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -112,14 +142,24 @@ function Chemistry() {
   };
 
   const t = summary.data?.totals;
+  const list = summary.data?.restrictedList ?? null;
+  const listLabel = list?.label ?? summary.data?.rslVersion ?? "the restricted-substance list";
   return (
     <div className="space-y-6">
       <PageHeader
         title="Apparel chemistry"
-        description="Site chemical inventories screened by CAS number against the restricted-substance lists (RSL / MRSL). Every non-conformant formulation is raised as a CAPA; wastewater results and input certificates are tracked alongside."
+        description="Site chemical inventories matched on every CAS number of each restricted substance group, and judged on the lab result against the group's limit. Every failure raises a CAPA, and so does every wastewater result outside its limits. Input certificates are tracked alongside."
         breadcrumbs={[{ label: "Apparel Chemistry" }]}
         action={<Button onClick={run} disabled={running} data-testid="run-screening">{running ? <Spinner /> : <PlayCircle className="h-4 w-4" />} Run screening</Button>}
       />
+      {list && (
+        <p className="-mt-3 text-sm text-slate-600" data-testid="restricted-list">
+          Screening against <span className="font-medium text-slate-900">{list.name}</span>
+          {list.version && !list.name.includes(list.version) ? `, version ${list.version}` : ""}
+          {list.effectiveFrom ? `, in effect from ${fmtDate(list.effectiveFrom)}` : ""}.
+          {list.basis && <span className="block text-xs text-slate-500">{list.basis}</span>}
+        </p>
+      )}
 
       {err && <Alert variant="destructive" size="lg"><AlertTriangle /><AlertDescription>{err}</AlertDescription></Alert>}
       {result && (
@@ -129,9 +169,11 @@ function Chemistry() {
             <AlertTitle>Screening complete — {fmtNum(result.screened, "count")} inventory lines at {fmtDateTime(result.screenedAt)}</AlertTitle>
             <AlertDescription className="mt-1">
               {result.conformant} conformant · <span className="font-semibold">{result.nonConformant} non-conformant</span>
-              {result.zdhcList ? ` · ${result.notFound} not on the ZDHC list (${result.zdhcList.version})` : ""} · {result.unscreened} without a CAS number (unscreened).{" "}
-              {result.capasCreated.length ? `New CAPAs raised: ${result.capasCreated.join(", ")}.` : "No new CAPAs — every failure already has one."}
-              {result.suppliers.screened > 0 && ` Suppliers: ${result.suppliers.screened} inventory lines, ${result.suppliers.nonConformant} non-conformant, ${result.suppliers.notFound} not on the list.`}
+              {result.needsTest ? ` · ${result.needsTest} waiting for a lab result` : ""}
+              {result.zdhcList ? ` · ${result.notFound} not on the conformance register (${result.zdhcList.version})` : ""} · {result.unscreened} without a CAS number (unscreened).{" "}
+              {result.capasCreated.length ? `New CAPAs raised: ${result.capasCreated.join(", ")}` : "No new CAPAs — every failure already has one"}
+              {result.wastewaterCapasCreated.length ? ` (wastewater: ${result.wastewaterCapasCreated.join(", ")}).` : "."}
+              {result.suppliers.screened > 0 && ` Suppliers: ${result.suppliers.screened} inventory lines, ${result.suppliers.nonConformant} non-conformant, ${result.suppliers.notFound} not on the register.`}
             </AlertDescription>
           </div>
         </Alert>
@@ -139,10 +181,12 @@ function Chemistry() {
 
       {t && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          <CountCard label="Inventory lines" value={t.chemicals} unit="lines" sub={`${count(t.sites, "site")} · ${summary.data?.rslVersion ?? "RSL"}`} />
-          <CountCard label="Non-conformant" value={t.nonConformant} unit="lines" tone={t.nonConformant ? "bad" : "good"} sub={`${count(t.sitesNonConformant, "site")} affected`} />
-          <CountCard label="Open CAPAs" value={t.openCapas} unit="CAPAs" tone={t.openCapas ? "bad" : "good"} sub="Chemistry non-conformances" />
-          <CountCard label="Wastewater exceedances" value={t.wastewaterFailures} unit="results" tone={t.wastewaterFailures ? "bad" : "good"} sub="Above the discharge limit" />
+          <CountCard label="Inventory lines" value={t.chemicals} unit="lines" sub={`${count(t.sites, "site")} · ${list?.version ?? summary.data?.rslVersion ?? "RSL"}`} />
+          <CountCard label="Non-conformant" value={t.nonConformant} unit="lines" tone={t.nonConformant ? "bad" : "good"}
+            sub={`${count(t.sitesNonConformant, "site")} affected${t.needsTest ? ` · ${t.needsTest} waiting for a lab result` : ""}`} />
+          <CountCard label="Open CAPAs" value={t.openCapas} unit="CAPAs" tone={t.openCapas ? "bad" : "good"}
+            sub={`${t.openCapasChemistry} chemistry · ${t.openCapasWastewater} wastewater`} />
+          <CountCard label="Wastewater exceedances" value={t.wastewaterFailures} unit="results" tone={t.wastewaterFailures ? "bad" : "good"} sub="Outside the discharge limits" />
           <CountCard label="Certificates expiring / expired" value={t.certificatesExpiring + t.certificatesExpired} unit="certificates" tone={t.certificatesExpired ? "bad" : "neutral"}
             sub={`${t.certificatesExpiring} within 30 days · ${t.certificatesExpired} expired`} />
         </div>
@@ -163,7 +207,7 @@ function Chemistry() {
           <DataState state={summary} rows={6} empty={(d) => d.sites.length === 0}>
             {(d) => (
               <>
-                <p className="mb-3 text-xs text-slate-500">{d.lastScreenedAt ? `Last screened ${fmtDateTime(d.lastScreenedAt)} against ${d.rslVersion}.` : "Inventories have not been screened yet — use “Run screening”."}</p>
+                <p className="mb-3 text-xs text-slate-500">{d.lastScreenedAt ? `Last screened ${fmtDateTime(d.lastScreenedAt)} against ${listLabel}.` : "Inventories have not been screened yet — use “Run screening”."}</p>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" data-testid="site-board">
                   {d.sites.map((s) => (
                     <Card key={s.plantId} data-testid="site-card" data-site={s.siteCode} data-status={s.status}
@@ -183,7 +227,8 @@ function Chemistry() {
                           <div><div className={`text-base font-semibold ${s.nonConformant ? "text-rose-700" : "text-slate-400"}`}>{s.nonConformant}</div>failing</div>
                           <div><div className="text-base font-semibold text-slate-500">{s.unscreened}</div>{s.screenedPct > 0 ? "no CAS" : "to screen"}</div>
                         </div>
-                        {s.notFound > 0 && <p className="text-amber-900">{s.notFound} not on the ZDHC conformance list</p>}
+                        {s.needsTest > 0 && <p className="text-sky-900">{s.needsTest} waiting for a lab result</p>}
+                        {s.notFound > 0 && <p className="text-amber-900">{s.notFound} not on the conformance register</p>}
                         <div className="flex justify-between border-t pt-2 text-slate-600">
                           <span>{s.openCapas} open CAPA{s.openCapas === 1 ? "" : "s"}</span>
                           <span className={s.wastewaterFailures ? "font-medium text-rose-700" : ""}>{s.wastewaterFailures} wastewater exceedance{s.wastewaterFailures === 1 ? "" : "s"}</span>
@@ -198,50 +243,88 @@ function Chemistry() {
         </TabsContent>
 
         <TabsContent value="failures" className="space-y-6">
-          <Section title="Non-conformant formulations" description="Inventory lines whose CAS number is on the RSL or MRSL.">
+          <Section title="Restricted substances found" description="Inventory lines with a CAS number in a restricted substance group, matched on every CAS number of the group. A line fails when the lab result is above the group's limit; a line without a lab result waits for one.">
             <DataState state={failures} rows={3}>
               {(d) => d.items.length === 0 ? (
                 <EmptyState title="No failures" description={summary.data?.lastScreenedAt ? "Every screened formulation conforms." : "Run screening to check the inventories."} icon={<ShieldAlert className="h-8 w-8" />} />
               ) : (
                 <Table data-testid="failures-table">
-                  <TableHeader><TableRow><TableHead>Site</TableHead><TableHead>Formulation</TableHead><TableHead>CAS</TableHead><TableHead>Restricted substance</TableHead><TableHead className="hidden md:table-cell text-right">Quantity</TableHead><TableHead>CAPA</TableHead></TableRow></TableHeader>
+                  <TableHeader><TableRow><TableHead>Site</TableHead><TableHead>Formulation</TableHead><TableHead>Substance group</TableHead><TableHead>Lab result against limit</TableHead><TableHead className="hidden md:table-cell text-right">Quantity</TableHead><TableHead>CAPA</TableHead></TableRow></TableHeader>
                   <TableBody>
-                    {d.items.map((c) => (
-                      <TableRow key={c.id} data-testid="failure-row" data-site={c.siteCode} data-cas={c.casNumber ?? ""}>
-                        <TableCell className="font-medium">{c.siteCode}</TableCell>
-                        <TableCell className="text-sm">{c.productName}<div className="text-xs text-slate-500">{c.supplierName} · {c.usage.toLowerCase()}</div></TableCell>
-                        <TableCell className="font-mono text-xs">{c.casNumber}</TableCell>
-                        <TableCell className="text-sm">{c.matchedSubstance?.substance}<div className="text-xs text-slate-500">{c.matchedSubstance?.listCode} · limit {c.matchedSubstance?.limitValue} {c.matchedSubstance?.limitUnit}</div></TableCell>
-                        <TableCell className="hidden md:table-cell text-right tabular-nums text-sm">{fmtNum(c.quantityKg)} kg</TableCell>
-                        <TableCell>
-                          {c.capa ? (
-                            <a href={`#capa-${c.capa.refNo}`} className="font-mono text-xs font-medium text-primary-700 hover:underline" data-testid="capa-link">{c.capa.refNo}</a>
-                          ) : <span className="text-xs text-slate-400">—</span>}
-                          {c.capa && <div className="text-xs text-slate-500">{c.capa.status === "OPEN" ? `due ${fmtDate(c.capa.dueDate)}` : "closed"}</div>}
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                    {d.items.map((c) => {
+                      const m = c.match;
+                      const group = m?.group ?? c.matchedSubstance?.group;
+                      const lim = m ? limitText(m.limitValue, m.limitUnit, m.notIntentionallyAdded) : limitText(c.matchedSubstance?.limitValue ?? null, c.matchedSubstance?.limitUnit ?? null);
+                      return (
+                        <TableRow key={c.id} data-testid="failure-row" data-site={c.siteCode} data-cas={m?.casNumber ?? c.casNumber ?? ""} data-conformance={c.conformance}>
+                          <TableCell className="font-medium">{c.siteCode}</TableCell>
+                          <TableCell className="text-sm">{c.productName}<div className="text-xs text-slate-500">{c.supplierName} · {c.usage.toLowerCase()}</div></TableCell>
+                          <TableCell className="text-sm">
+                            <div className="font-medium text-slate-800">{group ?? "—"}</div>
+                            <div className="text-xs text-slate-500">
+                              {m?.substance ?? c.matchedSubstance?.substance} · CAS <span className="font-mono">{m?.casNumber ?? c.matchedSubstance?.casNumber ?? c.casNumber}</span>
+                              {m ? ` · ${m.listCode}${m.groupMembers > 1 ? `, one of ${m.groupMembers} CAS numbers` : ""}` : ""}
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-sm">
+                            {c.conformance === "NEEDS_TEST" ? (
+                              <div className="space-y-1">
+                                <ConformanceBadge status="NEEDS_TEST" />
+                                <div className="text-xs text-slate-500">limit {lim}</div>
+                                <Button size="sm" variant="outline" onClick={() => setResultFor(c)} data-testid="add-lab-result">Add lab result</Button>
+                              </div>
+                            ) : (
+                              <div>
+                                <span className={m?.status === "ABOVE_LIMIT" ? "font-semibold text-rose-700" : "font-medium"}>
+                                  {c.test ? `${conc(c.test.value)} ${c.test.unit}` : "declared in the formulation"}
+                                </span>{" "}
+                                <span className="text-slate-500">against {lim}</span>
+                                {c.test?.reportRef && <div className="text-xs text-slate-500">Report {c.test.reportRef}{c.test.testedOn ? `, ${fmtDate(c.test.testedOn)}` : ""}</div>}
+                              </div>
+                            )}
+                          </TableCell>
+                          <TableCell className="hidden md:table-cell text-right tabular-nums text-sm">{fmtNum(c.quantityKg)} kg</TableCell>
+                          <TableCell>
+                            {c.capa ? (
+                              <a href={`#capa-${c.capa.refNo}`} className="font-mono text-xs font-medium text-primary-700 hover:underline" data-testid="capa-link">{c.capa.refNo}</a>
+                            ) : <span className="text-xs text-slate-400">—</span>}
+                            {c.capa && <div className="text-xs text-slate-500">{c.capa.status === "OPEN" ? `${c.capa.ownerName} · due ${fmtDate(c.capa.dueDate)}` : "closed"}</div>}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
               )}
             </DataState>
+            {resultFor && <LabResultDialog c={resultFor} onClose={() => setResultFor(null)} onSaved={reloadAll} />}
           </Section>
-          <Section title="Corrective actions (CAPA)" description="One CAPA per non-conformant formulation, owned by the site's ESG checker, due 30 days from detection.">
+          <Section title="Corrective actions (CAPA)" description="One CAPA for each restricted substance above its limit and for each wastewater result outside its limits, owned by the site's ESG checker and due 30 days after it was found."
+            action={
+              <Select value={capaKind} onValueChange={setCapaKind} className="w-44" aria-label="CAPA kind" data-testid="capa-kind">
+                <SelectItem value="">All CAPAs</SelectItem>
+                <SelectItem value="CHEMISTRY">Chemistry</SelectItem>
+                <SelectItem value="WASTEWATER">Wastewater</SelectItem>
+              </Select>
+            }>
             <DataState state={capas} rows={3}>
-              {(d) => d.items.length === 0 ? <EmptyState title="No CAPAs raised" /> : (
-                <Table data-testid="capas-table">
-                  <TableHeader><TableRow><TableHead>Ref</TableHead><TableHead>Site</TableHead><TableHead>Issue & action</TableHead><TableHead>Owner</TableHead><TableHead>Due</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader>
-                  <TableBody>
-                    {d.items.map((c) => <CapaRow key={c.id} c={c} onClosed={() => { capas.reload(); failures.reload(); summary.reload(); }} />)}
-                  </TableBody>
-                </Table>
-              )}
+              {(d) => {
+                const rows = d.items.filter((c) => !capaKind || c.sourceKind === capaKind);
+                return rows.length === 0 ? <EmptyState title="No CAPAs raised" /> : (
+                  <Table data-testid="capas-table">
+                    <TableHeader><TableRow><TableHead>Ref</TableHead><TableHead>Site</TableHead><TableHead>Issue & action</TableHead><TableHead>Owner</TableHead><TableHead>Due</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader>
+                    <TableBody>
+                      {rows.map((c) => <CapaRow key={c.id} c={c} onClosed={reloadAll} />)}
+                    </TableBody>
+                  </Table>
+                );
+              }}
             </DataState>
           </Section>
         </TabsContent>
 
         <TabsContent value="rsl"><RslTab /></TabsContent>
-        <TabsContent value="wastewater"><WastewaterTab /></TabsContent>
+        <TabsContent value="wastewater"><WastewaterTab sites={summary.data?.sites ?? []} onSaved={reloadAll} /></TabsContent>
         <TabsContent value="certificates"><CertificatesTab /></TabsContent>
         <TabsContent value="suppliers"><SuppliersTab /></TabsContent>
         <TabsContent value="zdhc" className="space-y-6"><ZdhcListSection /><LimitsSection /></TabsContent>
@@ -269,10 +352,27 @@ function CapaRow({ c, onClosed }: { c: Capa; onClosed: () => void }) {
     }
   };
   return (
-    <TableRow id={`capa-${c.refNo}`} data-testid="capa-row" data-ref={c.refNo} data-status={c.status} className="scroll-mt-24 target:bg-amber-50">
-      <TableCell className="font-mono text-xs font-medium">{c.refNo}</TableCell>
+    <TableRow id={`capa-${c.refNo}`} data-testid="capa-row" data-ref={c.refNo} data-status={c.status} data-kind={c.sourceKind} className="scroll-mt-24 target:bg-amber-50">
+      <TableCell className="font-mono text-xs font-medium">
+        {c.refNo}
+        <div className="mt-1">{c.sourceKind === "WASTEWATER"
+          ? <Badge className="border-cyan-200 bg-cyan-50 text-cyan-900">Wastewater</Badge>
+          : <Badge className="border-violet-200 bg-violet-50 text-violet-800">Chemistry</Badge>}</div>
+      </TableCell>
       <TableCell className="text-sm">{c.siteCode}</TableCell>
-      <TableCell className="max-w-md text-sm"><div className="font-medium text-slate-800">{c.title}</div><div className="mt-0.5 whitespace-pre-line text-xs text-slate-500">{c.action}</div></TableCell>
+      <TableCell className="max-w-md text-sm">
+        <div className="font-medium text-slate-800">{c.title}</div>
+        {c.wastewater && (
+          <div className="mt-0.5 text-xs text-slate-600" data-testid="capa-wastewater">
+            {c.wastewater.parameter} {fmtValue(c.wastewater.value, c.wastewater.unit)} against {c.wastewater.limit} · sample {fmtDate(c.wastewater.sampleDate)} · {c.wastewater.labName}
+            {c.wastewater.reportRef ? `, report ${c.wastewater.reportRef}` : ""}
+          </div>
+        )}
+        {c.chemical?.testedValue != null && (
+          <div className="mt-0.5 text-xs text-slate-600">{c.chemical.productName}: lab result {conc(c.chemical.testedValue)} {c.chemical.testedUnit ?? ""} (CAS {c.chemical.matchedCas ?? c.chemical.casNumber})</div>
+        )}
+        <div className="mt-0.5 whitespace-pre-line text-xs text-slate-500">{c.action}</div>
+      </TableCell>
       <TableCell className="text-sm">{c.ownerName}</TableCell>
       <TableCell className={`text-sm ${c.overdue ? "font-medium text-rose-700" : ""}`}>{fmtDate(c.dueDate)}{c.overdue && " (overdue)"}</TableCell>
       <TableCell>{c.status === "OPEN" ? <Badge className="border-amber-200 bg-amber-50 text-amber-900">Open</Badge> : <Badge className="border-emerald-200 bg-emerald-50 text-emerald-800">Closed</Badge>}</TableCell>
@@ -282,7 +382,9 @@ function CapaRow({ c, onClosed }: { c: Capa; onClosed: () => void }) {
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Close {c.refNo}</DialogTitle>
-              <DialogDescription>Record how the non-conformance was resolved (substitute, test result, disposal). The note goes into the audit log.</DialogDescription>
+              <DialogDescription>{c.sourceKind === "WASTEWATER"
+                ? "Record what was changed at the treatment plant and the result of the new sample. The note goes into the audit log."
+                : "Record how the non-conformance was resolved (substitute, lab result, disposal). The note goes into the audit log."}</DialogDescription>
             </DialogHeader>
             <div className="space-y-1.5">
               <Label htmlFor={`note-${c.id}`}>Closure note</Label>
@@ -300,14 +402,100 @@ function CapaRow({ c, onClosed }: { c: Capa; onClosed: () => void }) {
   );
 }
 
-function RslTab() {
-  const st = useEsg<{ items: { id: string; listCode: string; casNumber: string; substance: string; substanceGroup: string; limitValue: number | null; limitUnit: string | null }[]; listVersion: string | null; counts: { RSL: number; MRSL: number } }>("/chemistry/rsl");
-  const [list, setList] = useState("");
+const CONC_UNITS = ["mg/kg", "ppm", "µg/g", "µg/kg", "ppb", "g/kg", "%", "µg/m²", "mg/m²"];
+
+// A lab result for the restricted substance in a site's product: the line is judged again at once,
+// and above the group's limit it raises its CAPA.
+function LabResultDialog({ c, onClose, onSaved }: { c: Chem; onClose: () => void; onSaved: () => void }) {
+  const m = c.match;
+  const [form, setForm] = useState({ value: "", unit: m?.limitUnit ?? "mg/kg", reportRef: "", testedOn: "" });
+  const [done, setDone] = useState<string | null>(null);
+  const { run, busy, error } = useAction();
+  const ok = form.value !== "" && !Number.isNaN(Number(form.value)) && Number(form.value) >= 0 && form.reportRef.trim().length >= 2 && form.testedOn;
   return (
-    <Section title="Restricted-substance lists" description={st.data ? `${st.data.listVersion} — ${st.data.counts.MRSL} MRSL (input chemicals) and ${st.data.counts.RSL} RSL (finished product) substances.` : undefined}
-      action={<Select value={list} onValueChange={setList} className="w-40" aria-label="List"><SelectItem value="">Both lists</SelectItem><SelectItem value="MRSL">MRSL</SelectItem><SelectItem value="RSL">RSL</SelectItem></Select>}>
+    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Lab result for {c.productName}</DialogTitle>
+          <DialogDescription>
+            {c.siteCode} · {m ? `${m.substance} (CAS ${m.casNumber}), group ${m.group}, limit ${limitText(m.limitValue, m.limitUnit, m.notIntentionallyAdded)}` : c.casNumber}
+          </DialogDescription>
+        </DialogHeader>
+        {done ? <Alert variant="info" data-testid="lab-result-saved"><AlertDescription>{done}</AlertDescription></Alert> : (
+          <div className="grid gap-2 sm:grid-cols-2">
+            <div className="space-y-1"><Label htmlFor="lr-value">Concentration found</Label>
+              <Input id="lr-value" type="number" min={0} step="any" value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} data-testid="lr-value" /></div>
+            <div className="space-y-1"><Label>Unit</Label>
+              <Select value={form.unit} onValueChange={(v) => setForm({ ...form, unit: v })} aria-label="Unit">
+                {CONC_UNITS.map((u) => <SelectItem key={u} value={u}>{u}</SelectItem>)}
+              </Select></div>
+            <div className="space-y-1"><Label htmlFor="lr-ref">Lab report reference</Label>
+              <Input id="lr-ref" value={form.reportRef} onChange={(e) => setForm({ ...form, reportRef: e.target.value })} data-testid="lr-ref" /></div>
+            <div className="space-y-1"><Label htmlFor="lr-date">Report date</Label>
+              <Input id="lr-date" type="date" value={form.testedOn} onChange={(e) => setForm({ ...form, testedOn: e.target.value })} data-testid="lr-date" /></div>
+          </div>
+        )}
+        <ActionError error={error} />
+        <DialogFooter className="gap-2">
+          <Button variant="outline" onClick={onClose}>{done ? "Done" : "Cancel"}</Button>
+          {!done && (
+            <Button disabled={!ok || !!busy} data-testid="lr-save" onClick={() => run("save", async () => {
+              const r = await esgApi<Chem & { capaRaised: string | null }>(`/chemistry/inventory/${c.id}/test`, { method: "POST", json: {
+                concentration: Number(form.value), unit: form.unit, reportRef: form.reportRef.trim(), testedOn: form.testedOn } });
+              setDone(r.conformance === "NON_CONFORMANT"
+                ? `Above the limit. ${r.capaRaised ? `CAPA ${r.capaRaised} raised for ${r.capa?.ownerName ?? "the site's checker"}.` : `CAPA ${r.capa?.refNo ?? ""} is already open.`}`
+                : r.conformance === "NEEDS_TEST" ? (r.screenNote ?? "The result could not be compared with the limit.") : "Within the limit. The line no longer needs action on this substance.");
+              onSaved();
+            })}>{busy ? <Spinner /> : <CheckCircle2 className="h-4 w-4" />} Save result</Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type RslGroup = {
+  code: string; name: string; listCode: string; category: string; limitValue: number | null; limitUnit: string | null; basis: string;
+  notIntentionallyAdded: boolean; members: { casNumber: string; substance: string; onList: boolean }[];
+};
+
+function RslTab() {
+  const st = useEsg<{
+    items: { id: string; listCode: string; casNumber: string; substance: string; substanceGroup: string; group: string; limitValue: number | null; limitUnit: string | null }[];
+    listVersion: string | null; restrictedList: ListInfo | null; groups: RslGroup[]; counts: { RSL: number; MRSL: number };
+  }>("/chemistry/rsl");
+  const [list, setList] = useState("");
+  const [view, setView] = useState("groups");
+  const head = st.data?.restrictedList;
+  return (
+    <Section title="Restricted-substance list"
+      description={st.data ? `${head?.label ?? st.data.listVersion}${head?.effectiveFrom ? `, in effect from ${fmtDate(head.effectiveFrom)}` : ""} — ${st.data.counts.MRSL} MRSL (input chemicals) and ${st.data.counts.RSL} RSL (finished product) substances, read as ${count(st.data.groups.length, "substance group")}. A product matches a group on any of the group's CAS numbers.` : undefined}
+      action={
+        <div className="flex flex-wrap gap-2">
+          <Select value={view} onValueChange={setView} className="w-44" aria-label="View" data-testid="rsl-view"><SelectItem value="groups">By substance group</SelectItem><SelectItem value="rows">As listed</SelectItem></Select>
+          <Select value={list} onValueChange={setList} className="w-40" aria-label="List"><SelectItem value="">Both lists</SelectItem><SelectItem value="MRSL">MRSL</SelectItem><SelectItem value="RSL">RSL</SelectItem></Select>
+        </div>
+      }>
       <DataState state={st} rows={6} empty={(d) => d.items.length === 0}>
-        {(d) => (
+        {(d) => view === "groups" ? (
+          <Table data-testid="rsl-groups">
+            <TableHeader><TableRow><TableHead>List</TableHead><TableHead>Substance group</TableHead><TableHead className="text-right">Limit</TableHead><TableHead>CAS numbers matched</TableHead></TableRow></TableHeader>
+            <TableBody>
+              {d.groups.filter((g) => !list || g.listCode === list).map((g) => (
+                <TableRow key={`${g.listCode}-${g.code}`} data-testid="rsl-group" data-group={g.code}>
+                  <TableCell><Badge className={g.listCode === "MRSL" ? "border-violet-200 bg-violet-50 text-violet-800" : "border-sky-200 bg-sky-50 text-sky-800"}>{g.listCode}</Badge></TableCell>
+                  <TableCell className="text-sm"><div className="font-medium text-slate-800">{g.name}</div><div className="text-xs text-slate-500">{g.category} · limit on {g.basis}</div></TableCell>
+                  <TableCell className="text-right text-sm tabular-nums">{limitText(g.limitValue, g.limitUnit, g.notIntentionallyAdded)}</TableCell>
+                  <TableCell className="max-w-md text-xs text-slate-600">
+                    {g.members.map((m, i) => (
+                      <span key={m.casNumber} title={m.substance} className={m.onList ? "font-mono text-slate-900" : "font-mono"}>{m.casNumber}{i < g.members.length - 1 ? ", " : ""}</span>
+                    ))}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        ) : (
           <Table data-testid="rsl-table">
             <TableHeader><TableRow><TableHead>List</TableHead><TableHead>Substance</TableHead><TableHead>CAS</TableHead><TableHead className="hidden md:table-cell">Group</TableHead><TableHead className="text-right">Limit</TableHead></TableRow></TableHeader>
             <TableBody>
@@ -316,8 +504,8 @@ function RslTab() {
                   <TableCell><Badge className={s.listCode === "MRSL" ? "border-violet-200 bg-violet-50 text-violet-800" : "border-sky-200 bg-sky-50 text-sky-800"}>{s.listCode}</Badge></TableCell>
                   <TableCell className="text-sm">{s.substance}</TableCell>
                   <TableCell className="font-mono text-xs">{s.casNumber}</TableCell>
-                  <TableCell className="hidden md:table-cell text-sm text-slate-600">{s.substanceGroup}</TableCell>
-                  <TableCell className="text-right text-sm tabular-nums">{s.limitValue ?? "—"} {s.limitUnit}</TableCell>
+                  <TableCell className="hidden md:table-cell text-sm text-slate-600">{s.group ?? s.substanceGroup}</TableCell>
+                  <TableCell className="text-right text-sm tabular-nums">{s.limitValue === null ? "—" : `${conc(s.limitValue)} ${s.limitUnit ?? ""}`}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -328,13 +516,15 @@ function RslTab() {
   );
 }
 
-function WastewaterTab() {
+function WastewaterTab({ sites, onSaved }: { sites: SiteRow[]; onSaved: () => void }) {
   const [plant, setPlant] = useState("");
   const st = useEsg<Ww>(`/chemistry/wastewater${plant ? `?plantId=${plant}` : ""}`);
   const [onlyFail, setOnlyFail] = useState("");
   const items = (st.data?.items ?? []).filter((i) => !onlyFail || !i.passed);
+  const failText = (i: WwItem) => (i.side === "below" ? `below ${fmtNum(i.limitMin)}` : i.exceedancePct != null ? `+${i.exceedancePct}%` : "above the limit");
   return (
-    <Section title="Wastewater test results" description="Conventional discharge parameters (ZDHC-style) per facility, by sample date. Results above the limit are exceedances."
+    <div className="space-y-6">
+    <Section title="Wastewater lab results" description="Conventional discharge parameters per site, by sample date, judged against both limits (pH has a floor and a ceiling). Every result outside its limits raises a CAPA for the site's checker, due 30 days after it was recorded."
       action={
         <div className="flex flex-wrap gap-2">
           <Select value={plant} onValueChange={setPlant} className="w-56" aria-label="Facility" data-testid="ww-facility">
@@ -355,13 +545,14 @@ function WastewaterTab() {
                 <AlertTriangle />
                 <AlertDescription>
                   {d.failures} exceedance{d.failures === 1 ? "" : "s"} in this view:{" "}
-                  {d.items.filter((i) => !i.passed).slice(0, 4).map((i) => `${i.siteCode} ${i.parameter} ${fmtNum(i.value)} ${i.unit} (limit ${i.limitValue}) on ${fmtDate(i.sampleDate)}`).join("; ")}
+                  {d.items.filter((i) => !i.passed).slice(0, 4).map((i) => `${i.siteCode} ${i.parameter} ${fmtNum(i.value)} ${i.unit} (limit ${i.limit}) on ${fmtDate(i.sampleDate)}${i.capa ? `, ${i.capa.refNo}` : ""}`).join("; ")}
+                  {d.withoutCapa > 0 && ` ${count(d.withoutCapa, "exceedance has", "exceedances have")} no CAPA yet; run screening to raise ${d.withoutCapa === 1 ? "it" : "them"}.`}
                 </AlertDescription>
               </Alert>
             )}
-            {items.length === 0 ? <EmptyState title="No test results for this selection" /> : (
+            {items.length === 0 ? <EmptyState title="No lab results for this selection" /> : (
               <Table data-testid="ww-table">
-                <TableHeader><TableRow><TableHead>Sample date</TableHead><TableHead>Facility</TableHead><TableHead>Parameter</TableHead><TableHead className="text-right">Result</TableHead><TableHead className="text-right">Limit</TableHead><TableHead>Status</TableHead><TableHead className="hidden lg:table-cell">Lab</TableHead></TableRow></TableHeader>
+                <TableHeader><TableRow><TableHead>Sample date</TableHead><TableHead>Facility</TableHead><TableHead>Parameter</TableHead><TableHead className="text-right">Result</TableHead><TableHead className="text-right">Limits</TableHead><TableHead>Status</TableHead><TableHead>CAPA</TableHead><TableHead className="hidden lg:table-cell">Lab</TableHead></TableRow></TableHeader>
                 <TableBody>
                   {items.slice(0, 400).map((i) => (
                     <TableRow key={i.id} data-testid="ww-row" data-site={i.siteCode} data-parameter={i.parameter} data-passed={i.passed ? "1" : "0"} className={i.passed ? undefined : "bg-rose-50"}>
@@ -369,10 +560,21 @@ function WastewaterTab() {
                       <TableCell className="text-sm">{i.siteCode}</TableCell>
                       <TableCell className="text-sm">{i.parameter}</TableCell>
                       <TableCell className="text-right tabular-nums text-sm font-medium">{fmtValue(i.value, i.unit)}</TableCell>
-                      <TableCell className="text-right tabular-nums text-sm text-slate-600">≤ {i.limitValue} {i.unit}</TableCell>
+                      <TableCell className="text-right tabular-nums text-sm text-slate-600" data-testid="ww-limit">{i.limit}</TableCell>
                       <TableCell>{i.passed ? <Badge className="border-emerald-200 bg-emerald-50 text-emerald-800">Pass</Badge>
-                        : <Badge className="border-rose-200 bg-rose-100 text-rose-800" data-testid="ww-fail">Fail +{i.exceedancePct}%</Badge>}</TableCell>
-                      <TableCell className="hidden lg:table-cell text-xs text-slate-500">{i.labName}</TableCell>
+                        : <Badge className="border-rose-200 bg-rose-100 text-rose-800" data-testid="ww-fail">Fail {failText(i)}</Badge>}</TableCell>
+                      <TableCell className="text-xs" data-testid={i.capa ? "ww-capa" : undefined}>
+                        {i.capa ? (
+                          <>
+                            <span className="font-mono font-medium text-slate-900">{i.capa.refNo}</span>
+                            <div className="text-slate-500">{i.capa.ownerName}</div>
+                            <div className={i.capa.overdue ? "font-medium text-rose-700" : "text-slate-500"}>
+                              {i.capa.status === "OPEN" ? `due ${fmtDate(i.capa.dueDate)}${i.capa.overdue ? " (overdue)" : ""}` : "closed"}
+                            </div>
+                          </>
+                        ) : i.passed ? <span className="text-slate-400">—</span> : <span className="text-amber-900">Not raised yet</span>}
+                      </TableCell>
+                      <TableCell className="hidden lg:table-cell text-xs text-slate-500">{i.labName}{i.reportRef ? <div>Report {i.reportRef}</div> : null}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -382,6 +584,64 @@ function WastewaterTab() {
           </div>
         )}
       </DataState>
+    </Section>
+    <SiteWastewaterForm sites={sites} onSaved={() => { st.reload(); onSaved(); }} />
+    </div>
+  );
+}
+
+const SITE_WW_UNITS: Record<string, string> = { pH: "pH", COD: "mg/L", BOD5: "mg/L", TSS: "mg/L", "Total chromium": "mg/L", "Colour (436 nm)": "m-1" };
+
+// A site's wastewater lab report. Each parameter is judged at once; one outside its limits raises a CAPA.
+function SiteWastewaterForm({ sites, onSaved }: { sites: SiteRow[]; onSaved: () => void }) {
+  const limits = useEsg<{ items: Limit[] }>("/chemistry/zdhc/limits");
+  const { run, busy, error } = useAction();
+  const [head, setHead] = useState({ plantId: "", sampleDate: "", labName: "", reportRef: "" });
+  const [rows, setRows] = useState<{ parameter: string; value: string; unit: string }[]>([{ parameter: "COD", value: "", unit: "mg/L" }]);
+  const [saved, setSaved] = useState<string | null>(null);
+  const units: Record<string, string> = { ...SITE_WW_UNITS, ...Object.fromEntries((limits.data?.items ?? []).map((l) => [l.parameter, l.unit])) };
+  const params = limits.data?.items.length ? limits.data.items.map((l) => l.parameter) : Object.keys(SITE_WW_UNITS);
+  const ok = head.plantId && head.sampleDate && head.labName.trim().length >= 2 && rows.length > 0
+    && rows.every((r) => r.parameter && r.value !== "" && !Number.isNaN(Number(r.value)));
+  return (
+    <Section title="Record a site lab report" description="For the site's ESG checker or contributor, or the sustainability team. Results are judged against the company's limits.">
+      <div className="space-y-3" data-testid="site-ww-form">
+        {saved && <Alert variant="info" data-testid="site-ww-saved"><AlertDescription>{saved}</AlertDescription></Alert>}
+        <ActionError error={error} />
+        <div className="grid gap-2 md:grid-cols-4">
+          <div className="space-y-1"><Label>Site</Label>
+            <Select value={head.plantId} onValueChange={(v) => setHead({ ...head, plantId: v })} aria-label="Site" data-testid="site-ww-site">
+              <SelectItem value="" disabled>Choose a site</SelectItem>
+              {sites.map((s) => <SelectItem key={s.plantId} value={s.plantId}>{s.siteCode} · {s.siteName}</SelectItem>)}
+            </Select></div>
+          <div className="space-y-1"><Label htmlFor="sww-date">Sample date</Label><Input id="sww-date" type="date" value={head.sampleDate} onChange={(e) => setHead({ ...head, sampleDate: e.target.value })} data-testid="site-ww-date" /></div>
+          <div className="space-y-1"><Label htmlFor="sww-lab">Laboratory</Label><Input id="sww-lab" value={head.labName} onChange={(e) => setHead({ ...head, labName: e.target.value })} data-testid="site-ww-lab" /></div>
+          <div className="space-y-1"><Label htmlFor="sww-ref">Report reference (optional)</Label><Input id="sww-ref" value={head.reportRef} onChange={(e) => setHead({ ...head, reportRef: e.target.value })} /></div>
+        </div>
+        {rows.map((r, i) => (
+          <div key={i} className="grid gap-2 md:grid-cols-[16rem_10rem_8rem_auto] md:items-end">
+            <Select value={r.parameter} onValueChange={(v) => setRows(rows.map((x, j) => (j === i ? { ...x, parameter: v, unit: units[v] ?? x.unit } : x)))} aria-label="Parameter" data-testid={`site-ww-param-${i}`}>
+              {params.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+            </Select>
+            <Input type="number" step="any" value={r.value} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} aria-label="Result" data-testid={`site-ww-value-${i}`} />
+            <span className="text-sm text-slate-600">{r.unit}</span>
+            <Button variant="ghost" size="sm" disabled={rows.length === 1} onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label="Remove parameter"><Trash2 className="h-4 w-4" /></Button>
+          </div>
+        ))}
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => setRows([...rows, { parameter: "pH", value: "", unit: units.pH ?? "pH" }])}><Plus className="h-4 w-4" /> Parameter</Button>
+          <Button size="sm" disabled={!ok || !!busy} data-testid="site-ww-save" onClick={() => run("save", async () => {
+            const r = await esgApi<{ failed: string[]; capas: { refNo: string; ownerName: string; dueDate: string }[] }>("/chemistry/wastewater", { method: "POST", json: {
+              plantId: head.plantId, sampleDate: head.sampleDate, labName: head.labName.trim(), reportRef: head.reportRef.trim() || null,
+              results: rows.map((x) => ({ parameter: x.parameter, value: Number(x.value), unit: x.unit })) } });
+            setSaved(r.failed.length
+              ? `Saved. Outside the limits: ${r.failed.join(", ")}. ${r.capas.map((c) => `${c.refNo} raised for ${c.ownerName}, due ${fmtDate(c.dueDate)}`).join("; ")}.`
+              : "Saved. Every parameter is within its limits.");
+            setRows([{ parameter: "COD", value: "", unit: units.COD ?? "mg/L" }]);
+            onSaved();
+          })}>{busy ? <Spinner /> : <CheckCircle2 className="h-4 w-4" />} Save results</Button>
+        </div>
+      </div>
     </Section>
   );
 }

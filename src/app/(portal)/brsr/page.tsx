@@ -18,14 +18,15 @@ import { usePeriod } from "@/lib/esg/period";
 import { BrsrTable, PolicyMatrixTable, type PolicyMatrix } from "@/components/esg/social";
 import { DisclosureHeader, FiguresTable, NarrativeBlock, RecalcBadge, type DisclosureRow, type FrameworkView, type NarrativeMeta } from "../_reporting/figures";
 
-/** GET /brsr/filing-readiness (admins): what stands between the next XBRL export and a filing. */
+/** GET /brsr/filing-readiness (reporting lead, admins): what stands between the report and a filing. */
 type Readiness = {
-  fy: string; ready: boolean; official: boolean; entryPoint: string | null; lastVersion: string | null; nextVersion: string;
-  checks: { key: string; ok: boolean; label: string; detail: string; unmapped?: string[] }[];
+  fy: string; ready: boolean; contentReady: boolean; official: boolean; entryPoint: string | null; lastVersion: string | null;
+  lastExportAt: string | null; nextVersion: string;
+  checks: { key: string; ok: boolean; label: string; detail: string; unmapped?: string[]; items?: (string | number)[] }[];
 };
 
-type CoreFigure = { resultCode: string; label: string; unit: string; resultId: string | null; value: number | null; computable: boolean; note: string | null; recalculated: boolean };
-type CoreAttr = { attribute: number; title: string; figures: CoreFigure[]; status: "COMPLETE" | "PARTIAL" | "CANNOT_BE_COMPUTED" };
+type CoreFigure = { resultCode: string; label: string; unit: string; resultId: string | null; value: number | null; computable: boolean; note: string | null; basis?: string | null; recalculated: boolean };
+type CoreAttr = { attribute: number; title: string; figures: CoreFigure[]; checks?: string[]; status: "COMPLETE" | "PARTIAL" | "CANNOT_BE_COMPUTED" };
 type Brsr = FrameworkView & {
   sections: Record<string, DisclosureRow[]>; core: { fy: string; runId: string | null; attributes: CoreAttr[] }; fyLocked: boolean;
   /** Section B's policy and management process matrix, from the policy register (WS6). */
@@ -45,7 +46,7 @@ const PRINCIPLE_TITLE: Record<string, string> = {
   P5: "Human rights", P6: "Environment", P7: "Public & regulatory policy", P8: "Inclusive growth", P9: "Consumer engagement",
 };
 
-/** Admins only, folded away: whether the XBRL export can be filed with SEBI as it stands. */
+/** Folded away: whether the report can be filed as it stands, its content first and then the XBRL package. */
 function FilingReadiness({ r }: { r: Readiness }) {
   const open = r.checks.filter((c) => !c.ok).length;
   return (
@@ -73,12 +74,17 @@ function FilingReadiness({ r }: { r: Readiness }) {
                 <p className="font-medium text-slate-800">{c.label}</p>
                 <p className="text-slate-600">{c.detail}</p>
                 {!!c.unmapped?.length && <p className="mt-0.5 font-mono text-xs text-slate-500">{c.unmapped.join(", ")}</p>}
+                {!!c.items?.length && c.key !== "core" && <p className="mt-0.5 font-mono text-xs text-slate-500">{c.items.join(", ")}</p>}
               </div>
             </li>
           ))}
         </ul>
         <p className="text-xs text-slate-500">
-          Last export: <span data-testid="xbrl-taxonomy-version">{r.lastVersion ?? "none yet"}</span>. The entry point is kept in{" "}
+          Last XBRL export:{" "}
+          <span data-testid="xbrl-last-export">
+            {r.lastExportAt ? new Date(r.lastExportAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }) : "none yet"}
+          </span>
+          {r.lastVersion && <> · schema: <span data-testid="xbrl-taxonomy-version">{r.lastVersion}</span></>}. The entry point is kept in{" "}
           <Link href="/settings" className="text-primary-700 underline underline-offset-2">Settings</Link>.
         </p>
       </div>
@@ -100,7 +106,7 @@ function BrsrWorkspace() {
   const { fy, fysState: fys } = usePeriod();
   const data = useEsg<Brsr>(fy ? `/brsr?fy=${encodeURIComponent(fy)}` : null);
   const narr = useEsg<NarrativeMeta[]>(fy ? `/narratives?fy=${encodeURIComponent(fy)}` : null);
-  const readiness = useEsg<Readiness>(fy && has("ESG.ADMIN") ? `/brsr/filing-readiness?fy=${encodeURIComponent(fy)}` : null);
+  const readiness = useEsg<Readiness>(fy && (has("ESG.REPORT") || has("ESG.ADMIN")) ? `/brsr/filing-readiness?fy=${encodeURIComponent(fy)}` : null);
   const [cls, setCls] = useState("ALL");
   const [tab, setTab] = useState("core");
   const [principle, setPrinciple] = useState("P6");
@@ -239,7 +245,7 @@ function BrsrWorkspace() {
                   <Card className="mb-4" data-testid="section-B-matrix">
                     <CardHeader className="pb-3">
                       <CardTitle className="text-base">Policy and management processes</CardTitle>
-                      <CardDescription>Questions 1 to 11 of Section B, answered from the policy register.</CardDescription>
+                      <CardDescription>Questions 1 to 12 of Section B, answered from the policy register and its Section B answers.</CardDescription>
                     </CardHeader>
                     <CardContent><PolicyMatrixTable m={d.policyMatrix} /></CardContent>
                   </Card>
@@ -293,7 +299,7 @@ function CorePanel({ attrs, fy }: { attrs: CoreAttr[]; fy: string }) {
               <div className="flex flex-wrap items-center gap-2">
                 <Badge className="border-emerald-300 bg-emerald-100 text-emerald-900">Attribute {a.attribute}</Badge>
                 <CardTitle className="text-sm">{a.title}</CardTitle>
-                <Badge className={CORE_TONE[a.status]}>{a.status === "COMPLETE" ? "Complete" : a.status === "PARTIAL" ? "Partly computable" : "Cannot be computed"}</Badge>
+                <Badge className={CORE_TONE[a.status]}>{a.status === "COMPLETE" ? "Complete" : a.status === "PARTIAL" ? (a.checks?.length && a.figures.every((f) => f.computable) ? "Needs attention" : "Partly computable") : "Cannot be computed"}</Badge>
               </div>
             </CardHeader>
             <CardContent>
@@ -307,10 +313,16 @@ function CorePanel({ attrs, fy }: { attrs: CoreAttr[]; fy: string }) {
                     <span className="text-right">
                       <LineageValue resultId={f.resultId} value={f.value} unit={f.unit} computable={f.computable} note={f.note} />
                       {!f.computable && f.note && <span className="block max-w-xs text-xs text-slate-500" data-testid="cannot-be-computed-note">{f.note}</span>}
+                      {f.computable && f.basis && <span className="block max-w-xs text-xs text-slate-500" data-testid="core-ppp-basis">{f.basis}</span>}
                     </span>
                   </li>
                 ))}
               </ul>
+              {!!a.checks?.length && (
+                <ul className="mt-2 space-y-1 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900" data-testid={`core-checks-${a.attribute}`}>
+                  {a.checks.map((c) => <li key={c}>{c}</li>)}
+                </ul>
+              )}
             </CardContent>
           </Card>
         ))}

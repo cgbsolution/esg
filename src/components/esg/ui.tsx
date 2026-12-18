@@ -99,10 +99,16 @@ const STATUS_TONE: Record<string, string> = {
   RETIRED: "border-slate-200 bg-slate-100 text-slate-500",
 };
 
+/** A status the label list does not know, in words: "IN_PROGRESS" -> "In progress". A screen never shows the raw code. */
+export function spellOut(code: string): string {
+  const s = code.replace(/[_-]+/g, " ").trim().toLowerCase();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
 export function StatusBadge({ status, label }: { status: string; label?: string }) {
   return (
     <Badge className={STATUS_TONE[status] ?? "border-slate-200 bg-slate-50 text-slate-700"} data-status={status}>
-      {label ?? STATUS_LABEL[status] ?? status}
+      {label ?? STATUS_LABEL[status] ?? spellOut(status)}
     </Badge>
   );
 }

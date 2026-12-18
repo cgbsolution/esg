@@ -6,10 +6,11 @@ import { SignInForm, type DemoAccount } from "./form";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Sign in" };
 
-// Listed by the API only when it runs as a local demonstration.
-async function demoAccounts(): Promise<DemoAccount[]> {
+// Listed by the API only when it runs as a local demonstration or a demo deployment, and only for
+// demonstration companies. `all` lists every person instead of one per role.
+async function demoAccounts(all = false): Promise<DemoAccount[]> {
   try {
-    const r = await fetch(`${apiBase()}/api/auth/demo-accounts`, { cache: "no-store", signal: AbortSignal.timeout(4_000) });
+    const r = await fetch(`${apiBase()}/api/auth/demo-accounts${all ? "?all=1" : ""}`, { cache: "no-store", signal: AbortSignal.timeout(4_000) });
     const b = r.ok ? await r.json() : [];
     return Array.isArray(b) ? b : [];
   } catch {
@@ -26,7 +27,7 @@ const TRAIL = [
 ];
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; next?: string }> }) {
-  const [{ error, next }, accounts] = await Promise.all([searchParams, demoAccounts()]);
+  const [{ error, next }, accounts, everyone] = await Promise.all([searchParams, demoAccounts(), demoAccounts(true)]);
   return (
     <div className="grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(380px,40%)]">
       <main className="flex flex-col px-5 py-7 sm:px-10 lg:px-16">
@@ -37,7 +38,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <div className="my-auto w-full max-w-[640px] py-12">
           <h1 className="text-[34px] font-bold leading-[1.1] tracking-[-0.025em] sm:text-[42px]">Sign in</h1>
           <p className="mt-2 text-[15px] text-slate-600">Sustainability data, calculations and disclosures in one place.</p>
-          <SignInForm accounts={accounts} next={safePath(next)} errorCode={error} />
+          <SignInForm accounts={accounts} everyone={everyone} next={safePath(next)} errorCode={error} />
         </div>
       </main>
       <aside className="hidden flex-col justify-center bg-primary-900 px-12 text-white lg:flex xl:px-16" aria-label="How a figure is built">

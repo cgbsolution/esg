@@ -124,6 +124,18 @@ const en = {
   stopReminders: "Stop reminders",
   remindersStopped: "Reminder emails are off. You can turn them back on after you sign in.",
   badLink: "This link is not valid.",
+  derivedNote: "Worked out from your answers above. You do not need to type it.",
+  derivedPending: "Fill in the figures above and this is worked out for you.",
+  p_derived: "This result does not look right. Check the figures above it.",
+  attrCover: "Covers {n} of the {total} BRSR Core attributes",
+  u_people: "people",
+  u_complaints: "complaints",
+  u_incidents: "incidents",
+  u_days: "days",
+  u_crore: "₹ crore",
+  u_lakh: "₹ lakh",
+  u_mhw: "per million hours worked",
+  perCrore: "{unit} per ₹ crore",
 } as const;
 
 type K = keyof typeof en;
@@ -243,6 +255,18 @@ const hi: Record<K, string> = {
   stopReminders: "रिमाइंडर बंद करें",
   remindersStopped: "रिमाइंडर ईमेल बंद हैं। साइन इन करने के बाद आप इन्हें फिर से चालू कर सकते हैं।",
   badLink: "यह लिंक मान्य नहीं है।",
+  derivedNote: "ऊपर के आपके उत्तरों से निकाला गया। इसे भरने की ज़रूरत नहीं है।",
+  derivedPending: "ऊपर के आँकड़े भरें, यह अपने आप निकल आएगा।",
+  p_derived: "यह परिणाम सही नहीं लगता। ऊपर के आँकड़े जाँचें।",
+  attrCover: "{total} में से {n} BRSR Core विशेषताएँ शामिल हैं",
+  u_people: "व्यक्ति",
+  u_complaints: "शिकायतें",
+  u_incidents: "घटनाएँ",
+  u_days: "दिन",
+  u_crore: "₹ करोड़",
+  u_lakh: "₹ लाख",
+  u_mhw: "प्रति दस लाख कार्य-घंटे",
+  perCrore: "{unit} प्रति ₹ करोड़",
 };
 
 const kn: Record<K, string> = {
@@ -360,6 +384,18 @@ const kn: Record<K, string> = {
   stopReminders: "ಜ್ಞಾಪನೆಗಳನ್ನು ನಿಲ್ಲಿಸಿ",
   remindersStopped: "ಜ್ಞಾಪನೆ ಇಮೇಲ್‌ಗಳು ಆಫ್ ಆಗಿವೆ. ಸೈನ್ ಇನ್ ಮಾಡಿದ ನಂತರ ನೀವು ಅವುಗಳನ್ನು ಮತ್ತೆ ಆನ್ ಮಾಡಬಹುದು.",
   badLink: "ಈ ಲಿಂಕ್ ಮಾನ್ಯವಾಗಿಲ್ಲ.",
+  derivedNote: "ಮೇಲಿನ ನಿಮ್ಮ ಉತ್ತರಗಳಿಂದ ಲೆಕ್ಕಹಾಕಲಾಗಿದೆ. ಇದನ್ನು ನೀವು ತುಂಬಬೇಕಿಲ್ಲ.",
+  derivedPending: "ಮೇಲಿನ ಅಂಕಿಗಳನ್ನು ತುಂಬಿದರೆ ಇದು ತಾನಾಗಿಯೇ ಲೆಕ್ಕವಾಗುತ್ತದೆ.",
+  p_derived: "ಈ ಫಲಿತಾಂಶ ಸರಿಯಾಗಿ ಕಾಣುತ್ತಿಲ್ಲ. ಮೇಲಿನ ಅಂಕಿಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.",
+  attrCover: "{total} BRSR Core ಅಂಶಗಳಲ್ಲಿ {n} ಒಳಗೊಂಡಿದೆ",
+  u_people: "ಜನರು",
+  u_complaints: "ದೂರುಗಳು",
+  u_incidents: "ಘಟನೆಗಳು",
+  u_days: "ದಿನಗಳು",
+  u_crore: "₹ ಕೋಟಿ",
+  u_lakh: "₹ ಲಕ್ಷ",
+  u_mhw: "ಪ್ರತಿ ಹತ್ತು ಲಕ್ಷ ಕೆಲಸದ ಗಂಟೆಗಳಿಗೆ",
+  perCrore: "ಪ್ರತಿ ₹ ಕೋಟಿಗೆ {unit}",
 };
 
 const ta: Record<K, string> = {
@@ -477,6 +513,18 @@ const ta: Record<K, string> = {
   stopReminders: "நினைவூட்டல்களை நிறுத்து",
   remindersStopped: "நினைவூட்டல் மின்னஞ்சல்கள் நிறுத்தப்பட்டன. உள்நுழைந்த பிறகு மீண்டும் இயக்கலாம்.",
   badLink: "இந்த இணைப்பு செல்லாது.",
+  derivedNote: "மேலே உள்ள உங்கள் பதில்களிலிருந்து கணக்கிடப்பட்டது. இதை நீங்கள் நிரப்ப வேண்டியதில்லை.",
+  derivedPending: "மேலே உள்ள எண்களை நிரப்பினால் இது தானாகக் கணக்கிடப்படும்.",
+  p_derived: "இந்த முடிவு சரியாகத் தெரியவில்லை. மேலே உள்ள எண்களைச் சரிபாருங்கள்.",
+  attrCover: "{total} BRSR Core பண்புகளில் {n} அடங்கும்",
+  u_people: "நபர்கள்",
+  u_complaints: "புகார்கள்",
+  u_incidents: "சம்பவங்கள்",
+  u_days: "நாட்கள்",
+  u_crore: "₹ கோடி",
+  u_lakh: "₹ லட்சம்",
+  u_mhw: "பத்து லட்சம் வேலை மணிநேரத்துக்கு",
+  perCrore: "₹ கோடிக்கு {unit}",
 };
 
 export const SM = defineCompleteMessages<K>({ en: { ...en }, hi, kn, ta });

@@ -116,7 +116,9 @@ function Waiting({ close }: { close: Close | null }) {
   const tasks = useEsg<{ items: { status: string }[] }>(has("ESG.ENTER") ? "/tasks" : null);
   const review = useEsg<{ count: number }>(has("ESG.CHECK") ? "/review" : null);
   const restate = useEsg<{ status: string; approverId: string | null }[]>(has("ESG.RESTATE_APPROVE") ? "/restatements" : null);
-  const queries = useEsg<{ status: string }[]>(has("ESG.ASSURANCE_MANAGE") ? "/assurance/queries" : null);
+  // the same count the board dashboard and the assessor see: open waits for the company, answered for the assessor
+  const queries = useEsg<{ openQueries: number; answeredQueries: number }>(has("ESG.ASSURANCE_MANAGE") ? "/assurance/query-counts" : null);
+  const answered = queries.data?.answeredQueries ? ` · ${queries.data.answeredQueries} answered` : "";
   const wm = useMessages(WAIT_M);
 
   const items: Item[] = [
@@ -127,7 +129,7 @@ function Waiting({ close }: { close: Close | null }) {
     { key: "block", count: close ? (me.allSites ? close.openBlockers - (close.anomalyBlocks ?? 0) : sum(close, "blockers") - sum(close, "anomalyBlocks")) : null, one: `data blocker in ${close?.label ?? "this month"}`, many: `data blockers in ${close?.label ?? "this month"}`, href: "/quality?severity=BLOCKER&state=OPEN" },
     { key: "warn", count: close ? (me.allSites ? close.openWarnings : sum(close, "warnings")) : null, one: `data warning in ${close?.label ?? "this month"}`, many: `data warnings in ${close?.label ?? "this month"}`, href: "/quality?severity=WARN&state=OPEN" },
     has("ESG.RESTATE_APPROVE") && { key: "restate", count: restate.data?.filter((r) => r.status === "REQUESTED" && r.approverId === me.user.id).length ?? null, one: "restatement for you to approve", many: "restatements for you to approve", href: "/periods" },
-    has("ESG.ASSURANCE_MANAGE") && { key: "query", count: queries.data?.filter((q) => q.status === "OPEN").length ?? null, one: "question from the assessor", many: "questions from the assessor", href: "/assurance" },
+    has("ESG.ASSURANCE_MANAGE") && { key: "query", count: queries.data?.openQueries ?? null, one: `open assessor query${answered}`, many: `open assessor queries${answered}`, href: "/assurance" },
   ].filter(Boolean) as Item[];
 
   const loading = items.some((i) => i.count === null);

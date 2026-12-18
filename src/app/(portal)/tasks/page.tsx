@@ -22,10 +22,10 @@ import { cn } from "@/lib/utils";
 export type TaskItem = {
   id: string; plantId: string; siteCode: string; siteName: string; periodMonth: string; periodLabel: string; metricCode: string;
   metricName: string; metricNameHi: string | null; metricNameKn: string | null; metricNameTa?: string | null; unit: string; category: string;
-  evidenceRequired: boolean; sortOrder: number; dueDate: string; status: string; lastComment: string | null;
+  evidenceRequired: boolean; sortOrder: number; dueDate: string; overdue?: boolean; status: string; lastComment: string | null;
   checkerName: string | null; draftEvidenceIds: string[]; draftValue: number | null; draftUnit: string | null;
 };
-type Summary = { month: string; label: string; total: number; done: number; returned: number; pct: number; dueDate: string };
+type Summary = { month: string; label: string; total: number; done: number; returned: number; overdue?: number; pct: number; dueDate: string };
 type TasksResp = { items: TaskItem[]; summary: Summary[] };
 
 function pickDefaultMonth(summary: Summary[]): string {
@@ -79,8 +79,11 @@ function MyTasks() {
                       <span className="text-slate-600">{t("dueOn", { date: dateLabel(sum.dueDate) })}</span>
                     </div>
                     <Progress value={sum.pct} aria-label={`${sum.pct}% ${t("done")}`} data-testid="task-progress" />
-                    {sum.returned > 0 && (
-                      <p className="text-xs font-medium text-amber-800">{t("returnedCount", { n: sum.returned })}</p>
+                    {(sum.returned > 0 || (sum.overdue ?? 0) > 0) && (
+                      <p className="text-xs font-medium text-amber-800" data-testid="task-attention">
+                        {[sum.returned > 0 ? t("returnedCount", { n: sum.returned }) : null,
+                          (sum.overdue ?? 0) > 0 ? t("overdueCount", { n: sum.overdue ?? 0 }) : null].filter(Boolean).join(" · ")}
+                      </p>
                     )}
                   </div>
                 )}
@@ -99,7 +102,9 @@ function MyTasks() {
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="font-medium text-slate-900">{metricName(it, locale)}</p>
-                          <p className="text-xs text-slate-500">{it.unit} · {t("dueOn", { date: dateLabel(it.dueDate) })}</p>
+                          <p className={cn("text-xs text-slate-500", it.overdue && "font-medium text-red-700")}>
+                            {it.unit} · {t("dueOn", { date: dateLabel(it.dueDate) })}{it.overdue ? ` · ${t("overdue")}` : ""}
+                          </p>
                         </div>
                         <StatusBadge status={it.status} label={statusLabel(it.status)} />
                       </div>
@@ -147,7 +152,12 @@ function MyTasks() {
                               )}
                             </TableCell>
                             <TableCell className="text-slate-600">{it.unit}</TableCell>
-                            <TableCell className="whitespace-nowrap text-slate-600">{dateLabel(it.dueDate)}</TableCell>
+                            <TableCell className="whitespace-nowrap text-slate-600">
+                              {dateLabel(it.dueDate)}
+                              {it.overdue && (
+                                <Badge className="ml-2 border-red-200 bg-red-50 text-red-700" data-testid="overdue">{t("overdue")}</Badge>
+                              )}
+                            </TableCell>
                             <TableCell><StatusBadge status={it.status} label={statusLabel(it.status)} /></TableCell>
                             <TableCell>
                               <Link href={`/tasks/${it.id}`} aria-label={t("openItem")} className="text-slate-400 hover:text-primary-700">

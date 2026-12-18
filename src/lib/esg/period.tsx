@@ -43,7 +43,13 @@ const fyFromParam = (v: string | null) => (v ? (v.startsWith("FY") ? v : `FY ${v
 /** "2025-04" or "2025-04-01" -> "2025-04-01". */
 const monthFromParam = (v: string | null) => (v && /^\d{4}-\d{2}/.test(v) ? `${v.slice(0, 7)}-01` : null);
 
+// The last part of an address that names one record (a task, a value under review, an issue).
+const ITEM_ID = /^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+
 export function kindOf(path: string): PeriodKind {
+  // A page about one record carries its own month (shown in its title), so the header
+  // offers no period: a chosen month there would contradict the record.
+  if (ITEM_ID.test(path.split("/").pop() ?? "")) return "none";
   let best: { kind: PeriodKind; len: number } = { kind: "none", len: -1 };
   for (const s of STAGES) {
     for (const p of s.pages) {

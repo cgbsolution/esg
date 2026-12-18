@@ -167,7 +167,7 @@ function Calculations() {
                         <TableBody>
                           {items.map((i) => (
                             <TableRow key={i.id} data-testid={`calc-result-${i.code}`}>
-                              <TableCell className="text-sm text-slate-700">{i.label}<div className="font-mono text-[10px] text-slate-400">{i.code}</div></TableCell>
+                              <TableCell className="text-sm text-slate-700" title={i.code}>{i.label}</TableCell>
                               <TableCell className="text-right"><LineageValue resultId={i.id} value={i.value} unit={i.unit} computable={i.computable} note={i.note} /></TableCell>
                             </TableRow>
                           ))}

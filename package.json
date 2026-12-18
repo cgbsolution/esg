@@ -8,7 +8,16 @@
     "start": "next start -p 3021",
     "typecheck": "tsc --noEmit",
     "e2e": "playwright test",
-    "eval:ocr": "node scripts/eval-ocr.mjs"
+    "eval:ocr": "node scripts/eval-ocr.mjs",
+    "demo:record": "node demo/run.ts",
+    "demo:reset": "node demo/reset.ts",
+    "demo:features:on": "node demo/reset.ts --features",
+    "demo:snapshot": "node demo/reset.ts --snapshot",
+    "demo:assets": "node demo/assets.ts",
+    "demo:audio": "node demo/tts.ts",
+    "demo:rehearse": "node demo/rehearse.ts",
+    "demo:record:screen": "node demo/record.ts",
+    "demo:assemble": "node demo/assemble.ts && node demo/report.ts"
   },
   "dependencies": {
     "@fontsource-variable/hanken-grotesk": "5.3.1",
@@ -42,7 +51,8 @@
     "autoprefixer": "10.7.1",
     "postcss": "8.5.35",
     "tailwindcss": "3.4.19",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "yaml": "2.8.1"
   },
   "overrides": {
     "postcss": "$postcss"

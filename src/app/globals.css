@@ -27,6 +27,7 @@
   }
   .mo[data-state="OPEN"] { @apply border-primary-600 bg-white text-primary-800; }
   .mo[data-state="FUTURE"] { @apply border-dashed border-slate-300 bg-transparent text-slate-400; }
+  .mo[data-state="NOT_OPENED"] { @apply border border-dashed border-amber-300 bg-amber-50/40 text-amber-900; }
 }
 
 @media (prefers-reduced-motion: reduce) {

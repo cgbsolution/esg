@@ -225,7 +225,7 @@ function Meters({ t }: { t: T }) {
                       <TableCell>{m.siteCode}<span className="block text-xs text-slate-500">{m.siteName}</span></TableCell>
                       <TableCell>{kindLabel(m.kind)}</TableCell><TableCell className="font-mono text-sm">{m.accountNo}</TableCell>
                       <TableCell>{m.issuer ?? "—"}</TableCell><TableCell className="font-mono text-sm">{m.meterNo ?? "—"}</TableCell>
-                      <TableCell className={cn("text-sm", m.label?.startsWith("TODO") && "text-amber-800")}>{m.label ?? "—"}</TableCell>
+                      <TableCell className={cn("text-sm", /^(TODO|To confirm)/.test(m.label ?? "") && "text-amber-800")}>{m.label ?? "—"}</TableCell>
                       <TableCell className="text-right">
                         <Button size="sm" variant="ghost" onClick={() => remove(m.id)} disabled={!!act.busy} aria-label={`${t("remove")} ${m.accountNo}`}><Trash2 className="h-4 w-4" /></Button>
                       </TableCell>

@@ -47,7 +47,7 @@ type Detail = {
 };
 
 function answerText(a: Pick<Answer, "answer" | "numericValue" | "unit">): string {
-  if (a.numericValue !== null && a.numericValue !== undefined) return `${groupTrim(a.numericValue, 2)}${a.unit ? ` ${a.unit}` : ""}`;
+  if (a.numericValue !== null && a.numericValue !== undefined) return `${groupTrim(a.numericValue, 2)}${a.unit ? (a.unit === "%" ? "%" : ` ${a.unit}`) : ""}`;
   return a.answer ?? "—";
 }
 
@@ -98,9 +98,9 @@ function Body({ d, reload }: { d: Detail; reload: () => void }) {
           <div>
             <AlertTitle>Questionnaire answer contradicts the supplier audit</AlertTitle>
             <AlertDescription className="mt-1 space-y-1">
-              {d.contradictions.map((c, i) => <p key={i}><span className="font-semibold">{c.questionCode}:</span> {c.note}</p>)}
+              {d.contradictions.map((c, i) => <p key={i} title={c.questionCode}><span className="font-semibold">{c.question}</span> {c.note}</p>)}
               {d.dqIssues.length > 0 && (
-                <p>Raised as data-quality rule <span className="font-mono">DQ.SUPPLIER_CONTRADICTION</span> ({d.dqIssues.map((i) => i.status.toLowerCase()).join(", ")}) —{" "}
+                <p>Raised in data quality as a supplier answer that contradicts a site audit ({d.dqIssues.map((i) => i.status.toLowerCase()).join(", ")}) —{" "}
                   <Link href="/quality" className="font-medium underline">open Data quality</Link>.</p>
               )}
             </AlertDescription>
@@ -241,7 +241,7 @@ function QuestionnaireCard({ q, onChange }: { q: Questionnaire; onChange: () => 
               <TableRow key={a.id} className={a.contradictsAudit ? "bg-rose-50" : undefined} data-testid="answer-row" data-code={a.questionCode}>
                 <TableCell className="max-w-md text-sm">
                   <div className="text-slate-800">{a.question}</div>
-                  <div className="text-xs text-slate-400">{a.section} · {a.questionCode}</div>
+                  <div className="text-xs text-slate-400" title={a.questionCode}>{a.section}</div>
                 </TableCell>
                 <TableCell className="text-sm">
                   <span className="font-medium">{answerText(a)}</span>

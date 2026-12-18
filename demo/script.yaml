@@ -1,0 +1,720 @@
+# The walkthrough, as data. Read by demo/tts.ts (narration), demo/record.ts (screen), demo/rehearse.ts (the Unit 01
+# thread, checked before recording) and demo/assemble.ts (cards, caption band, both cuts).
+#
+# Each scene: who presents it (persona, switched off camera through the demo-mode endpoint), where it starts,
+# and its beats. A beat is one narration line (say), the caption shown in the band under the page while it is
+# spoken, and the actions that play meanwhile. A beat lasts at least as long as its narration plus `gap` seconds.
+# Titles become chapter names: descriptive only, never numbered.
+#
+# Two cuts are made from one recording. `short: false` on a beat leaves it out of the short cut (about five
+# minutes); on a scene, the whole scene. Everything else is in both.
+#
+# Every figure said or captioned is read from the screen named beside it, and the `expect` actions stop the
+# recording if the screen says something else. Narration is written as it is to be read (Indian English);
+# demo/lexicon.json turns abbreviations into speech and numbers are spoken the Indian way.
+# `adapted` lists, per scene, every place where the walkthrough differs from the brief and why.
+
+product: ESG Portal
+
+intro:
+  title: ESG Portal
+  subtitle: A walkthrough with a fictional company, Kaveri Threadworks Ltd
+  seconds: 5
+
+closing:
+  title: The journey
+  steps:
+    - [September locked, "October held back by its blockers"]
+    - [A wrong value caught, "against its own bill, then corrected"]
+    - [A new bill read and checked, "boxed on the bill; never counted twice"]
+    - [Every figure traced, "runs, factor versions and restatements"]
+    - [Reported and assured, "BRSR, board pack, read-only assessor"]
+  say: >-
+    So that is the journey. September locked, and October held back until its blockers are cleared. A wrong value
+    caught against its own bill and corrected, and a new bill read and checked. Every figure traced back through
+    its calculation run and its factor versions, into the BRSR, the board pack and the assessor's read-only
+    workspace. Thank you.
+  short_say: >-
+    September locked, October held back by its blockers, a wrong value caught against its own bill, and every
+    figure traced to its source. Thank you.
+
+outro:
+  title: Every reported figure, traced back to its bill.
+  seconds: 6
+
+scenes:
+  - slug: opening
+    title: Where the year stands
+    persona: lead
+    who: [Meera Iyer, Sustainability lead]
+    url: /
+    ready: { testid: headline-figures }
+    beats:
+      - say: >-
+          Good afternoon. This is the ESG Portal, shown with a fictional garment maker, Kaveri Threadworks.
+        caption: "Kaveri Threadworks Ltd: a fictional company"
+        do:
+          - expect: { target: { css: "main h1" }, text: Sep 2026 is ready to lock }
+          - pause: 1.0
+          - move: { css: "main h1" }
+      - say: >-
+          Meera Iyer leads sustainability. Her home page shows where the year stands. April to August are locked,
+          September is ready to lock, and October is in review, with eight blockers.
+        caption: "Sep 2026 ready to lock; Oct 2026 in review with 8 blockers"
+        do:
+          - expect: { target: { testid: year-strip-large }, text: 8 blockers }
+          - highlight: { target: { testid: year-strip-large }, hold: 2.6 }
+          - zoom: { target: { css: '[data-testid="year-strip-large"] > li', nth: 6 }, scale: 1.6 }
+      - say: >-
+          Below are the headline figures for FY 2025-26, each against the year before. Scope 1 and 2 emissions fell
+          two per cent, to 51,852 tonnes of CO2e.
+        caption: "FY 2025-26: Scope 1+2 emissions 51,852 tCO2e, down 2.0%"
+        short: false
+        do:
+          - unzoom: true
+          - expect: { target: { testid: headline-figures }, text: "51,852" }
+          - highlight: { target: { testid: headline-figures }, hold: 1.8 }
+          - zoom: { target: { css: '[data-testid="headline-figures"] tbody tr', nth: 0 }, scale: 1.3 }
+      - say: >-
+          On the right is everything waiting for someone's action. We start with the month-end close.
+        caption: Everything waiting for action
+        short: false
+        do:
+          - unzoom: true
+          - highlight: { target: { testid: waiting }, hold: 0.4 }
+    adapted:
+      - The opening names the company as fictional and reads the month strip and one headline figure from the home page.
+
+  - slug: close
+    title: Locking September, and why October waits
+    persona: lead
+    who: [Meera Iyer, Sustainability lead]
+    url: /close?month=2026-09
+    ready: { testid: close-completeness }
+    beats:
+      - say: >-
+          In September, every item is approved and no blocker is open, so the page says the month can be locked.
+        caption: "Sep 2026: 100% approved, no open blockers"
+        do:
+          - expect: { target: { testid: close-completeness }, text: 100% }
+          - expect: { target: { testid: close-blockers }, text: "0" }
+          - highlight: { target: { testid: close-completeness }, hold: 1.2 }
+          - highlight: { target: { testid: close-blockers }, hold: 1.2 }
+          - highlight: { target: { text: this month can be locked }, hold: 0.3 }
+      - say: >-
+          Meera locks it. Locking runs the final calculation for the month, and records the run and its outputs
+          hash.
+        caption: Sep 2026 locked, with its calculation run
+        do:
+          - click: { target: { testid: lock-period }, then: false }
+          - wait: { testid: close-ok }
+          - expect: { target: { testid: close-ok }, text: Sep 2026 is locked }
+          - highlight: { target: { testid: close-ok }, hold: 0.3 }
+      - say: >-
+          October is not ready. Ninety-eight per cent of it is approved, but eight blockers are still open.
+        caption: "Oct 2026: 98% approved, 8 open blockers"
+        do:
+          - goto: /close?month=2026-10
+          - expect: { target: { testid: close-completeness }, text: 98% }
+          - expect: { target: { testid: close-blockers }, text: "8" }
+          - highlight: { target: { testid: close-completeness }, hold: 1.0 }
+          - highlight: { target: { testid: close-blockers }, hold: 0.3 }
+      - say: >-
+          At Unit 01, two flags are open on October's data. We will follow them through review in a moment.
+        caption: "Unit 01: 2 flagged"
+        short: false
+        do:
+          - expect: { target: { testid: close-site-KTW-S01 }, text: 2 flagged }
+          - zoom: { target: { testid: close-site-KTW-S01 }, scale: 1.25 }
+      - say: >-
+          If she tries to lock October anyway, the portal refuses, and links each issue that blocks it.
+        caption: Lock refused, with each blocking issue linked
+        do:
+          - unzoom: true
+          - click: { target: { testid: lock-period }, then: false }
+          - wait: { testid: lock-refused }
+          - highlight: { target: { testid: lock-refused }, hold: 0.3 }
+    adapted:
+      - September is locked on camera; the success message names the calculation run and its outputs hash.
+      - "The refusal message counts data-quality issues only, so its number differs from the 8 open blockers on the card; the narration does not quote it (see the run report's screen notes)."
+
+  - slug: review
+    title: A blocked value, and the checker returns it
+    persona: checker_s01
+    who: [Suresh Gowda, "Plant checker, Unit 01"]
+    url: /review
+    ready: { testid: review-chips }
+    beats:
+      - say: >-
+          Suresh Gowda checks Unit 01's data. Before he looks, the portal has compared each value with the site's
+          own history, with the same month last year, and with similar plants.
+        caption: Each value compared with its history, last year and similar plants
+        short: false
+        do:
+          - highlight: { target: { testid: review-chips }, hold: 1.4 }
+          - click: { target: { testid: chip-blocked }, then: false }
+          - highlight: { target: { testid: review-row-ELEC_GRID_KWH-2026-10 }, hold: 0.3 }
+      - say: >-
+          October's grid electricity was entered as 344.5 kilowatt hours.
+        caption: "Oct 2026, Unit 01 grid electricity: 344.5 kWh entered"
+        do:
+          - click: { target: { testid: review-link, within: { testid: review-row-ELEC_GRID_KWH-2026-10 } }, then: false }
+          - wait: { testid: review-panel }
+          - expect: { target: { testid: panel-value }, text: 344.5 kWh }
+          - zoom: { target: { testid: panel-value }, scale: 1.3 }
+      - say: >-
+          But the bill attached to it says 3,44,475 kilowatt hours. The value is blocked, with a suggested cause:
+          megawatt hours entered as kilowatt hours.
+        caption: "The bill says 3,44,475 kWh. Blocked: MWh entered as kWh?"
+        do:
+          - unzoom: true
+          - expect: { target: { testid: flag-EVIDENCE_VALUE_MISMATCH }, text: "the bill says 3,44,475 kWh" }
+          - highlight: { target: { testid: flag-EVIDENCE_VALUE_MISMATCH }, hold: 2.2 }
+          - zoom: { target: { testid: flag-suggestion }, scale: 1.3 }
+      - say: >-
+          Its twelve-month history, and the comparison with similar plants, make the problem plain.
+        caption: Its own history, and similar plants
+        short: false
+        do:
+          - unzoom: true
+          - highlight: { target: { testid: sparkline }, hold: 2.0 }
+          - highlight: { target: { testid: peer-bars }, hold: 0.3 }
+      - say: >-
+          He returns it to Lakshmi, with a note.
+        caption: Returned to the plant, with a note
+        do:
+          - unzoom: true
+          - click: { target: { testid: panel-return }, then: false }
+          - type: { into: { testid: panel-comment }, text: "The bill says 3,44,475 kWh. Please enter the units from the bill.", delay: 32 }
+          - click: { target: { testid: panel-return-confirm }, then: true }
+          - pause: 0.6
+      - say: >-
+          It now waits in the returned list until Lakshmi sends it again.
+        caption: Waiting on the plant
+        short: false
+        do:
+          - click: { target: { testid: review-tab-returned }, then: true }
+          - highlight: { target: { testid: review-table }, hold: 0.3 }
+    adapted:
+      - The persona is Unit 01's checker (checker_s01), so the thread stays with one unit from review to the next bill.
+
+  - slug: correction
+    title: The plant corrects it, in its own language
+    persona: contributor_s01
+    who: [Lakshmi Narayan, "Plant contributor, Unit 01"]
+    url: /tasks?month=2026-10
+    ready: { testid: task-summary }
+    beats:
+      - say: >-
+          Lakshmi Narayan enters Unit 01's data. Her October list shows the returned item, with Suresh's note.
+        caption: Returned, with the checker's note
+        do:
+          - expect: { target: { testid: returned-comment }, text: "3,44,475 kWh" }
+          - highlight: { target: { testid: task-summary }, hold: 1.2 }
+          - highlight: { target: { testid: returned-comment }, hold: 0.3 }
+      - say: >-
+          Her screens are also available in Kannada, Hindi and Tamil. Here is her October list in Kannada.
+        caption: Her screens in Kannada, Hindi or Tamil
+        do:
+          - select: { trigger: { testid: lang-switch }, option: ಕನ್ನಡ }
+          - pause: 0.8
+          - highlight: { target: { testid: task-table }, hold: 0.3 }
+      - say: >-
+          Back in English, she opens grid electricity. The note is at the top, and October's bill is attached.
+        caption: The checker's note, and October's bill attached
+        short: false
+        do:
+          - select: { trigger: { testid: lang-switch }, option: English }
+          - click: { testid: task-link-ELEC_GRID_KWH }
+          - wait: { testid: value-input }
+          - highlight: { target: { testid: returned-banner }, hold: 1.6 }
+          - highlight: { target: { testid: evidence-list }, hold: 0.3 }
+      - say: >-
+          She types the units from the bill, 3,44,475 kilowatt hours. Last month's figure sits beside the box, for
+          comparison.
+        caption: "Corrected to 3,44,475 kWh, the units on the bill"
+        do:
+          - unhighlight: true
+          - type: { into: { testid: value-input }, text: "344475", clear: true, delay: 90 }
+          - highlight: { target: { testid: last-month }, hold: 0.3 }
+      - say: >-
+          She sends it again. Against September, it is 5.1 per cent lower.
+        caption: "Sent again: 3,44,475 kWh, -5.1% against last month"
+        do:
+          - click: { target: { testid: submit-btn }, then: false }
+          - wait: { testid: submit-success }
+          - expect: { target: { testid: submit-success }, text: "3,44,475 kWh" }
+          - expect: { target: { testid: submit-success }, text: "-5.1%" }
+          - highlight: { target: { testid: submit-success }, hold: 0.3 }
+    adapted:
+      - "The language switch is shown on her October list: the page content changes to Kannada; the navigation bar stays in English."
+      - The value typed is the one the checker's panel quotes from the October bill; the rehearsal checks that they agree.
+
+  - slug: bill-upload
+    title: November's bill, read and checked
+    persona: contributor_s01
+    who: [Lakshmi Narayan, "Plant contributor, Unit 01"]
+    url: /intake
+    ready: { testid: intake-site }
+    beats:
+      - say: >-
+          For November, she does not type anything. She uploads Unit 01's bill on the Bills page.
+        caption: November's bill, uploaded
+        do:
+          - highlight: { target: { testid: intake-site }, hold: 0.8 }
+          - upload: { into: { testid: intake-file }, via: { testid: intake-choose }, file: electricity-bill-KTW-S01-2026-11.pdf }
+          - unhighlight: true
+          - wait: { css: '[data-testid="intake-uploads"] li[data-state="done"]' }
+          - highlight: { target: { css: '[data-testid="intake-uploads"] li[data-state="done"]' }, hold: 0.3 }
+      - say: >-
+          The built-in reader takes each field from the text of the PDF, and shows how sure it is of each one.
+        caption: Each field read from the PDF, with how sure the reader is
+        short: false
+        do:
+          - click: { css: '[data-testid="intake-uploads"] li[data-state="done"] a' }
+          - wait: { testid: doc-fields }
+          - highlight: { target: { testid: field-consumerNo }, hold: 1.4 }
+          - highlight: { target: { testid: field-periodStart }, hold: 0.3 }
+      - say: >-
+          Units consumed: 3,38,409 kilowatt hours, ninety-seven per cent sure, and boxed on the bill itself.
+        caption: "Units consumed: 3,38,409 kWh, 97% sure, boxed on the bill"
+        do:
+          - expect: { target: { testid: input-unitsKwh }, text: "3,38,409" }
+          - expect: { target: { testid: field-unitsKwh }, text: 97% sure }
+          - hover: { testid: bbox-unitsKwh }
+          - zoom: { target: { testid: bbox-unitsKwh }, scale: 1.6, pad: 10 }
+          - pause: 1.6
+          - unzoom: true
+          - hover: { testid: field-unitsKwh }
+          - zoom: { target: { testid: field-unitsKwh }, scale: 1.4 }
+      - say: >-
+          The checks confirm that this account is the meter of Unit 01, that the bill covers thirty days, and that
+          units times tariff match the energy charges.
+        caption: "Meter of Unit 01; a 30-day period; units × tariff match the charges"
+        do:
+          - unzoom: true
+          - expect: { target: { testid: check-METER_KNOWN }, text: is the meter of Unit 01 }
+          - expect: { target: { testid: check-PERIOD_VALID }, text: 30 days }
+          - highlight: { target: { testid: doc-checks }, hold: 0.4 }
+      - say: >-
+          The months table shows how many days of each month the bill covers: all thirty days of November.
+        caption: "Nov 2026: 30 of 30 days covered"
+        short: false
+        do:
+          - expect: { target: { testid: month-2026-11 }, text: 30 of 30 }
+          - highlight: { target: { testid: doc-months }, hold: 0.4 }
+      - say: >-
+          She confirms, and November goes to Suresh for review.
+        caption: "Confirmed: Nov 2026 submitted for review"
+        do:
+          - click: { target: { testid: confirm }, then: false }
+          - wait: { testid: confirm-results }
+          - expect: { target: { testid: confirm-results }, text: Submitted for review }
+          - highlight: { target: { testid: confirm-results }, hold: 0.3 }
+      - say: >-
+          The same bill cannot be counted twice. Upload it again, and it is refused as a duplicate.
+        caption: The same bill again, refused as a duplicate
+        do:
+          - goto: /intake
+          - upload: { into: { testid: intake-file }, via: { testid: intake-choose }, file: electricity-bill-KTW-S01-2026-11.pdf }
+          - wait: { css: '[data-testid="intake-uploads"] li[data-state="duplicate"]' }
+          - highlight: { target: { css: '[data-testid="intake-uploads"] li[data-state="duplicate"]' }, hold: 0.3 }
+    adapted:
+      - "The bill is the seed's own November bill for Unit 01, copied from the API's data folder (demo/assets/electricity-bill-KTW-S01-2026-11.pdf)."
+      - "The bill page lists the history check only when it warns, so it says nothing here; the passing comparison with October and last November is shown in the checker's queue in the next scene."
+      - Only PDFs with a text layer are read by the built-in reader, so no photo is shown or mentioned.
+
+  - slug: thread-check
+    title: Both values pass, and October is approved
+    persona: checker_s01
+    who: [Suresh Gowda, "Plant checker, Unit 01"]
+    url: /review
+    ready: { testid: review-chips }
+    beats:
+      - say: >-
+          Back with Suresh, both values from Unit 01 now arrive without a flag.
+        caption: "Oct and Nov 2026 grid electricity: no flags"
+        short: false
+        do:
+          - highlight: { target: { testid: review-row-ELEC_GRID_KWH-2026-10 }, hold: 1.4 }
+          - highlight: { target: { testid: review-row-ELEC_GRID_KWH-2026-11 }, hold: 0.3 }
+      - say: >-
+          October is 5.1 per cent below September. November, read from the bill, is 1.8 per cent below October and
+          7.2 per cent above November last year.
+        caption: "Oct: -5.1% against Sep. Nov: -1.8% against Oct, +7.2% against Nov 2025"
+        do:
+          - expect: { target: { testid: review-row-ELEC_GRID_KWH-2026-10 }, text: "5.1%" }
+          - expect: { target: { testid: review-row-ELEC_GRID_KWH-2026-11 }, text: "1.8%" }
+          - expect: { target: { testid: review-row-ELEC_GRID_KWH-2026-11 }, text: "7.2%" }
+          - zoom: { target: { testid: review-row-ELEC_GRID_KWH-2026-10 }, scale: 1.25 }
+          - pause: 2.6
+          - unzoom: true
+          - zoom: { target: { testid: review-row-ELEC_GRID_KWH-2026-11 }, scale: 1.25 }
+      - say: >-
+          He approves October.
+        caption: Oct 2026 approved
+        short: false
+        do:
+          - unzoom: true
+          - click: { target: { testid: review-link, within: { testid: review-row-ELEC_GRID_KWH-2026-10 } }, then: false }
+          - wait: { testid: review-panel }
+          - click: { target: { testid: panel-approve }, then: true }
+          - pause: 0.8
+    adapted:
+      - Added to close the Unit 01 thread on screen; the history comparison is read from the queue rows.
+
+  - slug: restatement
+    title: A restatement, with its reason and approver
+    persona: lead
+    who: [Meera Iyer, Sustainability lead]
+    url: /periods
+    ready: { testid: restatements-table }
+    beats:
+      - say: >-
+          Once a month is locked, a figure changes only through a restatement. Here is one for August 2025, at
+          Unit 04.
+        caption: After a lock, only a restatement changes a figure
+        short: false
+        do:
+          - highlight: { target: { testid: restatement-row, has_text: Unit 04 }, hold: 0.3 }
+      - say: >-
+          Diesel for the DG sets went from 4,264 litres to 5,032 litres. The reason: a second delivery invoice was
+          found after the month was locked.
+        caption: "Aug 2025, Unit 04 diesel for DG sets: 4,264 L to 5,032 L"
+        do:
+          - click: { css: '[data-testid="restatement-row"]:has-text("Unit 04") a' }
+          - wait: { testid: rs-before-after }
+          - expect: { target: { testid: rs-before-after }, text: "4,264 L → 5,032 L" }
+          - expect: { target: { testid: rs-reason-text }, text: second diesel delivery invoice }
+          - highlight: { target: { testid: rs-before-after }, hold: 1.8 }
+          - highlight: { target: { testid: rs-reason-text }, hold: 0.3 }
+      - say: >-
+          Meera Iyer requested it, and Arvind Rao approved it. Both steps are in the audit trail, with every figure
+          the restatement changed.
+        caption: Requested by Meera Iyer, approved by Arvind Rao
+        do:
+          - expect: { target: { testid: rs-approver }, text: Arvind Rao }
+          - highlight: { target: { testid: rs-approver }, hold: 1.2 }
+          - scroll: { testid: rs-audit }
+          - highlight: { target: { testid: rs-audit }, hold: 0.3 }
+    adapted:
+      - The restatement shown is the seeded August 2025 correction at Unit 04.
+
+  - slug: factors
+    title: Versioned emission factors
+    persona: lead
+    who: [Meera Iyer, Sustainability lead]
+    url: /factors?tab=sets
+    ready: { testid: set-title }
+    beats:
+      - say: >-
+          Emission factors are versioned as well. The current Indian set, India factors 2025-26, takes the grid
+          factor from version 22 of the CEA database.
+        caption: "IN-GENERIC v3: India factors 2025-26 (CEA v22.0)"
+        short: false
+        do:
+          - expect: { target: { testid: set-title }, text: CEA v22.0 }
+          - highlight: { target: { testid: factor-set-IN-GENERIC-v3 }, hold: 1.2 }
+          - highlight: { target: { testid: set-title }, hold: 0.3 }
+      - say: >-
+          Arvind Rao published it, with its reason. The changed value is marked: the grid factor is now 0.675
+          kilograms per kilowatt hour, down from 0.71.
+        caption: "Grid factor 0.675 kgCO2e/kWh, previously 0.71"
+        do:
+          - expect: { target: { testid: factor-GRID_ELEC_IN }, text: "0.675" }
+          - highlight: { target: { testid: set-reason }, hold: 2.0 }
+          - zoom: { target: { testid: factor-GRID_ELEC_IN }, scale: 1.25 }
+    adapted:
+      - The Factor sets tab is shown; its published-by line and reason are read from the set's header.
+
+  - slug: calculations
+    title: Calculations you can reproduce
+    persona: lead
+    who: [Meera Iyer, Sustainability lead]
+    url: /calculations
+    ready: { testid: calc-runs }
+    beats:
+      - say: >-
+          Locking September created this calculation run. Every run fingerprints its inputs and its outputs.
+        caption: The Sep 2026 lock run, inputs and outputs hashed
+        short: false
+        do:
+          - expect: { target: { testid: calc-run-title }, text: Sep 2026 lock }
+          - zoom: { target: { testid: calc-run-row }, scale: 1.2 }
+      - say: >-
+          Verify recomputes the run from its inputs, and compares the fingerprints.
+        caption: Verify recomputes the run
+        short: false
+        do:
+          - unzoom: true
+          - click: { target: { testid: verify-btn }, then: false }
+          - wait: { testid: verify-result }
+      - say: >-
+          They match.
+        caption: Recomputed, and the hashes match
+        short: false
+        do:
+          - expect: { target: { testid: verify-result }, text: Hashes match }
+          - zoom: { target: { testid: verify-result }, scale: 1.5 }
+          - pause: 1.5
+      - say: >-
+          Any figure opens its lineage: the formula, the calculation run, and the exact factor version applied.
+        caption: Any figure opens its lineage
+        do:
+          - unzoom: true
+          - scroll: { testid: calc-results }
+          - click: { css: '[data-testid="calc-result-GHG_S2_LB_TCO2E"] a' }
+          - wait: { testid: lineage-value }
+          - highlight: { target: { testid: lineage-run }, hold: 1.4 }
+          - highlight: { target: { testid: lineage-factors }, hold: 0.3 }
+      - say: >-
+          Below are the 252 approved records behind Scope 2, each with its maker, its checker and its bill.
+        caption: "252 approved records: maker, checker and bill"
+        short: false
+        do:
+          - expect: { target: { testid: lineage-record-count }, text: "252" }
+          - highlight: { target: { testid: lineage-record-count }, hold: 0.8 }
+          - highlight: { target: { testid: lineage-record-row, has_text: KTW-S01 }, hold: 0.3 }
+
+  - slug: scope3
+    title: Scope 3, by category and line
+    persona: lead
+    who: [Meera Iyer, Sustainability lead]
+    url: /scope3
+    ready: { testid: s3-total }
+    beats:
+      - say: >-
+          Scope 3 for FY 2025-26 is 2,27,460 tonnes. Fourteen of the fifteen categories are screened, and nine are
+          relevant.
+        caption: "Scope 3, FY 2025-26: 2,27,460 tCO2e; 14 of 15 categories screened"
+        short: false
+        do:
+          - expect: { target: { testid: s3-total }, text: "2,27,460" }
+          - expect: { target: { text: 14 of 15 categories screened }, text: 9 relevant }
+          - highlight: { target: { testid: s3-total }, hold: 1.4 }
+          - highlight: { target: { testid: s3-cat-1 }, hold: 0.3 }
+      - say: >-
+          Purchased goods and services is the largest category. It opens to its 95 lines: three use the supplier's
+          own figures, and the rest are spend-based.
+        caption: "Category 1: 1,84,665 tCO2e from 95 lines"
+        do:
+          - click: { css: '[data-testid="s3-cat-1"] a' }
+          - wait: { testid: s3-cat-total }
+          - expect: { target: { testid: s3-cat-total }, text: "1,84,665" }
+          - highlight: { target: { testid: s3-by-method }, hold: 1.8 }
+          - scroll: { testid: s3-lines }
+          - highlight: { target: { testid: s3-line }, hold: 0.3 }
+
+  - slug: chemistry
+    title: Chemistry and wastewater
+    persona: lead
+    who: [Meera Iyer, Sustainability lead]
+    url: /chemistry
+    ready: { testid: restricted-list }
+    short: false
+    beats:
+      - say: >-
+          For a garment maker, chemistry matters. Chemicals are screened against the company's own list, KTW RSL
+          and MRSL, version 2026 point 1.
+        caption: Screened against KTW RSL/MRSL 2026.1
+        do:
+          - expect: { target: { testid: restricted-list }, text: version 2026.1 }
+          - highlight: { target: { testid: restricted-list }, hold: 0.3 }
+      - say: >-
+          At Unit 04, a finishing auxiliary holds nonylphenol ethoxylates at 420 milligrams per kilogram, against a
+          limit of 100. A corrective action is open, owned by Asha Pillai and due on 8 January 2027.
+        caption: "Unit 04: NPEO 420 mg/kg against a 100 mg/kg limit; CAPA open"
+        short: false
+        do:
+          - click: { target: { testid: tab-failures }, then: false }
+          - wait: { testid: failure-row }
+          - expect: { target: { testid: failure-row, has_text: KTW-S04 }, text: 420 mg/kg against 100 mg/kg }
+          - expect: { target: { testid: failure-row, has_text: KTW-S04 }, text: due 08-Jan-2027 }
+          - zoom: { target: { testid: failure-row, has_text: KTW-S04 }, scale: 1.25 }
+      - say: >-
+          Wastewater results are judged against their limits. Unit 11's COD was 171 milligrams per litre, above the
+          limit of 150, and it has its own corrective action.
+        caption: "Unit 11: COD 171 mg/L against a limit of 150 mg/L; CAPA open"
+        short: false
+        do:
+          - unzoom: true
+          - click: { target: { testid: tab-wastewater }, then: false }
+          - wait: { testid: ww-exceedance-alert }
+          - expect: { target: { testid: ww-exceedance-alert }, text: KTW-S11 COD 171 mg/L }
+          - highlight: { target: { testid: ww-exceedance-alert }, hold: 0.3 }
+    adapted:
+      - The list named is the company's own (KTW RSL/MRSL 2026.1), as the page states; ZDHC is not named.
+
+  - slug: brsr
+    title: The BRSR, its filing readiness and XBRL
+    persona: admin
+    who: [Arvind Rao, ESG admin]
+    url: /brsr
+    ready: { testid: tab-core }
+    beats:
+      - say: >-
+          Arvind Rao prepares the BRSR. It is assembled from this same data, and in BRSR Core every figure opens its
+          lineage. The PPP intensities show the rate they used: twenty point zero two rupees per international dollar,
+          from the factor set.
+        caption: "BRSR Core: PPP intensities at 20.02 rupees per international dollar"
+        short: false
+        do:
+          - expect: { target: { testid: core-ppp-basis }, text: "20.02" }
+          - highlight: { target: { testid: core-figure-GHG_INTENSITY_PPP }, hold: 1.6 }
+          - zoom: { target: { testid: core-ppp-basis }, scale: 1.3 }
+      - say: >-
+          Filing readiness lists what still stands in the way. Four items are open: one value without its bill, one
+          open assessor query, and the taxonomy entry point and element map, which are not set up yet.
+        caption: "Filing readiness: 4 to resolve"
+        do:
+          - unzoom: true
+          - click: { target: { testid: filing-readiness }, then: false }
+          - expect: { target: { testid: readiness-state }, text: 4 to resolve }
+          - highlight: { target: { testid: readiness-evidence }, hold: 0.9 }
+          - highlight: { target: { testid: readiness-queries }, hold: 0.9 }
+          - highlight: { target: { testid: readiness-entry }, hold: 0.9 }
+          - highlight: { target: { testid: readiness-map }, hold: 0.3 }
+      - say: >-
+          The XBRL export uses a schema generated from the disclosure catalogue, for internal review and assurance;
+          the page says a filing needs the official taxonomy. He exports it, and the export is recorded.
+        caption: "XBRL export, for internal review and assurance"
+        do:
+          - scroll: { by: -4000, ms: 600 }
+          - download: { testid: export-xbrl }
+          - expect: { target: { testid: xbrl-last-export }, text: "2026" }
+          - highlight: { target: { testid: xbrl-last-export }, hold: 0.3 }
+      - say: >-
+          The full report also exports as a PDF.
+        caption: The BRSR as a PDF
+        short: false
+        do:
+          - scroll: { by: -4000, ms: 600 }
+          - download: { testid: export-pdf }
+          - highlight: { target: { testid: export-pdf }, hold: 0.3 }
+    adapted:
+      - "Presented by the ESG admin: filing readiness is shown only to report and admin roles."
+      - "Said as the page says it: the XBRL file uses a schema generated from the disclosure catalogue, and the taxonomy entry point and element map are not set on this server."
+
+  - slug: value-chain
+    title: The value chain
+    persona: procurement_owner
+    who: [Usha Prasad, Procurement owner]
+    url: /value-chain
+    ready: { testid: vc-summary }
+    short: false
+    beats:
+      - say: >-
+          Usha Prasad owns procurement. Partners are ranked by their share of purchases. Ten of the 120 are at two
+          per cent or more, and are flagged for BRSR Core value-chain disclosure.
+        caption: "10 of 120 partners at 2% or more, flagged"
+        do:
+          - expect: { target: { testid: vc-summary }, text: 120partners }
+          - zoom: { target: { css: '[data-testid="vc-summary"] > *', nth: 1 }, scale: 1.4 }
+          - pause: 1.6
+          - unzoom: true
+          - highlight: { target: { testid: flag-2pct }, hold: 0.3 }
+      - say: >-
+          Seven of the ten have answered the questionnaire, and two answers contradict what the supplier audits
+          found.
+        caption: "7 of 10 answered; 2 contradict their audits"
+        do:
+          - expect: { target: { testid: kpi-flagged-responded }, text: 7of 10 }
+          - highlight: { target: { testid: kpi-flagged-responded }, hold: 1.2 }
+          - zoom: { target: { testid: partner-row, has_text: Contradicts audit }, scale: 1.2 }
+      - say: >-
+          Each campaign shows its reminder schedule and, for every supplier, the last reminder sent. On this server,
+          automatic reminders are paused, so they go out with Remind now.
+        caption: Reminder schedule, and each supplier's last reminder
+        do:
+          - unzoom: true
+          - goto: /value-chain/campaigns
+          - click: { testid: campaign-link }
+          - wait: { testid: status-board }
+          - highlight: { target: { testid: reminder-schedule }, hold: 2.2 }
+          - highlight: { target: { testid: last-reminder }, hold: 0.3 }
+    adapted:
+      - "The reminder line says what the page says: automatic reminders are paused on this server (its scheduler is off)."
+
+  - slug: board
+    title: What the board sees
+    persona: cfo
+    who: [Prakash Menon, Chief Financial Officer]
+    url: /dashboard
+    ready: { testid: board-narrative }
+    beats:
+      - say: >-
+          Prakash Menon sees the board view. It explains why each figure moved, written from the facts.
+        caption: Why each figure moved, written from the facts
+        short: false
+        do:
+          - highlight: { target: { testid: board-narrative }, hold: 0.3 }
+      - say: >-
+          Scope 1 and 2 emissions fell two per cent. Turnover grew nine per cent and added 4,515.4 tonnes, while
+          lower intensity per crore of turnover removed 5,586.
+        caption: "Turnover +9.0% added 4,515.4 tCO2e; lower intensity removed 5,586"
+        short: false
+        do:
+          - expect: { target: { testid: effect-activity }, text: "+4,515.4" }
+          - expect: { target: { testid: effect-intensity }, text: "5,586" }
+          - scroll: { testid: why-it-moved }
+          - highlight: { target: { testid: why-it-moved }, hold: 2.2 }
+          - highlight: { target: { testid: effects-table }, hold: 0.3 }
+      - say: >-
+          Each tile shows where the figure stands against its target. Scope 1 and 2 is off track against its glide
+          path.
+        caption: Each tile against its target
+        short: false
+        do:
+          - scroll: { by: -4000, ms: 700 }
+          - expect: { target: { testid: tile-target }, text: Off track }
+          - zoom: { target: { testid: tile-target }, scale: 1.4 }
+      - say: >-
+          The board pack downloads as a PDF, in which every figure names its calculation run.
+        caption: "The board pack: every figure names its calculation run"
+        do:
+          - unzoom: true
+          - scroll: { by: -4000, ms: 600 }
+          - download: { testid: pack-download }
+          - highlight: { target: { testid: pack-download }, hold: 0.3 }
+    adapted:
+      - The board narrative shown is the template written from the facts; the Reword with AI button is not used.
+
+  - slug: assessor
+    title: Assurance, read-only
+    persona: assessor
+    who: [Nandita Acharya, "External assessor, Northgate Assurance Partners"]
+    url: /assessor
+    ready: { testid: core-figures }
+    beats:
+      - say: >-
+          Finally, the assessor, Nandita Acharya. Her workspace is read-only, and every file she opens is logged.
+        caption: Read-only. Every file you open is logged.
+        do:
+          - expect: { target: { testid: readonly-banner }, text: "Read-only. Every file you open is logged." }
+          - highlight: { target: { testid: readonly-banner }, hold: 0.3 }
+      - say: >-
+          She opens the evidence behind Scope 2. Files are viewed, not downloaded, unless the company allows it, and
+          every file opened is logged against her name.
+        caption: Files are viewed, not downloaded; every file opened is logged
+        do:
+          - click: { target: { testid: evidence-btn, within: { css: '[data-testid="core-figure"][data-code="GHG_S2_LB_TCO2E"]' } }, then: false }
+          - wait: { testid: evidence-table }
+          - expect: { target: { role: dialog }, text: Every file you open is logged against your name }
+          - highlight: { target: { css: '[role="dialog"] p' }, hold: 1.6 }
+          - highlight: { target: { testid: evidence-row }, hold: 0.3 }
+      - say: >-
+          She can raise a query on any figure, and the company answers it here. Nothing in this workspace can be
+          changed.
+        caption: Queries raised and answered here; nothing can be changed
+        short: false
+        do:
+          - press: Escape
+          - pause: 0.4
+          - click: { target: { testid: raise-query-btn, within: { css: '[data-testid="core-figure"][data-code="ENERGY_TOTAL_GJ"]' } }, then: false }
+          - type: { into: { testid: query-text }, text: "Please share the grid electricity bills behind Unit 01's March 2026 figure.", delay: 30 }
+          - click: { target: { testid: query-submit }, then: false }
+          - wait: { testid: my-query }
+          - highlight: { target: { testid: my-query }, hold: 0.3 }
+    adapted:
+      - "The file-access line uses the agreed wording; the dialog on screen says files open here, cannot be downloaded, and are logged against her name."
+      - The query is submitted; the reset before every recording removes it.

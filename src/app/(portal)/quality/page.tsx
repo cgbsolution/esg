@@ -7,7 +7,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ChevronRight, PlayCircle } from "lucide-react";
+import { ChevronRight, PlayCircle, RefreshCw } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -78,12 +78,25 @@ function Quality() {
     if (r) { setOk(`Checks re-run: ${count(r.evaluated, "finding")}, ${r.created} new, ${r.autoCleared} cleared automatically.`); issues.reload(); }
   }
 
+  // Values submitted while anomaly checks were off, or before a threshold changed, are scored here
+  // at once instead of at the nightly run. Audited by the API.
+  async function rescore() {
+    setOk(null);
+    const r = await act.run("rescore", () => esgApi<{ entries: number; blocking: number; warnings: number }>("/quality/rescore", { method: "POST", json: {} }));
+    if (r) setOk(`Re-scored ${count(r.entries, "waiting value")}: ${count(r.blocking, "blocked value")}, ${count(r.warnings, "warning")}.`);
+  }
+
   return (
     <div className="space-y-5">
       <PageHeader title="Data quality" description="Every finding comes from a named, deterministic rule. Resolve each one by correcting the value, justifying it, or accepting it with a reason."
         breadcrumbs={[{ label: "Data quality" }]}
         action={has("ESG.CLOSE") ? (
-          <Button variant="outline" onClick={runChecks} disabled={!!act.busy} data-testid="dq-run">{act.busy ? <Spinner /> : <PlayCircle className="h-4 w-4" />} Run checks</Button>
+          <div className="flex flex-wrap gap-2">
+            {flag("ff_anomaly") && (
+              <Button variant="outline" onClick={rescore} disabled={!!act.busy} data-testid="dq-rescore">{act.busy === "rescore" ? <Spinner /> : <RefreshCw className="h-4 w-4" />} Re-score waiting values</Button>
+            )}
+            <Button variant="outline" onClick={runChecks} disabled={!!act.busy} data-testid="dq-run">{act.busy === "dq" ? <Spinner /> : <PlayCircle className="h-4 w-4" />} Run checks</Button>
+          </div>
         ) : undefined} />
       {ok && <Alert variant="success"><AlertDescription>{ok}</AlertDescription></Alert>}
       <ActionError error={act.error} />
@@ -140,7 +153,7 @@ function Quality() {
                       {rows.map((i) => (
                         <TableRow key={i.id} data-testid={`dq-row-${i.ruleCode}`} data-issue-id={i.id} data-site={i.siteCode ?? ""}>
                           <TableCell><SeverityBadge severity={i.severity} /></TableCell>
-                          <TableCell><div className="font-mono text-xs text-slate-700">{i.ruleCode}</div><div className="text-xs text-slate-500">{i.ruleTitle}</div></TableCell>
+                          <TableCell title={i.ruleCode}><div className="text-xs text-slate-700">{i.ruleTitle}</div></TableCell>
                           <TableCell className="whitespace-nowrap text-sm">{i.siteCode ?? "Entity"}<div className="text-xs text-slate-500">{i.periodLabel ?? "—"}</div></TableCell>
                           <TableCell className="text-sm text-slate-700">
                             <Link href={`/quality/${i.id}`} className="hover:text-primary-700 hover:underline" data-testid="dq-link">{i.message}</Link>

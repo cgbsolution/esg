@@ -27,7 +27,11 @@ scripts/azure/dumps/
 # `.env.deploy-bak`, which is how a real .env reached commit 114464b.
 .env*
 !.env.example
+!.env.demo.example
 
 # Playwright
 /test-results/
 /playwright-report/
+
+# Demo video tooling: real keys live only in demo/.env.demo; renders and audio in demo/out/.
+demo/out/

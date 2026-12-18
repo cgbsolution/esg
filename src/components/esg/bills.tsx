@@ -32,7 +32,7 @@ export const pageUrl = (docId: string, n: number) => `/api/esg/intake/documents/
 export const BILL_M = defineCompleteMessages({
   en: {
     title: "Bills", desc: "Upload electricity, fuel, water and waste bills. Each is read into draft entries for you to check against the bill and confirm.",
-    drop: "Drop bills here", dropHint: "PDF, JPEG or PNG, up to {mb} MB each. Several at once is fine.", choose: "Choose files", camera: "Take a photo",
+    drop: "Drop bills here", dropHint: "PDF, JPEG or PNG, up to {mb} MB each. Several at once is fine.", dropHintPdf: "PDF bills with a text layer, up to {mb} MB each. Several at once is fine. The built-in reader cannot read photos or scans.", choose: "Choose files", camera: "Take a photo",
     site: "Site", siteAuto: "Find the site from the meter number", uploading: "Uploading {name}…", uploaded: "{name} uploaded. Reading it now.",
     duplicate: "{name} was uploaded before.", openEarlier: "Open the earlier upload", failedUpload: "{name} was not uploaded: {reason}",
     pagesUsed: "{used} of {cap} bill pages read this month", capTitle: "Monthly limit reached", email: "Email bills",
@@ -56,14 +56,14 @@ export const BILL_M = defineCompleteMessages({
     submitted: "Submitted for review", skipped: "Not submitted: {reason}", doneTitle: "Confirmed", doneDesc: "Submitted values are now in the review queue.",
     toEntries: "Go to my entries", locked: "Values from this document are submitted, so it can no longer be changed.",
     pageOf: "Page {n} of {m}", chooseSite: "Choose the site", assignedTo: "Assigned to {name}", needCheck: "Tick the values marked “Not sure” before confirming.",
-    source: "Read by {provider} · {prompt}", readFromBill: "Read from the bill", shareOf: "{days} days in this month: {value}",
+    flagBlocked: "Blocked for the checker", flagWarn: "For the checker to look at", source: "Read by {provider}", readerBuiltIn: "the built-in reader (PDFs with a text layer)", readerClaude: "Claude (Anthropic)", readerAzure: "Azure OpenAI", readFromBill: "Read from the bill", shareOf: "{days} days in this month: {value}",
     openDoc: "Open the document", ocrDraft: "Filled from bills", ocrDraftDesc: "This value adds up the days of each bill that fall in this month.",
     ocrCoverage: "{n} of {m} days covered", ocrCheck: "Check the bill", dupTitle: "This file was uploaded before", attachStored: "Attach the stored copy",
     openWhere: "Open where it is used", noText: "This document has no readable value boxes.",
   },
   hi: {
     title: "बिल", desc: "बिजली, ईंधन, पानी और कचरे के बिल अपलोड करें। हर बिल पढ़कर ड्राफ़्ट प्रविष्टियाँ बनती हैं, जिन्हें आप बिल से मिलाकर पुष्टि करते हैं।",
-    drop: "बिल यहाँ छोड़ें", dropHint: "PDF, JPEG या PNG, हर फ़ाइल {mb} MB तक। एक साथ कई फ़ाइलें चलेंगी।", choose: "फ़ाइलें चुनें", camera: "फ़ोटो लें",
+    drop: "बिल यहाँ छोड़ें", dropHint: "PDF, JPEG या PNG, हर फ़ाइल {mb} MB तक। एक साथ कई फ़ाइलें चलेंगी।", dropHintPdf: "टेक्स्ट वाली PDF बिल, हर फ़ाइल {mb} MB तक। एक साथ कई फ़ाइलें चलेंगी। अंतर्निहित रीडर फ़ोटो या स्कैन नहीं पढ़ सकता।", choose: "फ़ाइलें चुनें", camera: "फ़ोटो लें",
     site: "साइट", siteAuto: "मीटर नंबर से साइट पहचानें", uploading: "{name} अपलोड हो रहा है…", uploaded: "{name} अपलोड हुआ। अब पढ़ा जा रहा है।",
     duplicate: "{name} पहले अपलोड हो चुका है।", openEarlier: "पहले वाला अपलोड खोलें", failedUpload: "{name} अपलोड नहीं हुआ: {reason}",
     pagesUsed: "इस महीने {cap} में से {used} बिल पेज पढ़े गए", capTitle: "मासिक सीमा पूरी", email: "बिल ईमेल करें",
@@ -87,14 +87,14 @@ export const BILL_M = defineCompleteMessages({
     submitted: "समीक्षा के लिए जमा", skipped: "जमा नहीं हुआ: {reason}", doneTitle: "पुष्टि हुई", doneDesc: "जमा किए मान अब समीक्षा कतार में हैं।",
     toEntries: "मेरी प्रविष्टियों पर जाएँ", locked: "इस दस्तावेज़ के मान जमा हो चुके हैं, इसलिए अब बदले नहीं जा सकते।",
     pageOf: "पेज {n} / {m}", chooseSite: "साइट चुनें", assignedTo: "{name} को सौंपा गया", needCheck: "पुष्टि से पहले “पक्का नहीं” वाले मानों पर टिक करें।",
-    source: "{provider} ने पढ़ा · {prompt}", readFromBill: "बिल से पढ़ा गया", shareOf: "इस महीने के {days} दिन: {value}",
+    flagBlocked: "जाँचकर्ता के लिए रोका गया", flagWarn: "जाँचकर्ता देखेंगे", source: "{provider} ने पढ़ा", readerBuiltIn: "अंतर्निहित रीडर (टेक्स्ट वाली PDF)", readerClaude: "Claude (Anthropic)", readerAzure: "Azure OpenAI", readFromBill: "बिल से पढ़ा गया", shareOf: "इस महीने के {days} दिन: {value}",
     openDoc: "दस्तावेज़ खोलें", ocrDraft: "बिलों से भरा गया", ocrDraftDesc: "यह मान हर बिल के उन दिनों को जोड़ता है जो इस महीने में आते हैं।",
     ocrCoverage: "{m} में से {n} दिन शामिल", ocrCheck: "बिल जाँचें", dupTitle: "यह फ़ाइल पहले अपलोड हो चुकी है", attachStored: "रखी हुई प्रति जोड़ें",
     openWhere: "जहाँ उपयोग हुई वहाँ खोलें", noText: "इस दस्तावेज़ में पढ़ने लायक मान नहीं मिले।",
   },
   kn: {
     title: "ಬಿಲ್‌ಗಳು", desc: "ವಿದ್ಯುತ್, ಇಂಧನ, ನೀರು ಮತ್ತು ತ್ಯಾಜ್ಯದ ಬಿಲ್‌ಗಳನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ. ಪ್ರತಿ ಬಿಲ್ ಓದಿ ಕರಡು ನಮೂದುಗಳಾಗುತ್ತವೆ; ನೀವು ಬಿಲ್ ಜೊತೆ ಹೋಲಿಸಿ ದೃಢೀಕರಿಸುತ್ತೀರಿ.",
-    drop: "ಬಿಲ್‌ಗಳನ್ನು ಇಲ್ಲಿ ಬಿಡಿ", dropHint: "PDF, JPEG ಅಥವಾ PNG, ಪ್ರತಿಯೊಂದೂ {mb} MB ವರೆಗೆ. ಒಮ್ಮೆಗೆ ಹಲವು ಸರಿ.", choose: "ಫೈಲ್‌ಗಳನ್ನು ಆರಿಸಿ", camera: "ಫೋಟೋ ತೆಗೆಯಿರಿ",
+    drop: "ಬಿಲ್‌ಗಳನ್ನು ಇಲ್ಲಿ ಬಿಡಿ", dropHint: "PDF, JPEG ಅಥವಾ PNG, ಪ್ರತಿಯೊಂದೂ {mb} MB ವರೆಗೆ. ಒಮ್ಮೆಗೆ ಹಲವು ಸರಿ.", dropHintPdf: "ಪಠ್ಯವಿರುವ PDF ಬಿಲ್‌ಗಳು, ಪ್ರತಿಯೊಂದೂ {mb} MB ವರೆಗೆ. ಒಮ್ಮೆಗೆ ಹಲವು ಸರಿ. ಅಂತರ್ನಿರ್ಮಿತ ರೀಡರ್ ಫೋಟೋ ಅಥವಾ ಸ್ಕ್ಯಾನ್ ಓದಲಾರದು.", choose: "ಫೈಲ್‌ಗಳನ್ನು ಆರಿಸಿ", camera: "ಫೋಟೋ ತೆಗೆಯಿರಿ",
     site: "ಸೈಟ್", siteAuto: "ಮೀಟರ್ ಸಂಖ್ಯೆಯಿಂದ ಸೈಟ್ ಹುಡುಕಿ", uploading: "{name} ಅಪ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ…", uploaded: "{name} ಅಪ್‌ಲೋಡ್ ಆಯಿತು. ಈಗ ಓದಲಾಗುತ್ತಿದೆ.",
     duplicate: "{name} ಮೊದಲೇ ಅಪ್‌ಲೋಡ್ ಆಗಿದೆ.", openEarlier: "ಹಿಂದಿನ ಅಪ್‌ಲೋಡ್ ತೆರೆಯಿರಿ", failedUpload: "{name} ಅಪ್‌ಲೋಡ್ ಆಗಲಿಲ್ಲ: {reason}",
     pagesUsed: "ಈ ತಿಂಗಳು {cap} ರಲ್ಲಿ {used} ಬಿಲ್ ಪುಟಗಳನ್ನು ಓದಲಾಗಿದೆ", capTitle: "ಮಾಸಿಕ ಮಿತಿ ತಲುಪಿದೆ", email: "ಬಿಲ್‌ಗಳನ್ನು ಇಮೇಲ್ ಮಾಡಿ",
@@ -118,14 +118,14 @@ export const BILL_M = defineCompleteMessages({
     submitted: "ಪರಿಶೀಲನೆಗೆ ಸಲ್ಲಿಸಲಾಗಿದೆ", skipped: "ಸಲ್ಲಿಸಲಾಗಿಲ್ಲ: {reason}", doneTitle: "ದೃಢೀಕರಿಸಲಾಗಿದೆ", doneDesc: "ಸಲ್ಲಿಸಿದ ಮೌಲ್ಯಗಳು ಈಗ ಪರಿಶೀಲನಾ ಸಾಲಿನಲ್ಲಿವೆ.",
     toEntries: "ನನ್ನ ನಮೂದುಗಳಿಗೆ ಹೋಗಿ", locked: "ಈ ದಾಖಲೆಯ ಮೌಲ್ಯಗಳನ್ನು ಸಲ್ಲಿಸಲಾಗಿದೆ, ಆದ್ದರಿಂದ ಇನ್ನು ಬದಲಾಯಿಸಲಾಗದು.",
     pageOf: "ಪುಟ {n} / {m}", chooseSite: "ಸೈಟ್ ಆರಿಸಿ", assignedTo: "{name} ಅವರಿಗೆ ನಿಯೋಜಿಸಲಾಗಿದೆ", needCheck: "ದೃಢೀಕರಿಸುವ ಮೊದಲು “ಖಚಿತವಿಲ್ಲ” ಎಂದು ಗುರುತಿಸಿದ ಮೌಲ್ಯಗಳನ್ನು ಟಿಕ್ ಮಾಡಿ.",
-    source: "{provider} ಓದಿದೆ · {prompt}", readFromBill: "ಬಿಲ್‌ನಿಂದ ಓದಲಾಗಿದೆ", shareOf: "ಈ ತಿಂಗಳ {days} ದಿನಗಳು: {value}",
+    flagBlocked: "ಪರಿಶೀಲಕರಿಗಾಗಿ ತಡೆಹಿಡಿಯಲಾಗಿದೆ", flagWarn: "ಪರಿಶೀಲಕರು ನೋಡುತ್ತಾರೆ", source: "{provider} ಓದಿದೆ", readerBuiltIn: "ಅಂತರ್ನಿರ್ಮಿತ ರೀಡರ್ (ಪಠ್ಯವಿರುವ PDF)", readerClaude: "Claude (Anthropic)", readerAzure: "Azure OpenAI", readFromBill: "ಬಿಲ್‌ನಿಂದ ಓದಲಾಗಿದೆ", shareOf: "ಈ ತಿಂಗಳ {days} ದಿನಗಳು: {value}",
     openDoc: "ದಾಖಲೆ ತೆರೆಯಿರಿ", ocrDraft: "ಬಿಲ್‌ಗಳಿಂದ ತುಂಬಲಾಗಿದೆ", ocrDraftDesc: "ಈ ಮೌಲ್ಯವು ಈ ತಿಂಗಳಿಗೆ ಬರುವ ಪ್ರತಿ ಬಿಲ್‌ನ ದಿನಗಳನ್ನು ಕೂಡಿಸುತ್ತದೆ.",
     ocrCoverage: "{m} ರಲ್ಲಿ {n} ದಿನಗಳು ಒಳಗೊಂಡಿವೆ", ocrCheck: "ಬಿಲ್ ಪರಿಶೀಲಿಸಿ", dupTitle: "ಈ ಫೈಲ್ ಮೊದಲೇ ಅಪ್‌ಲೋಡ್ ಆಗಿದೆ", attachStored: "ಉಳಿಸಿದ ಪ್ರತಿಯನ್ನು ಲಗತ್ತಿಸಿ",
     openWhere: "ಬಳಸಿದ ಸ್ಥಳ ತೆರೆಯಿರಿ", noText: "ಈ ದಾಖಲೆಯಲ್ಲಿ ಓದಬಹುದಾದ ಮೌಲ್ಯಗಳಿಲ್ಲ.",
   },
   ta: {
     title: "பில்கள்", desc: "மின்சாரம், எரிபொருள், தண்ணீர், கழிவு பில்களைப் பதிவேற்றுங்கள். ஒவ்வொன்றும் படிக்கப்பட்டு வரைவுப் பதிவுகளாகும்; நீங்கள் பில்லுடன் ஒப்பிட்டு உறுதிசெய்வீர்கள்.",
-    drop: "பில்களை இங்கே விடுங்கள்", dropHint: "PDF, JPEG அல்லது PNG, ஒவ்வொன்றும் {mb} MB வரை. ஒரே நேரத்தில் பலவும் சரி.", choose: "கோப்புகளைத் தேர்வுசெய்க", camera: "புகைப்படம் எடுக்க",
+    drop: "பில்களை இங்கே விடுங்கள்", dropHint: "PDF, JPEG அல்லது PNG, ஒவ்வொன்றும் {mb} MB வரை. ஒரே நேரத்தில் பலவும் சரி.", dropHintPdf: "உரையுள்ள PDF பில்கள், ஒவ்வொன்றும் {mb} MB வரை. ஒரே நேரத்தில் பலவும் சரி. உள்ளமைந்த வாசிப்பான் புகைப்படம் அல்லது ஸ்கேனைப் படிக்க முடியாது.", choose: "கோப்புகளைத் தேர்வுசெய்க", camera: "புகைப்படம் எடுக்க",
     site: "தளம்", siteAuto: "மீட்டர் எண்ணிலிருந்து தளத்தைக் கண்டறிக", uploading: "{name} பதிவேறுகிறது…", uploaded: "{name} பதிவேற்றப்பட்டது. இப்போது படிக்கப்படுகிறது.",
     duplicate: "{name} முன்பே பதிவேற்றப்பட்டது.", openEarlier: "முந்தைய பதிவேற்றத்தைத் திற", failedUpload: "{name} பதிவேற்றப்படவில்லை: {reason}",
     pagesUsed: "இந்த மாதம் {cap} இல் {used} பில் பக்கங்கள் படிக்கப்பட்டன", capTitle: "மாத வரம்பு எட்டப்பட்டது", email: "பில்களை மின்னஞ்சல் செய்க",
@@ -149,7 +149,7 @@ export const BILL_M = defineCompleteMessages({
     submitted: "மதிப்பாய்வுக்குச் சமர்ப்பிக்கப்பட்டது", skipped: "சமர்ப்பிக்கப்படவில்லை: {reason}", doneTitle: "உறுதிசெய்யப்பட்டது", doneDesc: "சமர்ப்பித்த மதிப்புகள் இப்போது மதிப்பாய்வு வரிசையில் உள்ளன.",
     toEntries: "என் பதிவுகளுக்குச் செல்", locked: "இந்த ஆவணத்தின் மதிப்புகள் சமர்ப்பிக்கப்பட்டதால் இனி மாற்ற முடியாது.",
     pageOf: "பக்கம் {n} / {m}", chooseSite: "தளத்தைத் தேர்வுசெய்க", assignedTo: "{name} அவர்களுக்கு ஒதுக்கப்பட்டது", needCheck: "உறுதிசெய்வதற்கு முன் “உறுதியில்லை” எனக் குறித்த மதிப்புகளை டிக் செய்யுங்கள்.",
-    source: "{provider} படித்தது · {prompt}", readFromBill: "பில்லிலிருந்து படிக்கப்பட்டது", shareOf: "இந்த மாதத்தின் {days} நாட்கள்: {value}",
+    flagBlocked: "சரிபார்ப்பவருக்காக நிறுத்தப்பட்டது", flagWarn: "சரிபார்ப்பவர் பார்ப்பார்", source: "{provider} படித்தது", readerBuiltIn: "உள்ளமைந்த வாசிப்பான் (உரையுள்ள PDF)", readerClaude: "Claude (Anthropic)", readerAzure: "Azure OpenAI", readFromBill: "பில்லிலிருந்து படிக்கப்பட்டது", shareOf: "இந்த மாதத்தின் {days} நாட்கள்: {value}",
     openDoc: "ஆவணத்தைத் திற", ocrDraft: "பில்களிலிருந்து நிரப்பப்பட்டது", ocrDraftDesc: "இந்த மாதத்தில் வரும் ஒவ்வொரு பில்லின் நாட்களையும் இந்த மதிப்பு கூட்டுகிறது.",
     ocrCoverage: "{m} இல் {n} நாட்கள் உள்ளடங்கியுள்ளன", ocrCheck: "பில்லைச் சரிபார்", dupTitle: "இந்தக் கோப்பு முன்பே பதிவேற்றப்பட்டது", attachStored: "சேமித்த நகலை இணை",
     openWhere: "பயன்படுத்திய இடத்தைத் திற", noText: "இந்த ஆவணத்தில் படிக்கக்கூடிய மதிப்புகள் இல்லை.",
@@ -283,9 +283,17 @@ export function BillDocuments({ docs, unit, defaultLocale }: { docs: BillDoc[]; 
         ))}
       </ul>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-        <span>{t("source", { provider: doc.provider ?? "—", prompt: doc.promptVersions?.extract ?? "—" })}</span>
+        <span>{t("source", { provider: readerName(doc.provider, t) })}</span>
         <Link href={`/intake/${doc.id}`} className="text-river-700 underline underline-offset-4">{t("openDoc")}</Link>
       </div>
     </section>
   );
+}
+
+/** Who read the document, in words (never the server's internal provider or prompt names). */
+export function readerName(provider: string | null | undefined, t: (k: BillKey, v?: Record<string, string | number>) => string): string {
+  if (provider === "anthropic") return t("readerClaude");
+  if (provider === "azure_openai") return t("readerAzure");
+  if (provider === "mock") return t("readerBuiltIn");
+  return "—";
 }

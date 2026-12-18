@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 type Rec = {
   id: string; siteCode: string | null; siteName: string | null; periodMonth: string; metricCode: string; metricName: string; value: number; unit: string;
   normalisedValue: number; normalisedUnit: string; conversionNote: string | null; sourceType: string; sourceRef: string | null; makerName: string | null;
-  checkerName: string | null; status: string; aiAssisted: boolean; comment: string | null; reviewComment: string | null; version: number;
+  checkerName: string | null; status: string; aiAssisted: boolean; aiFields?: { provider?: string | null } | null; comment: string | null; reviewComment: string | null; version: number;
   supersedesId: string | null; isCurrent: boolean; restatementId: string | null; createdAt: string | null; submittedAt: string | null; reviewedAt: string | null;
 };
 type Detail = { record: Rec; periodStatus: string; versions: Rec[]; supersededBy: Rec[]; evidence: EvidenceItem[]; audit: { action: string; actor: string; at: string; detail: any; hash: string }[] };
@@ -58,7 +58,7 @@ function RecordView() {
               <Card>
                 <CardHeader className="pb-2">
                   <div className="flex flex-wrap items-center gap-2"><StatusBadge status={r.status} /><SourceBadge source={r.sourceType} /><StatusBadge status={d.periodStatus} label={`Period ${d.periodStatus.toLowerCase().replace("_", " ")}`} />
-                    {r.aiAssisted && <Badge className="border-violet-200 bg-violet-50 text-violet-800"><Bot className="h-3 w-3" /> AI-assisted</Badge>}</div>
+                    {r.aiAssisted && <Badge className="border-violet-200 bg-violet-50 text-violet-800"><Bot className="h-3 w-3" /> {(r.aiFields?.provider ?? "mock") === "mock" ? "Read from the bill" : "AI-assisted"}</Badge>}</div>
                   <CardTitle className="mt-2 text-3xl tabular-nums" data-testid="record-value">{fmtValue(r.value, r.unit)}</CardTitle>
                   {r.unit !== r.normalisedUnit && <CardDescription>Converted to {fmtNum(r.normalisedValue)} {r.normalisedUnit}</CardDescription>}
                 </CardHeader>

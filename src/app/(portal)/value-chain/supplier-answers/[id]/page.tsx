@@ -23,7 +23,7 @@ import { ActionError, evidenceUrl, useAction } from "@/components/esg/core";
 import { RequirePerm } from "@/components/esg/esg-provider";
 import { DataState, Section, Spinner } from "@/components/esg/ui";
 import { esgApi, useEsg } from "@/lib/esg/api";
-import { fmtDateTime, fmtInrCompact, fmtPct, groupTrim, shortHash } from "@/lib/esg/format";
+import { fmtDateTime, fmtInrCompact, fmtShare, groupTrim, shortHash } from "@/lib/esg/format";
 import { fmtSize } from "@/lib/esg/photo";
 import { catLabel } from "../../parts";
 import { FlagBadge, StateBadge, SupplierTabs } from "../../supplier-parts";
@@ -81,7 +81,7 @@ function Review({ id }: { id: string }) {
             <>
               <PageHeader title={d.partner.name}
                 breadcrumbs={[{ label: "Supplier answers", href: "/value-chain/supplier-answers" }, { label: d.partner.name }]}
-                description={`${d.partner.fy} · ${catLabel(d.partner.category)} · ${fmtPct(d.partner.sharePct, 2)} of purchases · questionnaire version ${d.templateVersion}${d.round > 1 ? ` · round ${d.round}` : ""}`}
+                description={`${d.partner.fy} · ${catLabel(d.partner.category)} · ${fmtShare(d.partner.sharePct, 2)} of purchases · questionnaire version ${d.templateVersion}${d.round > 1 ? ` · round ${d.round}` : ""}`}
                 action={<StateBadge state={d.state} />} />
               <SupplierTabs />
 

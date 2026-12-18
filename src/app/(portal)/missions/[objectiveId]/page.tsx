@@ -223,7 +223,7 @@ function BenefitTotals({ d }: { d: ObjectiveOut }) {
         <Figure label={`Rejected (${d.rejectedCount}) — excluded`} value={fmtValue(d.rejectedClaimedTotal, u)} testId="rejected-total" raw={d.rejectedClaimedTotal} tone="text-rose-700" />
         <p className="text-xs text-slate-500 sm:col-span-4">
           {d.validatedInObjectiveUnit !== null
-            ? <>Validated {fmtValue(d.validatedTotal, u)} = {fmtValue(d.validatedInObjectiveUnit, d.unit)} ({d.conversionNote}) against a required change of {fmtValue(Math.abs(d.targetValue - d.baselineValue), d.unit)}.</>
+            ? <>Validated {fmtValue(d.validatedTotal, u)} = {fmtValue(d.validatedInObjectiveUnit, d.unit)} against a required change of {fmtValue(Math.abs(d.targetValue - d.baselineValue), d.unit)}. Conversion: {d.conversionNote}.</>
             : <>Validated benefit in {u} cannot be converted to {d.unit}; it is reported but progress uses the calculated actual.</>}
         </p>
       </CardContent>
@@ -291,7 +291,7 @@ function BenefitsTable({ d, onValidate }: { d: ObjectiveOut; onValidate: (b: Ben
           </TableBody>
         </Table>
       </div>
-      {d.hiddenOutOfScope > 0 && <p className="mt-2 text-xs text-slate-500">{d.hiddenOutOfScope} benefit line(s) at sites outside your scope are counted in the totals but not listed.</p>}
+      {d.hiddenOutOfScope > 0 && <p className="mt-2 text-xs text-slate-500">{d.hiddenOutOfScope} benefit {d.hiddenOutOfScope === 1 ? "line" : "lines"} at sites outside your scope {d.hiddenOutOfScope === 1 ? "is" : "are"} counted in the totals but not listed.</p>}
     </>
   );
 }

@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { BellRing, CircleStop, Rocket, TriangleAlert } from "lucide-react";
+import { BellRing, Check, CircleStop, Minus, Rocket, TriangleAlert } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -17,22 +17,33 @@ import { ActionError, useAction } from "@/components/esg/core";
 import { RequirePerm } from "@/components/esg/esg-provider";
 import { DataState, EmptyState, Section, Spinner } from "@/components/esg/ui";
 import { esgApi, useEsg } from "@/lib/esg/api";
-import { fmtDate, fmtDateTime, fmtPct } from "@/lib/esg/format";
+import { fmtDate, fmtDateTime, fmtShare } from "@/lib/esg/format";
 import { catLabel } from "../../parts";
 import { CampaignBadge, FILTER_LABEL, STATES, STATE_LABEL, StateBadge, SupplierTabs } from "../../supplier-parts";
 
 type Row = {
   questionnaireId: string; partnerId: string; partnerCode: string; partnerName: string; category: string; sharePct: number; state: string;
   dueDate: string | null; openedAt: string | null; submittedAt: string | null; answered: number; asked: number; returnedFields: number;
-  flags: number; blocking: number; lastReminderAt: string | null; escalatedAt: string | null;
+  flags: number; blocking: number; lastReminderAt: string | null; nextReminderOn?: string | null; escalatedAt: string | null;
+  attributesAsked?: number; attributesAnswered?: number | null;
   contacts: { name: string; email: string; locale: string; remindersOff: boolean }[];
 };
+type Plan = {
+  time: string; before: { days: number; on: string }[]; overdueEveryDays: number; automatic: boolean; lastRun: string | null; nextRun: string | null;
+};
+type Coverage = { total: number; asked: number; items: { code: string; title: string; asked: boolean; questions: number }[] };
 type Detail = {
   id: string; name: string; fy: string; templateVersion: number; dueDate: string; filter: Record<string, any>; reminderDays: number[];
   overdueEveryDays: number; managers: Record<string, string>; managerNames: Record<string, string | null>; message: string | null;
   shareScorecard: boolean; status: string; createdBy: string | null; launchedAt: string | null; closedAt: string | null;
   counts: Record<string, number>; board: Row[]; targets?: { code: string; name: string; category: string; sharePct: number }[];
+  reminders?: Plan; attributes?: Coverage;
 };
+
+/** Today's date in India, as YYYY-MM-DD. */
+function todayIst(): string {
+  return new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+}
 type Launched = { sent: number; joined: number; noContact: string[]; inOtherCampaign: string[]; alreadyAccepted: string[]; emails: number };
 
 export default function CampaignPage() {
@@ -102,8 +113,7 @@ function Campaign({ id }: { id: string }) {
 
             <Card>
               <CardContent className="grid gap-4 pt-5 text-sm sm:grid-cols-3">
-                <div><p className="text-xs text-slate-500">Reminders</p>
-                  <p className="text-slate-900">{c.reminderDays.map((d) => `T-${d}`).join(", ")}, then every {c.overdueEveryDays} days when late</p></div>
+                <Schedule c={c} />
                 <div><p className="text-xs text-slate-500">Late answers escalate to</p>
                   <p className="text-slate-900">{Object.keys(c.managerNames).length
                     ? Object.entries(c.managerNames).map(([k, v]) => `${catLabel(k)}: ${v ?? "—"}`).join("; ")
@@ -114,13 +124,15 @@ function Campaign({ id }: { id: string }) {
               </CardContent>
             </Card>
 
+            {c.attributes && <Attributes cover={c.attributes} />}
+
             {c.status === "DRAFT" && c.targets && (
               <Section title={`Partners this campaign will reach (${c.targets.length})`}>
                 <Table>
                   <TableHeader><TableRow><TableHead>Partner</TableHead><TableHead>Category</TableHead><TableHead className="text-right">Share</TableHead></TableRow></TableHeader>
                   <TableBody>
                     {c.targets.map((p) => (
-                      <TableRow key={p.code}><TableCell>{p.name}</TableCell><TableCell>{catLabel(p.category)}</TableCell><TableCell className="text-right">{fmtPct(p.sharePct, 2)}</TableCell></TableRow>
+                      <TableRow key={p.code}><TableCell>{p.name}</TableCell><TableCell>{catLabel(p.category)}</TableCell><TableCell className="text-right">{fmtShare(p.sharePct, 2)}</TableCell></TableRow>
                     ))}
                   </TableBody>
                 </Table>
@@ -158,21 +170,26 @@ function Board({ c, only, setOnly }: { c: Detail; only: string | null; setOnly: 
           <Table data-testid="board-table">
             <TableHeader><TableRow>
               <TableHead>Partner</TableHead><TableHead>State</TableHead><TableHead>Answered</TableHead><TableHead>Checks</TableHead>
-              <TableHead>Last reminder</TableHead><TableHead>Contacts</TableHead>
+              <TableHead>Last reminder</TableHead><TableHead>Next reminder</TableHead><TableHead>Contacts</TableHead>
             </TableRow></TableHeader>
             <TableBody>
               {rows.map((r) => (
                 <TableRow key={r.questionnaireId} data-state={r.state}>
                   <TableCell>
                     <Link href={`/value-chain/${r.partnerId}`} className="font-medium text-river-700 hover:underline">{r.partnerName}</Link>
-                    <div className="text-xs text-slate-500">{catLabel(r.category)} · {fmtPct(r.sharePct, 2)}</div>
+                    <div className="text-xs text-slate-500">{catLabel(r.category)} · {fmtShare(r.sharePct, 2)}</div>
                   </TableCell>
                   <TableCell>
                     <StateBadge state={r.state} />
                     {r.returnedFields > 0 && <div className="mt-1 text-xs text-amber-900">{r.returnedFields} returned</div>}
                     {r.escalatedAt && <div className="mt-1 flex items-center gap-1 text-xs text-rose-700"><TriangleAlert className="h-3 w-3" /> Escalated {fmtDate(r.escalatedAt)}</div>}
                   </TableCell>
-                  <TableCell className="tabular-nums">{r.answered} / {r.asked}</TableCell>
+                  <TableCell className="tabular-nums">
+                    {r.answered} / {r.asked}
+                    {r.attributesAsked != null && (
+                      <div className="text-xs text-slate-500">{r.attributesAnswered ?? 0} of {r.attributesAsked} attributes</div>
+                    )}
+                  </TableCell>
                   <TableCell>
                     {r.state === "SUBMITTED" || r.state === "ACCEPTED" || r.state === "RETURNED" ? (
                       <Link href={`/value-chain/supplier-answers/${r.questionnaireId}`} className="text-sm text-river-700 hover:underline">
@@ -180,7 +197,8 @@ function Board({ c, only, setOnly }: { c: Detail; only: string | null; setOnly: 
                       </Link>
                     ) : "—"}
                   </TableCell>
-                  <TableCell className="text-sm">{r.lastReminderAt ? fmtDate(r.lastReminderAt) : "—"}</TableCell>
+                  <TableCell className="text-sm" data-testid="last-reminder">{r.lastReminderAt ? fmtDateTime(r.lastReminderAt) : <span className="text-slate-500">None yet</span>}</TableCell>
+                  <TableCell className="text-sm" data-testid="next-reminder">{r.nextReminderOn ? fmtDate(r.nextReminderOn) : "—"}</TableCell>
                   <TableCell className="text-sm">
                     {r.contacts.length === 0 ? <span className="text-amber-900">No contact</span> : r.contacts.map((x) => (
                       <div key={x.email}>{x.name}{x.remindersOff ? <span className="text-xs text-slate-500"> (reminders off)</span> : null}</div>
@@ -193,5 +211,53 @@ function Board({ c, only, setOnly }: { c: Detail; only: string | null; setOnly: 
         )}
       </Section>
     </>
+  );
+}
+
+function Schedule({ c }: { c: Detail }) {
+  const plan = c.reminders;
+  const today = todayIst();
+  if (!plan) {
+    return (
+      <div className="sm:col-span-3"><p className="text-xs text-slate-500">Reminders</p>
+        <p className="text-slate-900">{c.reminderDays.map((d) => `${d} days before`).join(", ")}, then every {c.overdueEveryDays} days when late</p></div>
+    );
+  }
+  return (
+    <div className="sm:col-span-3" data-testid="reminder-schedule">
+      <p className="text-xs text-slate-500">Reminder schedule, for suppliers who have not submitted</p>
+      <ul className="mt-1 flex flex-wrap gap-1.5">
+        {plan.before.map((b) => (
+          <li key={b.days} className={`rounded border px-2 py-0.5 text-xs ${b.on < today ? "border-slate-200 bg-slate-50 text-slate-500" : "border-primary-200 bg-primary-50 text-slate-900"}`}>
+            {b.days} days before · {fmtDate(b.on)}
+          </li>
+        ))}
+        <li className="rounded border border-slate-200 px-2 py-0.5 text-xs text-slate-700">Then every {plan.overdueEveryDays} days when late</li>
+      </ul>
+      <p className="mt-1.5 text-xs text-slate-600">
+        {c.status !== "ACTIVE" ? "No reminders go out unless the campaign is running."
+          : plan.automatic ? `Checked every day at ${plan.time} India time. A missed day is caught up on the next check.`
+          : "Automatic reminders are paused. Use Remind now to send them."}
+        {plan.lastRun && ` Last check: ${fmtDateTime(plan.lastRun)}.`}
+        {c.status === "ACTIVE" && plan.automatic && plan.nextRun && ` Next check: ${fmtDateTime(plan.nextRun)}.`}
+      </p>
+    </div>
+  );
+}
+
+function Attributes({ cover }: { cover: Coverage }) {
+  return (
+    <Section title={`BRSR Core attributes asked: ${cover.asked} of ${cover.total}`}
+      description="The nine value-chain attributes of SEBI's BRSR Core, and whether this questionnaire asks about each.">
+      <ul className="flex flex-wrap gap-1.5" data-testid="attribute-coverage">
+        {cover.items.map((a) => (
+          <li key={a.code} data-asked={a.asked}
+            className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs ${a.asked ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-amber-200 bg-amber-50 text-amber-900"}`}>
+            {a.asked ? <Check className="h-3 w-3" aria-hidden /> : <Minus className="h-3 w-3" aria-hidden />}
+            {a.title}{a.asked ? ` (${a.questions} question${a.questions === 1 ? "" : "s"})` : ": not asked"}
+          </li>
+        ))}
+      </ul>
+    </Section>
   );
 }

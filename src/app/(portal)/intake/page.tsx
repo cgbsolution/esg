@@ -34,6 +34,8 @@ type DocBrief = {
 type Config = {
   pageCap: number; pagesUsed: number; capReached: boolean; capMessage: string | null; inboundAddress: string; emailReady: boolean; maxMb: number;
   aiEnabled: boolean; sites: { id: string; code: string; name: string }[]; homeSite: string | null;
+  /** "mock" is the built-in reader: PDFs with a text layer only, so no photo is offered. */
+  provider?: string | null;
 };
 type Upload = { key: string; name: string; state: "uploading" | "done" | "duplicate" | "error"; message?: string; href?: string | null; docId?: string };
 
@@ -164,6 +166,7 @@ function UploadCard({ cfg, t, onUploaded }: { cfg: Config; t: ReturnType<typeof 
   const fileRef = useRef<HTMLInputElement>(null);
   const camRef = useRef<HTMLInputElement>(null);
   const blocked = cfg.capReached || !cfg.aiEnabled;
+  const pdfOnly = (cfg.provider ?? "mock") === "mock";
 
   const send = useCallback(async (files: File[], channel: "WEB" | "CAMERA") => {
     for (const file of files) {
@@ -228,13 +231,13 @@ function UploadCard({ cfg, t, onUploaded }: { cfg: Config; t: ReturnType<typeof 
           <Upload className="h-7 w-7 text-slate-500" aria-hidden />
           <div>
             <p className="font-semibold text-slate-800">{t("drop")}</p>
-            <p className="text-sm text-slate-600">{t("dropHint", { mb: cfg.maxMb })}</p>
+            <p className="text-sm text-slate-600">{t(pdfOnly ? "dropHintPdf" : "dropHint", { mb: cfg.maxMb })}</p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button onClick={() => fileRef.current?.click()} disabled={blocked} data-testid="intake-choose"><Upload className="h-4 w-4" /> {t("choose")}</Button>
-            <Button variant="outline" onClick={() => camRef.current?.click()} disabled={blocked} data-testid="intake-camera"><Camera className="h-4 w-4" /> {t("camera")}</Button>
+            {!pdfOnly && <Button variant="outline" onClick={() => camRef.current?.click()} disabled={blocked} data-testid="intake-camera"><Camera className="h-4 w-4" /> {t("camera")}</Button>}
           </div>
-          <input ref={fileRef} type="file" multiple accept="application/pdf,image/jpeg,image/png,image/webp" className="hidden" data-testid="intake-file"
+          <input ref={fileRef} type="file" multiple accept={pdfOnly ? "application/pdf" : "application/pdf,image/jpeg,image/png,image/webp"} className="hidden" data-testid="intake-file"
             aria-label={t("choose")} onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ""; send(f, "WEB"); }} />
           <input ref={camRef} type="file" accept="image/*" capture="environment" className="hidden" aria-label={t("camera")} data-testid="intake-camera-input"
             onChange={(e) => onPhoto(e.target.files?.[0])} />

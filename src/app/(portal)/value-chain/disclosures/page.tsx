@@ -102,7 +102,7 @@ function SideBlock({ title, b, fy, code }: { title: string; b: Block; fy: string
           <TableBody>
             {b.metrics.map((m) => (
               <TableRow key={m.code} data-testid="vc-metric" data-code={m.code}>
-                <TableCell className="text-sm">{m.label}<div className="text-xs text-slate-400">{m.code}</div></TableCell>
+                <TableCell className="text-sm" title={m.code}>{m.label}</TableCell>
                 <TableCell className="text-right"><LineageValue value={m.value} unit={m.unit} computable={m.computable} note={m.note} /></TableCell>
                 <TableCell className="hidden md:table-cell text-xs text-slate-500">{m.basis ?? "—"}</TableCell>
               </TableRow>

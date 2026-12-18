@@ -25,7 +25,7 @@ function groups(accounts: DemoAccount[]): [string, DemoAccount[]][] {
   return [...by.entries()];
 }
 
-export function SignInForm({ accounts, next, errorCode }: { accounts: DemoAccount[]; next: string | null; errorCode?: string }) {
+export function SignInForm({ accounts, everyone = [], next, errorCode }: { accounts: DemoAccount[]; everyone?: DemoAccount[]; next: string | null; errorCode?: string }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -86,6 +86,32 @@ export function SignInForm({ accounts, next, errorCode }: { accounts: DemoAccoun
           </ul>
           </div>
           ))}
+          {everyone.length > 0 && (
+            <details className="group mt-6" data-testid="demo-all-accounts">
+              <summary className="cursor-pointer text-sm font-semibold text-primary-700 hover:underline">Every demo sign-in ({everyone.length})</summary>
+              <p className="mt-1 text-sm text-slate-600">Each plant has a contributor who enters its data and a checker who approves it. All share one password; it is in the README.</p>
+              {groups(everyone).map(([company, list]) => (
+                <div key={company} className="mt-3">
+                  {company && <h3 className="text-sm font-semibold text-slate-700">{company}</h3>}
+                  <table className="mt-1 w-full text-left text-sm">
+                    <thead><tr className="border-b-[1.5px] border-slate-900 text-xs text-slate-600"><th className="py-1.5 pr-3 font-semibold">Role</th><th className="py-1.5 pr-3 font-semibold">Name</th><th className="py-1.5 font-semibold">Email</th></tr></thead>
+                    <tbody>
+                      {list.map((a) => (
+                        <tr key={a.email} className="border-b border-slate-300">
+                          <td className="py-1.5 pr-3 align-top">{a.role.replace(/\s*\(.*\)$/, "")}<span className="block text-xs text-slate-500">{a.does}</span></td>
+                          <td className="py-1.5 pr-3 align-top">{a.name}</td>
+                          <td className="py-1.5 align-top">
+                            <button type="button" className="text-left underline decoration-slate-400 underline-offset-2 hover:text-primary-700"
+                              onClick={() => { setEmail(a.email); setError(null); pw.current?.focus(); }}>{a.email}</button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ))}
+            </details>
+          )}
         </section>
       )}
     </>

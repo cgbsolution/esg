@@ -34,10 +34,10 @@ test("Higg FEM: five facilities wait for review, a re-import changes nothing, a 
   await expect(page.getByTestId("higg-row")).toHaveCount(5);
 
   // accept the verified knit-fabric facility
-  const row = page.locator('[data-testid="higg-row"][data-higg="HG-DEMO-10001"]');
+  const row = page.locator('[data-testid="higg-row"][data-higg="HGF-482301"]');
   await row.getByTestId("higg-open").click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("Demo Knit Fabrics Unit 1");
+  await expect(dialog).toContainText("Bhavani Knit Fabrics Unit 1");
   await expect(dialog).toContainText("Share of the facility's output for you: 40.0%");
   await dialog.getByTestId("higg-accept").click();
   await expect(dialog.getByTestId("higg-done")).toContainText("Supplier Scope 3 for FY 2025-26");
@@ -48,7 +48,7 @@ test("Higg FEM: five facilities wait for review, a re-import changes nothing, a 
 
   // the facility map shows the share used
   await page.getByTestId("tab-higg-facilities").click();
-  const fac = page.locator('[data-testid="higg-facility"][data-higg="HG-DEMO-10001"]');
+  const fac = page.locator('[data-testid="higg-facility"][data-higg="HGF-482301"]');
   await expect(fac.getByTestId("higg-share")).toHaveValue("40");
   expect(errors).toEqual([]);
 });
@@ -58,7 +58,7 @@ test("ZDHC: a product not on the list is flagged, becomes a finding and contradi
   await signIn(page, USERS.lead);
   await page.goto("/chemistry");
   await page.getByTestId("tab-zdhc").click();
-  await expect(page.getByTestId("zl-current")).toContainText("not a ZDHC Gateway export", FIRST_LOAD);
+  await expect(page.getByTestId("zl-current")).toContainText("conformance register", FIRST_LOAD);
   await expect(page.locator('[data-testid="zdhc-limit"][data-parameter="COD"]')).toContainText("150");
 
   await page.getByTestId("tab-suppliers").click();
@@ -66,7 +66,7 @@ test("ZDHC: a product not on the list is flagged, becomes a finding and contradi
   await expect(mill).toBeVisible(FIRST_LOAD);
   await mill.getByTestId("supplier-chem-open").click();
   const detail = page.getByTestId("supplier-chem-detail");
-  await expect(detail.locator('[data-testid="supplier-chem-line"][data-conformance="NOT_FOUND"]')).toContainText("Demo Fixing Agent FX-9");
+  await expect(detail.locator('[data-testid="supplier-chem-line"][data-conformance="NOT_FOUND"]')).toContainText("Tungafix FX-9");
   await expect(detail.getByTestId("not-found")).toHaveCount(1);
   await expect(detail.locator('[data-testid="supplier-finding"][data-source="ZDHC"]')).toContainText("Chemical management");
 
@@ -75,7 +75,7 @@ test("ZDHC: a product not on the list is flagged, becomes a finding and contradi
   const yarn = page.getByTestId("supplier-chem-detail");
   await expect(yarn).toContainText("VCP-036");
   await yarn.getByTestId("sc-product").fill("Unlisted Levelling Agent LV-3");
-  await yarn.getByTestId("sc-formulator").fill("Demo Speciality Chem (demo)");
+  await yarn.getByTestId("sc-formulator").fill("Tunga Speciality Chemicals");
   await yarn.getByTestId("sc-add").click();
   await expect(yarn.locator('[data-testid="supplier-chem-line"]', { hasText: "Unlisted Levelling Agent LV-3" })).toBeVisible();
   await yarn.getByTestId("supplier-screen").click();
@@ -84,7 +84,7 @@ test("ZDHC: a product not on the list is flagged, becomes a finding and contradi
 
   // the wastewater test with COD above the limit
   await yarn.getByTestId("ww-date").fill("2025-10-02");
-  await yarn.getByTestId("ww-lab").fill("Demo Environmental Lab (demo)");
+  await yarn.getByTestId("ww-lab").fill("Greenfield Environmental Laboratory");
   await yarn.getByTestId("ww-value-0").fill("210");
   await yarn.getByTestId("ww-save").click();
   await expect(yarn.getByTestId("supplier-ww-saved")).toContainText("Above the ZDHC limit: COD");

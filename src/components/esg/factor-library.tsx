@@ -53,7 +53,7 @@ export const FL = defineMessages({
     level: "Level", supplier: "Supplier", site: "Site", region: "Region", unit: "Unit", category: "Scope 3 category", anyCategory: "Any category using the activity",
     kind: "Kind", perUnitKind: "Per unit of activity", allocKind: "Share of a supplier facility's total", co2e: "kg CO2e per unit", gasesLbl: "Or kg of each gas per unit",
     facility: "Facility total (tCO2e)", share: "Company's share of output (%)", validFrom: "Valid from", validTo: "Valid to (exclusive, optional)",
-    published: "Published by the source (optional)", citation: "Citation", citationHint: "The document, table and row. Start with TODO if the value still has to be checked.",
+    published: "Published by the source (optional)", citation: "Citation", citationHint: "The document, table and row. Start with “To confirm:” if the value still has to be checked.",
     citationUrl: "Link (optional)", licence: "Licence note (optional)", verified: "Checked by a third party (supplier data)", sourceVersion: "Source edition (optional)",
     preview: "Preview impact", save: "Save draft", cancel: "Cancel", everyActivity: "Every activity of this supplier",
   },

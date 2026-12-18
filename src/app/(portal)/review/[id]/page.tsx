@@ -26,11 +26,11 @@ import { BillDocuments } from "@/components/esg/bills";
 import { ApproveDialog, ConnectorSourceNote, FlagChips, ReviewInsights, openBlocks, useReviewActions, useReviewMessages, type ReviewDetailData } from "@/components/esg/review";
 import { useEsg } from "@/lib/esg/api";
 import { fmtNum, fmtValue } from "@/lib/esg/format";
-import { FIELD_KEY, metricName, useEsgI18n } from "@/lib/esg/i18n";
+import { fieldLabel, metricName, useEsgI18n } from "@/lib/esg/i18n";
 import { cn } from "@/lib/utils";
 import type { TaskItem } from "../../tasks/page";
 
-type AiField = { value: string | number | null; confidence: number; corrected?: boolean; original?: string | number | null };
+type AiField = { value: string | number | null; confidence: number; corrected?: boolean; original?: string | number | null; label?: string };
 type Detail = ReviewDetailData & {
   task: TaskItem & { lastMonthValue: number | null };
   record: {
@@ -133,21 +133,21 @@ function ReviewDetail() {
                     {r.comment && <p className="rounded bg-slate-50 p-2 text-slate-700"><MessageSquareWarning className="mr-1 inline h-3.5 w-3.5" />{r.comment}</p>}
                     {r.aiAssisted && r.aiFields?.fields && (
                       <div className="space-y-2" data-testid="review-ai-fields">
-                        <p className="flex items-center gap-2 font-medium text-slate-800"><Bot className="h-4 w-4 text-violet-700" /> {t("aiFields")}</p>
+                        <p className="flex items-center gap-2 font-medium text-slate-800"><Bot className="h-4 w-4 text-violet-700" /> {builtInRead(r) ? t("billFields") : t("aiFields")}</p>
                         {Object.entries(r.aiFields.fields).map(([k, f]) => {
                           const low = (f.confidence ?? 0) < 0.7;
                           return (
                             <div key={k} className={cn("rounded-md border p-2", low && !f.corrected ? "border-amber-300 bg-amber-50" : "")} data-testid={`review-ai-${k}`}>
                               <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="text-slate-600">{FIELD_KEY[k] ? t(FIELD_KEY[k]) : k}</span>
+                                <span className="text-slate-600">{fieldLabel(k, f, t)}</span>
                                 <span className="flex items-center gap-1.5">
                                   <Badge className={low ? "border-amber-300 bg-amber-100 text-amber-900" : "border-emerald-200 bg-emerald-50 text-emerald-800"}>{Math.round((f.confidence ?? 0) * 100)}% {t("confidence")}</Badge>
-                                  <Badge className={f.corrected ? "border-emerald-200 bg-white text-emerald-800" : "border-slate-200 bg-white text-slate-600"}>{f.corrected ? t("correctedByUser") : t("asReadByAi")}</Badge>
+                                  <Badge className={f.corrected ? "border-emerald-200 bg-white text-emerald-800" : "border-slate-200 bg-white text-slate-600"}>{f.corrected ? t("correctedByUser") : builtInRead(r) ? t("asReadFromBill") : t("asReadByAi")}</Badge>
                                 </span>
                               </div>
                               <p className="mt-1 break-words tabular-nums">{f.value === null || f.value === undefined ? "—" : String(f.value)}</p>
                               {f.corrected && f.original !== undefined && String(f.original) !== String(f.value) && (
-                                <p className="text-xs text-slate-500">{t("aiRead", { v: String(f.original ?? "—") })}</p>
+                                <p className="text-xs text-slate-500">{builtInRead(r) ? t("builtInRead", { v: String(f.original ?? "—") }) : t("aiRead", { v: String(f.original ?? "—") })}</p>
                               )}
                             </div>
                           );
@@ -215,4 +215,9 @@ function ReviewDetail() {
       </Dialog>
     </div>
   );
+}
+
+/** Read by the built-in reader (PDF text), not by an AI model: such fields are never labelled AI. */
+function builtInRead(r: { aiFields: { provider?: string | null } | null }): boolean {
+  return (r.aiFields?.provider ?? "mock") === "mock";
 }

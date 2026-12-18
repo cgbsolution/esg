@@ -29,7 +29,7 @@ import { esgApi, useEsg } from "@/lib/esg/api";
 import { count, fmtDate, fmtDateTime, fmtNum, fmtPct, fmtValue } from "@/lib/esg/format";
 import { cn } from "@/lib/utils";
 
-type FSetRow = { id: string; code: string; version: number; name: string; source: string | null; status: string; effectiveFrom: string; effectiveTo: string | null; publishedBy: string | null; publishedById: string | null; publishedAt: string | null; supersedesId: string | null; notes: string | null; factorCount: number | null; createdAt: string | null };
+type FSetRow = { id: string; code: string; version: number; name: string; source: string | null; status: string; effectiveFrom: string; effectiveTo: string | null; publishedBy: string | null; publishedById: string | null; publishedAt: string | null; supersedesId: string | null; notes: string | null; approvalReason?: string | null; factorCount: number | null; createdAt: string | null };
 type Factor = { id: string; factorCode: string; activityMetricCode: string | null; scope: string; value: number; unit: string; citation: string | null; scope3Category: string | null; previousValue: number | null; changed: boolean };
 type SetDetail = FSetRow & { factors: Factor[] };
 type Preview = { setId: string; effectiveFrom: string; fys: string[]; diff: { fy: string; resultCode: string; label: string; unit: string; before: number | null; after: number | null; delta: number | null; deltaPct: number | null }[]; affectedDisclosures: string[] };
@@ -124,6 +124,7 @@ function SetPanel({ id, onChanged, onDiscarded }: { id: string; onChanged: () =>
   const act = useAction();
   const [preview, setPreview] = useState<Preview | null>(null);
   const [published, setPublished] = useState<{ changed: number; restatementRequired: boolean; fys: string[] } | null>(null);
+  const [reason, setReason] = useState("");
   const flags = useEsg<Flag[]>(published || st.data?.status === "PUBLISHED" ? "/flags" : null);
   const d = st.data;
   const ownDraft = !!d && d.status === "DRAFT" && (d.publishedById ? d.publishedById === me.user.id : d.publishedBy === me.user.name);
@@ -138,7 +139,7 @@ function SetPanel({ id, onChanged, onDiscarded }: { id: string; onChanged: () =>
     if (r) onDiscarded();
   }
   async function approve() {
-    const r = await act.run("approve", () => esgApi<{ changed: number; restatementRequired: boolean; diff: { fy: string }[] }>(`/factors/sets/${id}/approve`, { method: "POST" }));
+    const r = await act.run("approve", () => esgApi<{ changed: number; restatementRequired: boolean; diff: { fy: string }[] }>(`/factors/sets/${id}/approve`, { method: "POST", json: { reason } }));
     if (r) { setPublished({ changed: r.changed, restatementRequired: r.restatementRequired, fys: [...new Set(r.diff.map((x) => x.fy))] }); st.reload(); onChanged(); flags.reload(); }
   }
 
@@ -155,11 +156,20 @@ function SetPanel({ id, onChanged, onDiscarded }: { id: string; onChanged: () =>
             </CardHeader>
             <CardContent className="space-y-3">
               {d.notes && <p className="text-sm text-slate-600">{d.notes}</p>}
+              {d.approvalReason && <p className="text-sm text-slate-600" data-testid="set-reason"><span className="font-medium text-slate-800">Reason for this version:</span> {d.approvalReason}</p>}
+              {d.status === "DRAFT" && has("ESG.FACTOR_APPROVE") && !ownDraft && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="approve-reason">Reason for this version</Label>
+                  <Textarea id="approve-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} data-testid="approve-reason"
+                    placeholder="For example: CEA CO2 Baseline Database version 22.0 published the FY 2025-26 grid factor." />
+                  <p className="text-xs text-slate-500">Shown with every figure this version moves, and on the restatement.</p>
+                </div>
+              )}
               {d.status === "DRAFT" && (
                 <div className="flex flex-wrap gap-2">
                   <Button variant="outline" onClick={doPreview} disabled={!!act.busy} data-testid="preview-btn">{act.busy === "preview" ? <Spinner /> : <Eye className="h-4 w-4" />} {act.busy === "preview" ? "Recalculating preview…" : "Preview recalculation"}</Button>
                   {has("ESG.FACTOR_APPROVE") && (
-                    <Button onClick={approve} disabled={!!act.busy || ownDraft} data-testid="approve-set-btn">{act.busy === "approve" ? <Spinner /> : <CheckCircle2 className="h-4 w-4" />} {act.busy === "approve" ? "Publishing…" : "Approve & publish"}</Button>
+                    <Button onClick={approve} disabled={!!act.busy || ownDraft || reason.trim().length < 10} data-testid="approve-set-btn">{act.busy === "approve" ? <Spinner /> : <CheckCircle2 className="h-4 w-4" />} {act.busy === "approve" ? "Publishing…" : "Approve & publish"}</Button>
                   )}
                   {has("ESG.FACTOR_MANAGE") && (
                     <Button variant="ghost" className="text-rose-700" onClick={discard} disabled={!!act.busy} data-testid="discard-draft-btn"><Trash2 className="h-4 w-4" /> Discard draft</Button>

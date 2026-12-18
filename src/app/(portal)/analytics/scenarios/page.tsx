@@ -171,7 +171,7 @@ function Builder({ setup, onClose }: { setup: Setup; onClose: () => void }) {
               onChange={(e) => set({ trendPct: e.target.value })} /><p className="mt-1 text-xs text-slate-500">Negative as the grid gets cleaner.</p></div>}
             {f.gridMode === "PATH" && <Points label="Grid factor (kgCO2e/kWh) by year" what="value" points={f.path} onChange={(path) => set({ path })} />}
             <Points label="Renewable share of electricity (%) by year" what="pct" points={f.reShare} onChange={(reShare) => set({ reShare })} testid="sc-re" />
-            {preview?.outputs.reShareBase != null && <p className="text-xs text-slate-500">Base year: {groupTrim(preview.outputs.reShareBase, 1)} %</p>}
+            {preview?.outputs.reShareBase != null && <p className="text-xs text-slate-500">Base year: {groupTrim(preview.outputs.reShareBase, 1)}%</p>}
           </div>
           <div className="space-y-2">
             <Label>Projects to switch on</Label>

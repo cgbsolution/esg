@@ -30,6 +30,7 @@ import { CampaignBadge, FILTER_LABEL, STATES, STATE_LABEL, SupplierTabs } from "
 type Campaign = {
   id: string; name: string; fy: string; templateVersion: number; dueDate: string; filter: Record<string, any>; reminderDays: number[];
   overdueEveryDays: number; status: string; createdBy: string | null; launchedAt: string | null; closedAt: string | null; counts: Record<string, number>;
+  attributesAsked?: number; attributesTotal?: number;
 };
 type Contact = {
   id: string; partnerCode: string; name: string; email: string; mobile: string | null; designation: string | null; locale: string;
@@ -51,7 +52,7 @@ function Campaigns() {
   const { flag } = useEsgMe();
   const [tab, setTab] = useState("campaigns");
   const [creating, setCreating] = useState(false);
-  const cams = useEsg<{ items: Campaign[]; fys: string[] }>(flag("ff_supplier_portal") ? "/suppliers/campaigns" : null);
+  const cams = useEsg<{ items: Campaign[]; fys: string[]; defaultVersion?: number; defaultAttributesAsked?: number }>(flag("ff_supplier_portal") ? "/suppliers/campaigns" : null);
   if (!flag("ff_supplier_portal")) {
     return <EmptyState title="The supplier portal is not turned on" description="An ESG administrator can turn on ff_supplier_portal in Settings." />;
   }
@@ -82,7 +83,8 @@ function Campaigns() {
                   {d.items.map((c) => (
                     <TableRow key={c.id}>
                       <TableCell><Link href={`/value-chain/campaigns/${c.id}`} className="font-medium text-river-700 hover:underline" data-testid="campaign-link">{c.name}</Link>
-                        <div className="text-xs text-slate-500">Version {c.templateVersion}{c.createdBy ? ` · ${c.createdBy}` : ""}</div></TableCell>
+                        <div className="text-xs text-slate-500">Version {c.templateVersion}
+                          {c.attributesAsked != null ? ` · ${c.attributesAsked} of ${c.attributesTotal ?? 9} BRSR Core attributes` : ""}{c.createdBy ? ` · ${c.createdBy}` : ""}</div></TableCell>
                       <TableCell>{c.fy}</TableCell>
                       <TableCell className="text-sm text-slate-600">{FILTER_LABEL[c.filter?.flag ?? "NONE"] ?? c.filter?.flag}{c.filter?.category ? ` · ${catLabel(c.filter.category)}` : ""}</TableCell>
                       <TableCell>{fmtDate(c.dueDate)}</TableCell>
@@ -99,12 +101,13 @@ function Campaigns() {
           <Contacts />
         </TabsContent>
       </Tabs>
-      {creating && <NewCampaign fys={cams.data?.fys ?? []} onClose={() => setCreating(false)} />}
+      {creating && <NewCampaign fys={cams.data?.fys ?? []} version={cams.data?.defaultVersion} attributes={cams.data?.defaultAttributesAsked}
+        onClose={() => setCreating(false)} />}
     </div>
   );
 }
 
-function NewCampaign({ fys, onClose }: { fys: string[]; onClose: () => void }) {
+function NewCampaign({ fys, version, attributes, onClose }: { fys: string[]; version?: number; attributes?: number; onClose: () => void }) {
   const router = useRouter();
   const { run, busy, error } = useAction();
   const fy = fys[fys.length - 1] ?? "";
@@ -132,7 +135,10 @@ function NewCampaign({ fys, onClose }: { fys: string[]; onClose: () => void }) {
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>New supplier campaign</DialogTitle>
-          <DialogDescription>Saved as a draft. Nothing is sent until you launch it.</DialogDescription>
+          <DialogDescription>
+            Saved as a draft. Nothing is sent until you launch it.
+            {version ? ` It asks questionnaire version ${version}${attributes != null ? `, which covers ${attributes} of the 9 BRSR Core attributes` : ""}.` : ""}
+          </DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5 sm:col-span-2"><Label htmlFor="cam-name">Name</Label>

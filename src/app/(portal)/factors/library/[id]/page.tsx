@@ -90,7 +90,7 @@ function FactorDetail() {
             {f.needsSourceCheck && (
               <Alert variant="warning" data-testid="needs-check">
                 <AlertTitle>Needs a source check</AlertTitle>
-                <AlertDescription>This row has no checked value yet and is never used in a calculation. Enter the value from the source, replace the TODO citation with the document, table and row, then send it for approval.</AlertDescription>
+                <AlertDescription>This row has no checked value yet and is never used in a calculation. Enter the value from the source, replace the “To confirm” citation with the document, table and row, then send it for approval.</AlertDescription>
               </Alert>
             )}
             {f.status === "RETURNED" && f.decisionNote && <Alert variant="warning" data-testid="returned-note"><AlertTitle>Returned by {f.checker ?? "the checker"}</AlertTitle><AlertDescription>{f.decisionNote}</AlertDescription></Alert>}

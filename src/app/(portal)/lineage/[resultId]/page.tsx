@@ -11,7 +11,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ArrowLeft, Download, Lock, Sigma } from "lucide-react";
+import { ArrowLeft, Download, Eye, Lock, Sigma } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -86,7 +86,7 @@ function LineageView() {
         <>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <Card className="min-w-0 lg:col-span-1">
-              <CardHeader className="pb-2"><CardDescription className="text-xs font-medium">Result · {d.result.code}</CardDescription>
+              <CardHeader className="pb-2"><CardDescription className="text-xs font-medium" title={d.result.code}>Result · {d.result.label}</CardDescription>
                 <CardTitle className="text-3xl tabular-nums" data-testid="lineage-value">{fmtValue(d.result.value, d.result.unit, d.result.computable)}</CardTitle></CardHeader>
               <CardContent className="space-y-2 pt-0 text-sm">
                 {d.result.note && <p className="text-slate-600" data-testid="lineage-note">{d.result.note}</p>}
@@ -245,7 +245,13 @@ function LineageView() {
                           <TableCell><SourceBadge source={r.sourceType} /></TableCell>
                           <TableCell className="text-xs text-slate-600">{r.makerName ?? "—"} → {r.checkerName ?? "—"}</TableCell>
                           <TableCell>
-                            {r.evidenceIds.length === 0 ? <span className="text-xs text-slate-400">—</span> : r.evidenceIds.map((e, i) => (
+                            {r.evidenceIds.length === 0 ? <span className="text-xs text-slate-400">—</span> : r.evidenceIds.map((e, i) => me.isAssessor ? (
+                              // assessors open the file in the browser (logged); downloading is off unless the company allows it
+                              <a key={e} href={`/api/esg/evidence/${e}/view`} target="_blank" rel="noopener noreferrer" data-testid="lineage-evidence"
+                                className="inline-flex items-center gap-1 pr-2 text-xs text-primary-700 underline-offset-2 hover:underline">
+                                <Eye className="h-3 w-3" /> File {i + 1}
+                              </a>
+                            ) : (
                               <Button key={e} variant="link" size="sm" className="h-auto p-0 pr-2 text-xs" data-testid="lineage-evidence"
                                 onClick={() => act.run("dl", () => esgDownload(`/evidence/${e}/download`, `evidence-${r.siteCode}-${r.periodMonth.slice(0, 7)}-${i + 1}`))}>
                                 <Download className="h-3 w-3" /> File {i + 1}

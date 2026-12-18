@@ -40,9 +40,14 @@ export type FormOut = Layout & {
   canEdit: boolean; canReview: boolean; reasonCodes: { code: string; label: string }[];
 };
 export type MatrixCell = { value: string; policies: string[]; detail?: string };
+/** A Section B question. "principle" rows answer for each principle (cells); "company" rows (7, 8, 9) answer once (value). */
+export type MatrixRow = {
+  key: string; label: string; scope?: "principle" | "company"; kind?: "yesno" | "text"; value?: string; detail?: string | null;
+  cells: Record<string, MatrixCell>;
+};
 export type PolicyMatrix = {
-  fy: string; principles: string[]; rows: { key: string; label: string; cells: Record<string, MatrixCell> }[]; policies: Record<string, string>;
-  missing: string[]; source: string;
+  fy: string; principles: string[]; rows: MatrixRow[]; policies: Record<string, string>;
+  missing: string[]; answered?: Record<string, boolean>; source: string;
 };
 
 // ── words of the forms screens ──────────────────────────────────────────────
@@ -253,8 +258,13 @@ function YearTable({ table, figures, fy, reporting }: { table: Layout; figures: 
   );
 }
 
-/** BRSR Section B, policy and management processes, built from the policy register. */
+function YesNo({ v }: { v: string }) {
+  return <span className={v === "Yes" ? "font-medium text-emerald-800" : "text-slate-500"}>{v}</span>;
+}
+
+/** BRSR Section B, questions 1 to 12: the policy register, and the answers kept beside it for the year. */
 export function PolicyMatrixTable({ m }: { m: PolicyMatrix }) {
+  const open = Object.entries(m.answered ?? {}).filter(([, done]) => !done).map(([k]) => k);
   return (
     <div className="space-y-2" data-testid="policy-matrix">
       <div className="overflow-x-auto rounded-md border border-slate-200">
@@ -268,16 +278,25 @@ export function PolicyMatrixTable({ m }: { m: PolicyMatrix }) {
           <TableBody>
             {m.rows.map((r) => (
               <TableRow key={r.key} data-row={r.key}>
-                <TableCell className="text-sm"><span className="mr-1 font-mono text-xs text-slate-500">{r.key}</span>{r.label}</TableCell>
-                {m.principles.map((p) => {
+                <TableCell className="align-top text-sm"><span className="mr-1 font-mono text-xs text-slate-500">{r.key}</span>{r.label}</TableCell>
+                {r.scope === "company" ? (
+                  <TableCell colSpan={m.principles.length} className="align-top text-xs" data-scope="company">
+                    <div className="max-w-3xl">
+                      {r.kind === "yesno" ? <YesNo v={r.value ?? "—"} /> : <span className="whitespace-pre-line">{r.value ?? "—"}</span>}
+                      {r.detail && <span className="mt-1 block whitespace-pre-line text-slate-500">{r.detail}</span>}
+                    </div>
+                  </TableCell>
+                ) : m.principles.map((p) => {
                   const c = r.cells[p];
+                  if (!c) return <TableCell key={p} />;
                   const yn = c.value === "Yes" || c.value === "No";
+                  const long = r.kind === "text" && c.value.length > 40;
                   return (
-                    <TableCell key={p} className={cn("text-xs", yn ? "text-center" : "")} data-principle={p}
+                    <TableCell key={p} className={cn("align-top text-xs", yn ? "text-center" : "", long ? "min-w-[13rem]" : "")} data-principle={p}
                       title={c.policies.map((id) => m.policies[id]).filter(Boolean).join("; ")}>
-                      {yn ? <span className={c.value === "Yes" ? "font-medium text-emerald-800" : "text-slate-500"}>{c.value}</span>
+                      {yn ? <YesNo v={c.value} />
                         : c.value.startsWith("http") ? c.value.split("; ").map((u) => <a key={u} href={u} className="block break-all text-primary-700 hover:underline" target="_blank" rel="noreferrer">{u.replace(/^https?:\/\//, "")}</a>)
-                          : c.value}
+                          : <span className={c.value === "Not applicable" ? "text-slate-500" : "whitespace-pre-line"}>{c.value}</span>}
                       {c.detail && <span className="block text-slate-500">{c.detail}</span>}
                     </TableCell>
                   );
@@ -288,8 +307,10 @@ export function PolicyMatrixTable({ m }: { m: PolicyMatrix }) {
         </Table>
       </div>
       <p className="text-xs text-slate-500">
-        Built from the <Link href="/governance" className="text-primary-700 hover:underline">policy register</Link> as it stood at the end of {m.fy}.
+        Questions 1 to 4, 10 and 11 come from the <Link href="/governance" className="text-primary-700 hover:underline">policy register</Link> as
+        it stood at the end of {m.fy}; questions 5 to 9 and 12 from its <Link href="/governance#answers" className="text-primary-700 hover:underline">Section B answers</Link>.
         {m.missing.length > 0 && <> No policy covers {m.missing.join(", ")}.</>}
+        {open.length > 0 && <> Still to answer: question{open.length > 1 ? "s" : ""} {open.join(", ")}.</>}
       </p>
     </div>
   );

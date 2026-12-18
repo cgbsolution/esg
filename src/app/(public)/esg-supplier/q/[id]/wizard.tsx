@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangle, ArrowLeft, Camera, Check, CheckCircle2, ChevronLeft, ChevronRight, CloudOff, FileText, History, Loader2,
+  AlertTriangle, ArrowLeft, Calculator, Camera, Check, CheckCircle2, ChevronLeft, ChevronRight, CloudOff, FileText, History, Loader2,
   MessageSquareWarning, Paperclip, Send, ShieldCheck, X,
 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -27,6 +27,8 @@ import type { SupplierKey } from "@/lib/esg/supplier-messages";
 
 type Draft = { value: string; unit: string; choice: string; detail: string; text: string; evidenceId: string | null; prefillSource: string | null };
 type Item = { questionCode: string; numericValue: number | null; unit: string | null; answer: string | null; evidenceId: string | null; prefillSource: string | null };
+type Worked = { questionCode: string; numericValue: number | null; unit: string | null };
+type Cover = { total: number; asked: number; answered: number };
 
 const MAX_UPLOAD = 10 * 1024 * 1024;
 const SAVE_AFTER_MS = 800;
@@ -67,6 +69,29 @@ function itemOf(q: SpQuestion, d: Draft): Item | null {
   if (q.kind === "choice") return { ...base, numericValue: null, unit: null, answer: d.choice || null };
   if (q.kind === "text") return { ...base, numericValue: null, unit: null, answer: d.text.trim() || null };
   return { ...base, numericValue: null, unit: null, answer: null };
+}
+
+/** A figure the portal works out from other answers (a total, share or intensity). */
+function isDerived(q: SpQuestion | undefined): boolean {
+  return !!(q as (SpQuestion & { derived?: unknown }) | undefined)?.derived;
+}
+
+function fmtWorked(n: number): string {
+  return groupTrim(n, Math.abs(n) >= 1 ? 2 : 4);
+}
+
+const UNIT_KEYS: Record<string, SupplierKey> = {
+  people: "u_people", complaints: "u_complaints", incidents: "u_incidents", days: "u_days",
+  "₹ crore": "u_crore", "₹ lakh": "u_lakh", "per million hours worked": "u_mhw",
+};
+
+/** Word units in the reader's language; symbols such as kL or tCO2e stay as they are. */
+function unitLabel(u: string | null | undefined, t: T): string {
+  if (!u) return "";
+  const k = UNIT_KEYS[u];
+  if (k) return t(k);
+  const per = u.endsWith(" per ₹ crore") ? u.slice(0, -" per ₹ crore".length) : null;
+  return per ? t("perCrore", { unit: per }) : u;
 }
 
 /** What the visibility rules read: the answer text and the number. */
@@ -156,15 +181,27 @@ export function SupplierQuestionnaire({ id }: { id: string }) {
       if (dirty.current.size) return flush();
       return;
     }
-    const codes = [...dirty.current].filter((c) => qByRef.current[c]);
+    const codes = [...dirty.current].filter((c) => qByRef.current[c] && !isDerived(qByRef.current[c]));
     const items = codes.map((c) => itemOf(qByRef.current[c], draftsRef.current[c])).filter((x): x is Item => !!x);
     dirty.current.clear();
     if (!items.length) return;
     setSave("saving");
     const run = (async () => {
       try {
-        const r = await sp<{ savedAt: string; state: string; rejected: SpProblem[]; answered: number; asked: number; problems: SpProblem[] }>(
+        const r = await sp<{ savedAt: string; state: string; rejected: SpProblem[]; answered: number; asked: number; problems: SpProblem[]; derived?: Worked[] }>(
           `/requests/${encodeURIComponent(id)}/answers`, { method: "PUT", json: { items } });
+        if (r.derived?.length) {
+          const worked = r.derived;
+          const patch = (d: Record<string, Draft>) => {
+            const out = { ...d };
+            for (const x of worked) {
+              if (out[x.questionCode]) out[x.questionCode] = { ...out[x.questionCode], value: x.numericValue === null ? "" : String(x.numericValue), unit: x.unit ?? out[x.questionCode].unit };
+            }
+            return out;
+          };
+          draftsRef.current = patch(draftsRef.current);
+          setDrafts(patch);
+        }
         setProblems(r.problems);
         setRejected((old) => [...old.filter((p) => !codes.includes(p.questionCode)), ...r.rejected]);
         setProgress({ answered: r.answered, asked: r.asked });
@@ -241,7 +278,9 @@ export function SupplierQuestionnaire({ id }: { id: string }) {
   };
 
   // ── problems ──────────────────────────────────────────────────────────────
-  const problemText = (p: SpProblem) => t(`p_${p.problem}` as SupplierKey, { min: p.min ?? "", max: p.max ?? "" });
+  const problemText = (p: SpProblem) => isDerived(qBy[p.questionCode]) && p.problem === "range"
+    ? t("p_derived")
+    : t(`p_${p.problem}` as SupplierKey, { min: p.min ?? "", max: p.max ?? "" });
   const problemsOf = (code: string): SpProblem[] => {
     const local: SpProblem[] = [];
     const q = qBy[code];
@@ -322,6 +361,7 @@ export function SupplierQuestionnaire({ id }: { id: string }) {
   const sec = sections[Math.min(step, sections.length - 1)];
   const nReturned = Object.keys(returned).length;
   const pct = progress.asked ? Math.round((progress.answered / progress.asked) * 100) : 0;
+  const cover = (req as SpRequest & { attributes?: Cover }).attributes;
 
   const header = (
     <header className="space-y-3 border-b border-slate-200 pb-4">
@@ -338,6 +378,9 @@ export function SupplierQuestionnaire({ id }: { id: string }) {
           <p className="mt-0.5 text-sm text-slate-600">
             {req.partnerName} · {t("forFy", { fy: req.fy })}{req.dueDate ? ` · ${t("dueOn", { date: dateLabel(req.dueDate) })}` : ""}
           </p>
+          {cover && cover.asked > 0 && (
+            <p className="mt-0.5 text-xs text-slate-500" data-testid="sp-attributes">{t("attrCover", { n: cover.asked, total: cover.total })}</p>
+          )}
         </div>
         <SpStateBadge state={req.state} label={t(`st_${req.state}`)} />
       </div>
@@ -422,7 +465,9 @@ export function SupplierQuestionnaire({ id }: { id: string }) {
         <section className="mt-5 space-y-4" aria-labelledby="sp-section-title">
           {step === 0 && req.template.intro && <p className="text-sm text-slate-600">{req.template.intro}</p>}
           <h2 id="sp-section-title" className="text-base font-semibold text-slate-900" data-testid="sp-section-title" data-code={sec.code}>{sec.title}</h2>
-          {sec.questions.filter(visible).map((q) => (
+          {sec.questions.filter(visible).map((q) => isDerived(q) ? (
+            <WorkedCard key={q.code} q={q} d={drafts[q.code]} t={t} problems={problemsOf(q.code)} problemText={problemText} />
+          ) : (
             <QuestionCard key={q.code} q={q} d={drafts[q.code]} t={t} set={(p) => set(q.code, p)}
               returned={returned[q.code]} company={req.company} offer={offered[q.code]} problems={problemsOf(q.code)} problemText={problemText}
               evidence={drafts[q.code]?.evidenceId ? evidenceName[drafts[q.code].evidenceId!] : undefined}
@@ -536,7 +581,7 @@ function QuestionCard(props: {
   const showDetail = q.kind === "yesno" && q.detail !== "none" && !!d.choice;
   const detailNeeded = q.kind === "yesno" && needsDetail(q, item?.answer ?? null);
   const fmtOffer = (o: NonNullable<typeof offer>) =>
-    o.numericValue !== null ? `${groupTrim(o.numericValue, 3)} ${o.unit ?? ""}`.trim() : (o.answer ?? "");
+    o.numericValue !== null ? `${groupTrim(o.numericValue, 3)} ${unitLabel(o.unit, t)}`.trim() : (o.answer ?? "");
   const useOffer = () => {
     if (!offer) return;
     if (q.kind === "number" || q.kind === "percent") set({ value: String(offer.numericValue ?? ""), unit: offer.unit ?? q.unit ?? "", prefillSource: offer.source });
@@ -583,10 +628,10 @@ function QuestionCard(props: {
               onChange={(e) => set({ value: e.target.value, prefillSource: null })} className="h-12 flex-1 text-base" data-testid={`sp-input-${q.code}`} />
             {q.kind === "number" && (q.units?.length ?? 0) > 1 ? (
               <Select aria-label={t("unit")} value={d.unit || q.unit || ""} onValueChange={(v) => set({ unit: v, prefillSource: null })} className="h-12 w-36" data-testid={`sp-unit-${q.code}`}>
-                {q.units!.map((u) => <SelectItem key={u} value={u}>{u}</SelectItem>)}
+                {q.units!.map((u) => <SelectItem key={u} value={u}>{unitLabel(u, t)}</SelectItem>)}
               </Select>
             ) : (
-              <span className="flex items-center rounded-md border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700">{q.kind === "percent" ? "%" : q.unit}</span>
+              <span className="flex items-center rounded-md border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700">{q.kind === "percent" ? "%" : unitLabel(q.unit, t)}</span>
             )}
           </div>
         )}
@@ -674,6 +719,41 @@ function QuestionCard(props: {
   );
 }
 
+/** A figure worked out from the answers above it: shown, never typed. */
+function WorkedCard({ q, d, t, problems, problemText }: {
+  q: SpQuestion; d: Draft | undefined; t: T; problems: SpProblem[]; problemText: (p: SpProblem) => string;
+}) {
+  const n = d ? parseNumber(d.value) : null;
+  const has = typeof n === "number";
+  return (
+    <Card id={`sp-q-${q.code}`} data-testid={`sp-q-${q.code}`} data-derived="true" className={`bg-slate-50 ${problems.length ? "border-rose-400" : ""}`}>
+      <CardContent className="space-y-2 pt-5">
+        <div>
+          <p className="font-medium leading-snug text-slate-900">{q.text}</p>
+          {q.help && <p className="mt-1 text-[13px] text-slate-600">{q.help}</p>}
+        </div>
+        <p className="flex items-center gap-2" data-testid={`sp-derived-${q.code}`} aria-live="polite">
+          <Calculator className="h-4 w-4 shrink-0 text-slate-500" aria-hidden />
+          {has ? (
+            <span>
+              <span className="text-lg font-semibold tabular-nums text-slate-900">{fmtWorked(n)}</span>{" "}
+              <span className="text-sm text-slate-600">{q.kind === "percent" ? "%" : unitLabel(d?.unit || q.unit, t)}</span>
+            </span>
+          ) : (
+            <span className="text-sm text-slate-600">{t("derivedPending")}</span>
+          )}
+        </p>
+        {has && <p className="text-xs text-slate-500">{t("derivedNote")}</p>}
+        {problems.length > 0 && (
+          <ul className="space-y-0.5" data-testid={`sp-problems-${q.code}`}>
+            {problems.map((p, i) => <li key={i} className="text-[13px] font-medium text-rose-700">{problemText(p)}</li>)}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 function Scorecard({ card, t, qBy }: { card: SpScorecard; t: T; qBy: Record<string, SpQuestion> }) {
   return (
     <Card data-testid="sp-scorecard">
@@ -721,7 +801,8 @@ function AnswerList({ req, drafts, visible, t, evidenceName }: {
     if (!d) return t("notAnswered");
     if (q.kind === "number" || q.kind === "percent") {
       const n = parseNumber(d.value);
-      return typeof n === "number" ? `${groupTrim(n, 3)} ${q.kind === "percent" ? "%" : d.unit || q.unit || ""}`.trim() : t("notAnswered");
+      if (typeof n !== "number") return t("notAnswered");
+      return `${isDerived(q) ? fmtWorked(n) : groupTrim(n, 3)} ${q.kind === "percent" ? "%" : unitLabel(d.unit || q.unit, t)}`.trim();
     }
     if (q.kind === "yesno") return d.choice ? `${d.choice === "Yes" ? t("yes") : t("no")}${d.detail ? ` — ${d.detail}` : ""}` : t("notAnswered");
     if (q.kind === "choice") {

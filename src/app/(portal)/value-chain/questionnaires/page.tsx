@@ -189,7 +189,7 @@ function Translations({ versions }: { versions: Version[] }) {
                 const changed = edits[i.key] !== undefined && edits[i.key] !== (i.text ?? "");
                 return (
                   <TableRow key={i.key} data-key={i.key} data-status={i.status}>
-                    <TableCell className="align-top text-sm text-slate-800">{i.english}<div className="mt-0.5 font-mono text-[11px] text-slate-400">{i.key}</div></TableCell>
+                    <TableCell className="align-top text-sm text-slate-800" title={i.key}>{i.english}</TableCell>
                     <TableCell className="align-top">
                       {d.canEdit ? (
                         <Textarea rows={i.english.length > 90 ? 3 : 2} value={val} lang={locale} onChange={(e) => setEdits((x) => ({ ...x, [i.key]: e.target.value }))} />

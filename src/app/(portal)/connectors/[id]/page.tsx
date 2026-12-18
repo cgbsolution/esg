@@ -23,6 +23,10 @@ import { fmtDateTime } from "@/lib/esg/format";
 import { cn } from "@/lib/utils";
 
 const SECRET_PARTS = ["USERNAME", "PASSWORD", "PRIVATE_KEY", "HOST_KEY", "TOKEN", "HMAC"];
+// What each part of the secret is called on screen; the server's own names stay off it.
+const PART_LABEL: Record<string, string> = {
+  USERNAME: "User name", PASSWORD: "Password", PRIVATE_KEY: "Private key", HOST_KEY: "Server host key", TOKEN: "Access token", HMAC: "Signing secret",
+};
 const PARTS_FOR: Record<string, string[]> = {
   sftp_csv: ["USERNAME", "HOST_KEY", "PASSWORD", "PRIVATE_KEY"], https_pull: ["TOKEN", "USERNAME", "PASSWORD"], odata: ["TOKEN", "USERNAME", "PASSWORD"],
   webhook_push: ["HMAC"], excel_template: [],
@@ -143,7 +147,7 @@ function Run({ cid, rid, name, t, running }: { cid: string; rid: string; name: s
 }
 
 function WebhookHelp({ c, t }: { c: ConnectorOut; t: CT }) {
-  const env = `ESG_CONN_${(c.credentialsRef ?? "<REF>").toUpperCase()}_HMAC`;
+  const ref = (c.credentialsRef ?? "").toUpperCase() || "—";
   const body = `{"rows": [{"meter": "BM7731042", "start": "2026-06-01T00:00:00+05:30", "end": "2026-06-01T00:15:00+05:30", "value": "41.5", "unit": "kWh"}]}`;
   return (
     <Card data-testid="webhook-help">
@@ -153,7 +157,7 @@ function WebhookHelp({ c, t }: { c: ConnectorOut; t: CT }) {
         <div><p className="font-medium text-slate-800">{t("webhookHeaders")}</p>
           <pre className="mt-1 overflow-x-auto rounded bg-slate-100 px-2 py-1.5 text-xs">{`Content-Type: application/json\nIdempotency-Key: <unique for each push>\nX-ESG-Signature: sha256=<hex HMAC-SHA256 of the raw body>`}</pre></div>
         <div><p className="font-medium text-slate-800">{t("webhookBody")}</p><pre className="mt-1 overflow-x-auto rounded bg-slate-100 px-2 py-1.5 text-xs">{body}</pre></div>
-        <p className="text-slate-600">{t("webhookSecret", { env })}</p>
+        <p className="text-slate-600">{t("webhookSecret", { ref })}</p>
       </CardContent>
     </Card>
   );
@@ -215,7 +219,7 @@ function Settings({ c, t, onSaved }: { c: ConnectorOut; t: CT; onSaved: () => vo
               <ul className="space-y-1.5">
                 {parts.map((p) => (
                   <li key={p} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                    <code className="text-xs">ESG_CONN_{c.credentialsRef}_{p}</code>
+                    <span>{PART_LABEL[p] ?? p}</span>
                     <Badge className={c.credentialsSet?.[p] ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-slate-200 bg-slate-50 text-slate-600"} data-testid={`cred-${p}`}>
                       {c.credentialsSet?.[p] ? t("isSet") : t("notSet")}
                     </Badge>

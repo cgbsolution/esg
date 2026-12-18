@@ -115,8 +115,8 @@ function BoardDashboard() {
                     </CardHeader>
                     <CardContent>
                       <div className="text-3xl font-semibold tabular-nums text-slate-900" data-testid="open-queries">{d.assurance.openQueries}</div>
-                      <p className="text-sm text-slate-600">open assurance {d.assurance.openQueries === 1 ? "query" : "queries"}</p>
-                      <p className="mt-2 text-xs text-slate-500">{d.assurance.answeredQueries} answered, awaiting the assessor · {d.assurance.activeEngagements} active engagement{d.assurance.activeEngagements === 1 ? "" : "s"}</p>
+                      <p className="text-sm text-slate-600" data-testid="query-counts">open · {d.assurance.answeredQueries} answered</p>
+                      <p className="mt-2 text-xs text-slate-500">Open: waiting for the company. Answered: waiting for the assessor. {d.assurance.activeEngagements} active engagement{d.assurance.activeEngagements === 1 ? "" : "s"}.</p>
                     </CardContent>
                   </Card>
                 </div>

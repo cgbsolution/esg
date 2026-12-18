@@ -12,7 +12,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
 import { DataState, EmptyState } from "@/components/esg/ui";
 import { useEsg } from "@/lib/esg/api";
-import { fmtDateTime, fmtPct } from "@/lib/esg/format";
+import { fmtDateTime, fmtShare } from "@/lib/esg/format";
 import { catLabel } from "../parts";
 import { FlagBadge, StateBadge, SupplierTabs } from "../supplier-parts";
 
@@ -64,7 +64,7 @@ function SupplierAnswers() {
                 <TableRow key={r.questionnaireId} data-testid="supplier-answer-row" data-partner={r.partnerCode}>
                   <TableCell>
                     <Link href={`/value-chain/supplier-answers/${r.questionnaireId}`} className="font-medium text-river-700 hover:underline">{r.partnerName}</Link>
-                    <div className="text-xs text-slate-500">{catLabel(r.category)} · {fmtPct(r.sharePct, 2)}</div>
+                    <div className="text-xs text-slate-500">{catLabel(r.category)} · {fmtShare(r.sharePct, 2)}</div>
                   </TableCell>
                   <TableCell>{r.fy}</TableCell>
                   <TableCell><StateBadge state={r.state} />{r.round > 1 && <div className="mt-1 text-xs text-slate-500">Round {r.round}</div>}</TableCell>

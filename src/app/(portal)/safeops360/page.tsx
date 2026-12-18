@@ -132,7 +132,9 @@ function FeedBody({ d, reload }: { d: Feed; reload: () => void }) {
               {d.mock && <Badge className="border-amber-200 bg-amber-50 text-amber-900">Sandbox</Badge>}
               {d.mock && d.instanceUp === false && <Badge className="border-rose-200 bg-rose-50 text-rose-800" data-testid="instance-down">Down</Badge>}
             </p>
-            <p className="text-slate-600">Tenant <span className="font-mono text-xs">{d.tenantRef}</span> · key <span className="font-mono text-xs">{d.keyId}</span></p>
+            {d.mock
+              ? <p className="text-slate-600">Sample SafeOps360 inside the portal: no tenant or key to set up.</p>
+              : <p className="text-slate-600">Tenant <span className="font-mono text-xs">{d.tenantRef}</span> · key <span className="font-mono text-xs">{d.keyId}</span></p>}
             <p className="text-slate-600">{d.schedule ? <>Schedule <span className="font-mono text-xs">{d.schedule}</span> (IST)</> : "No schedule: sync by hand"}</p>
             <p className="text-slate-600">{d.autoApprove ? "Unchanged figures SafeOps360 has signed off are approved by rule" : "Every figure waits for a reviewer"}</p>
           </CardContent>
@@ -290,7 +292,7 @@ function LinkSettings({ d, onSaved }: { d: Feed; onSaved: () => void }) {
       <CardHeader className="pb-3">
         <CardTitle className="text-base">Link settings</CardTitle>
         <CardDescription>
-          The signing secret is read from the server's environment ({d.secretName}{d.secretSet ? ", set" : ", not set"}); it is never shown or stored here.
+          The signing secret is held on the server{d.secretSet ? " and is set" : " and is not set yet: whoever runs the portal adds it for this link"}. It is never shown or stored here.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

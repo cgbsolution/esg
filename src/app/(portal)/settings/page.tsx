@@ -21,7 +21,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RequirePerm, useEsgMe, type EsgSite } from "@/components/esg/esg-provider";
 import { DataState, Spinner } from "@/components/esg/ui";
 import { ActionError, useAction } from "@/components/esg/core";
-import { esgApi, useEsg } from "@/lib/esg/api";
+import { EsgApiError, esgApi, useEsg } from "@/lib/esg/api";
 import { fmtDateTime, groupIn } from "@/lib/esg/format";
 import { LOCALES } from "@/lib/esg/i18n";
 import { defineMessages, useMessages } from "@/lib/esg/messages";
@@ -30,6 +30,8 @@ type Display = { tile: number; intensity: number; ltifr: number; percent: number
 type Settings = {
   companyName: string; shortName: string; cin: string | null; logoUrl: string | null; fyStartMonth: number; display: Display;
   xbrlEntryPoint: string | null; xbrlTaxonomyVersion: string | null; aiEnabled: boolean; aiProvider: string; defaultLocale: string;
+  xbrlMap?: XbrlMap | null;
+  assessorDownloads: boolean;
 };
 type Flag = { code: string; label: string; enabled: boolean };
 type Param = { code: string; label: string; unit: string | null; help: string; default: number | null; value: number | null; version: number; source: string | null; sourceYear: string | null; status: string; note: string | null };
@@ -51,6 +53,14 @@ const M = defineMessages({
     display: "Decimals shown", displayDesc: "Display only: stored figures, lineage and exports keep full precision.",
     dTile: "Figures on tiles", dIntensity: "Intensities", dLtifr: "LTIFR", dPercent: "Percentages", dCount: "Counts", dCurrency: "Rupee amounts",
     xbrl: "XBRL filing", xbrlEntry: "Taxonomy entry point", xbrlVersion: "Taxonomy version",
+    xbrlMap: "Element map", xbrlMapDesc: "Names the SEBI BRSR taxonomy element for each figure the export carries. Download the template, fill in the element column from the taxonomy published by the exchanges, and load it here.",
+    xbrlMapNone: "No element map loaded. Exports use the portal's own schema, which is not the SEBI taxonomy.",
+    xbrlMapLoaded: "{n} figures mapped to {ns} (prefix {prefix}), loaded {when} by {who}.", xbrlNs: "Taxonomy namespace", xbrlPrefix: "Prefix",
+    xbrlFile: "Element map file (CSV or JSON)", xbrlTemplate: "Download the template", xbrlLoad: "Load element map", xbrlClear: "Remove element map",
+    xbrlFileBad: "The file has no rows with both a resultCode and an element.", xbrlMapSaved: "Element map loaded.",
+    assessor: "Assessor access", assessorDesc: "External assessors see locked figures, their lineage and their evidence, and can change nothing.",
+    assessorDownloads: "Assessors may download evidence files",
+    assessorDownloadsHelp: "Off: an assessor opens a file in the browser but cannot download it. Either way, every file an assessor opens is logged.",
     save: "Save", saved: "Saved.",
     sitesDesc: "Names, towns and headcount of each site. Placeholder names stay until someone here replaces them.",
     code: "Code", name: "Name", town: "Town", state: "State", type: "Type", headcount: "Headcount", edit: "Edit", editSite: "Edit {code}",
@@ -72,7 +82,7 @@ const M = defineMessages({
 type K = keyof typeof M.en;
 
 const PROVIDERS = [
-  { v: "mock", l: "Offline (no network, fixed answers)" },
+  { v: "mock", l: "Built-in reader (offline: reads the text layer of PDF bills; no photos, no network)" },
   { v: "anthropic", l: "Anthropic Claude" },
   { v: "azure_openai", l: "Azure OpenAI (India region)" },
 ];
@@ -141,6 +151,67 @@ function Field({ id, label, children, help }: { id: string; label: string; child
   );
 }
 
+type XbrlMap = { namespace: string; prefix: string; taxonomyVersion: string | null; elements: number; loadedAt: string | null; loadedBy: string | null };
+
+/** resultCode -> element from the filled-in template (CSV) or a JSON object, either {code: element} or {elements: {...}}. */
+function parseElementMap(name: string, text: string): Record<string, string> {
+  if (name.toLowerCase().endsWith(".json")) {
+    const j = JSON.parse(text);
+    const m = j && typeof j === "object" && j.elements && typeof j.elements === "object" ? j.elements : j;
+    return Object.fromEntries(Object.entries(m ?? {}).filter(([k, v]) => k && typeof v === "string" && v.trim()).map(([k, v]) => [k.trim(), (v as string).trim()]));
+  }
+  const rows = text.split(/\r?\n/).filter((l) => l.trim()).map((l) => l.split(",").map((c) => c.trim().replace(/^"|"$/g, "")));
+  const head = rows.shift() ?? [];
+  const ci = head.indexOf("resultCode"), ei = head.indexOf("element");
+  if (ci < 0 || ei < 0) return {};
+  return Object.fromEntries(rows.filter((r) => r[ci] && r[ei]).map((r) => [r[ci], r[ei]]));
+}
+
+function XbrlMapCard({ t, map, onChange }: { t: T; map: XbrlMap | null; onChange: () => void }) {
+  const act = useAction();
+  const [ns, setNs] = useState(map?.namespace ?? "");
+  const [prefix, setPrefix] = useState(map?.prefix ?? "");
+  const [file, setFile] = useState<File | null>(null);
+  const [done, setDone] = useState(false);
+  useEffect(() => { setNs(map?.namespace ?? ""); setPrefix(map?.prefix ?? ""); }, [map?.namespace, map?.prefix]);
+  async function load() {
+    if (!file) return;
+    setDone(false);
+    const elements = parseElementMap(file.name, await file.text());
+    if (!Object.keys(elements).length) { act.setError(new EsgApiError(422, t("xbrlFileBad"))); return; }
+    const r = await act.run("map", () => esgApi("/settings/xbrl-map", { method: "PUT", json: { namespace: ns.trim(), prefix: prefix.trim(), elements } }));
+    if (r) { setDone(true); setFile(null); onChange(); }
+  }
+  async function clear() {
+    const r = await act.run("clear", () => esgApi("/settings/xbrl-map", { method: "DELETE" }));
+    if (r) { setDone(false); onChange(); }
+  }
+  return (
+    <Card data-testid="xbrl-map-card">
+      <CardHeader className="pb-2"><CardTitle className="text-base">{t("xbrlMap")}</CardTitle><CardDescription>{t("xbrlMapDesc")}</CardDescription></CardHeader>
+      <CardContent className="space-y-4">
+        <p className="text-sm text-slate-700" data-testid="xbrl-map-status">
+          {map ? t("xbrlMapLoaded", { n: groupIn(map.elements), ns: map.namespace, prefix: map.prefix, when: map.loadedAt ? fmtDateTime(map.loadedAt) : "—", who: map.loadedBy ?? "—" }) : t("xbrlMapNone")}
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field id="xbrl-ns" label={t("xbrlNs")}><Input id="xbrl-ns" value={ns} onChange={(e) => setNs(e.target.value)} placeholder="https://…" data-testid="xbrl-ns" /></Field>
+          <Field id="xbrl-prefix" label={t("xbrlPrefix")}><Input id="xbrl-prefix" value={prefix} onChange={(e) => setPrefix(e.target.value)} data-testid="xbrl-prefix" /></Field>
+          <Field id="xbrl-file" label={t("xbrlFile")}>
+            <Input id="xbrl-file" type="file" accept=".csv,.json,text/csv,application/json" onChange={(e) => setFile(e.target.files?.[0] ?? null)} data-testid="xbrl-file" />
+          </Field>
+          <div className="flex items-end"><a className="text-sm text-primary-700 underline underline-offset-4" href="/api/esg/brsr/xbrl/element-template.csv" data-testid="xbrl-template">{t("xbrlTemplate")}</a></div>
+        </div>
+        <ActionError error={act.error} />
+        {done && <Alert variant="success" data-testid="xbrl-map-saved"><CheckCircle2 /><AlertDescription>{t("xbrlMapSaved")}</AlertDescription></Alert>}
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={load} disabled={!file || !ns.trim() || !prefix.trim() || !!act.busy} data-testid="xbrl-load">{act.busy === "map" ? <Spinner /> : <Save className="h-4 w-4" />} {t("xbrlLoad")}</Button>
+          {map && <Button variant="outline" onClick={clear} disabled={!!act.busy} data-testid="xbrl-clear">{t("xbrlClear")}</Button>}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 function CompanyTab({ t }: { t: T }) {
   const { st, form, setForm, saved, act, save } = useSettingsForm();
   return (
@@ -179,9 +250,19 @@ function CompanyTab({ t }: { t: T }) {
               <Field id="xbrl-version" label={t("xbrlVersion")}><Input id="xbrl-version" value={form.xbrlTaxonomyVersion ?? ""} onChange={(e) => setForm({ ...form, xbrlTaxonomyVersion: e.target.value })} /></Field>
             </CardContent>
           </Card>
+          <XbrlMapCard t={t} map={st.data?.xbrlMap ?? null} onChange={st.reload} />
+          <Card>
+            <CardHeader className="pb-2"><CardTitle className="text-base">{t("assessor")}</CardTitle><CardDescription>{t("assessorDesc")}</CardDescription></CardHeader>
+            <CardContent>
+              <div className="flex items-center justify-between gap-4">
+                <div><Label htmlFor="assessor-downloads" className="text-sm font-medium">{t("assessorDownloads")}</Label><p className="text-xs text-slate-500">{t("assessorDownloadsHelp")}</p></div>
+                <Switch id="assessor-downloads" checked={form.assessorDownloads} onCheckedChange={(v) => setForm({ ...form, assessorDownloads: v })} data-testid="assessor-downloads-switch" aria-label={t("assessorDownloads")} />
+              </div>
+            </CardContent>
+          </Card>
           <ActionError error={act.error} />
           {saved && <Alert variant="success" data-testid="settings-saved"><CheckCircle2 /><AlertDescription>{t("saved")}</AlertDescription></Alert>}
-          <Button onClick={() => save(["companyName", "shortName", "cin", "logoUrl", "defaultLocale", "display", "xbrlEntryPoint", "xbrlTaxonomyVersion"])} disabled={!!act.busy} data-testid="settings-save">
+          <Button onClick={() => save(["companyName", "shortName", "cin", "logoUrl", "defaultLocale", "display", "xbrlEntryPoint", "xbrlTaxonomyVersion", "assessorDownloads"])} disabled={!!act.busy} data-testid="settings-save">
             {act.busy ? <Spinner /> : <Save className="h-4 w-4" />} {t("save")}
           </Button>
         </>

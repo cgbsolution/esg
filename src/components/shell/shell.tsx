@@ -6,16 +6,23 @@
 import { ChevronDown, LogOut, Menu, SlidersHorizontal, X } from "lucide-react";
 import * as DialogP from "@radix-ui/react-dialog";
 import * as MenuP from "@radix-ui/react-dropdown-menu";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { useEsgMe } from "@/components/esg/esg-provider";
 import { roleLabel } from "@/lib/esg/format";
+import { useEsgI18n } from "@/lib/esg/i18n";
 import { withoutPeriod } from "@/lib/esg/period";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "./brand";
 import { locate, stagesFor } from "./nav";
+import { localiseStages } from "./nav-labels";
 import { PeriodControl } from "./period-control";
+
+// Demo mode's persona switcher exists only in a build made with NEXT_PUBLIC_DEMO_MODE=true. In every
+// other build this is the constant null, so the switcher's code is not shipped at all.
+const PersonaSwitcher = process.env.NEXT_PUBLIC_DEMO_MODE === "true" ? dynamic(() => import("@/components/demo/persona-switcher"), { ssr: false }) : null;
 
 async function signOut() {
   await fetch("/api/session/logout", { method: "POST" }).catch(() => undefined);
@@ -30,7 +37,9 @@ export function Shell({ children }: { children: ReactNode }) {
   const filters = withoutPeriod(useSearchParams().toString());
   const { me, has, flag, reload } = useEsgMe();
   const [open, setOpen] = useState(false);
-  const stages = stagesFor(has, me.aiEnabled, flag, me.hiddenPages);
+  const { locale } = useEsgI18n(me.defaultLocale);
+  // The navigation follows the language chosen on any screen, like the page content.
+  const stages = localiseStages(stagesFor(has, me.aiEnabled, flag, me.hiddenPages), locale);
   const { stage, page } = locate(stages, path);
   const home = stages[0]?.home ?? "/";
 
@@ -125,6 +134,7 @@ export function Shell({ children }: { children: ReactNode }) {
       )}
 
       <main id="content" className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-16 pt-7 lg:px-8"><Fragment key={filters}>{children}</Fragment></main>
+      {PersonaSwitcher && <PersonaSwitcher />}
 
       <DialogP.Root open={open} onOpenChange={setOpen}>
         <DialogP.Portal>

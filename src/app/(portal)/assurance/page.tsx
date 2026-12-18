@@ -20,7 +20,7 @@ import { RequirePerm } from "@/components/esg/esg-provider";
 import { DataState, EmptyState, Section, Spinner, StatusBadge } from "@/components/esg/ui";
 import { EsgApiError, esgApi, esgDownload, useEsg } from "@/lib/esg/api";
 import { fmtDate } from "@/lib/esg/format";
-import { type AssuranceQuery, type Engagement, Field, QueryStatusBadge, Thread } from "../_assurance/shared";
+import { type AssuranceQuery, type Engagement, ENGAGEMENT_TYPES, Field, QueryStatusBadge, Thread, engagementTypeLabel } from "../_assurance/shared";
 import Link from "next/link";
 
 type Assessor = { id: string; name: string; email: string; firm: string };
@@ -56,10 +56,17 @@ function AssuranceInner() {
     queries.reload();
   };
 
-  const toggleEngagement = async (e: Engagement) => {
-    await esgApi(`/assurance/engagements/${e.id}`, { method: "PATCH", json: { status: e.status === "ACTIVE" ? "CLOSED" : "ACTIVE" } });
+  const [engErr, setEngErr] = useState<string | null>(null);
+  const patchEngagement = async (e: Engagement, json: { status?: string; assuranceLevel?: string }) => {
+    setEngErr(null);
+    try {
+      await esgApi(`/assurance/engagements/${e.id}`, { method: "PATCH", json });
+    } catch (x) {
+      setEngErr((x as EsgApiError).message);
+    }
     engagements.reload();
   };
+  const toggleEngagement = (e: Engagement) => patchEngagement(e, { status: e.status === "ACTIVE" ? "CLOSED" : "ACTIVE" });
 
   const exportCsv = async () => {
     setExportErr(null);
@@ -86,7 +93,8 @@ function AssuranceInner() {
         }
       />
 
-      <Section title="Engagements" description="Who may see which financial year. An engagement only opens once all 12 months of its FY are locked.">
+      <Section title="Engagements" description="Who may see which financial year. An engagement only opens once all 12 months of its FY are locked. BRSR Core can be assured or assessed: set the type on each engagement.">
+        {engErr && <Alert variant="destructive" className="mb-3"><AlertDescription>{engErr}</AlertDescription></Alert>}
         <DataState state={engagements} empty={(d) => d.length === 0} rows={3}>
           {(rows) => (
             <Table data-testid="engagements-table">
@@ -94,7 +102,7 @@ function AssuranceInner() {
                 <TableRow>
                   <TableHead>Engagement</TableHead>
                   <TableHead>Firm</TableHead>
-                  <TableHead>Level</TableHead>
+                  <TableHead>Type</TableHead>
                   <TableHead>FY</TableHead>
                   <TableHead>Assessors</TableHead>
                   <TableHead>Queries</TableHead>
@@ -110,7 +118,13 @@ function AssuranceInner() {
                       <div className="text-xs text-slate-500">Created {fmtDate(e.createdAt)}{e.createdBy ? ` by ${e.createdBy}` : ""}</div>
                     </TableCell>
                     <TableCell>{e.firmName}</TableCell>
-                    <TableCell><Badge className="border-slate-200 bg-slate-50 text-slate-700">{e.assuranceLevel === "REASONABLE" ? "Reasonable" : "Limited"}</Badge></TableCell>
+                    <TableCell>
+                      <Select value={e.assuranceLevel} onValueChange={(v) => v !== e.assuranceLevel && patchEngagement(e, { assuranceLevel: v })}
+                        className="w-48" aria-label={`Engagement type for ${e.name}`} data-testid="engagement-type">
+                        {ENGAGEMENT_TYPES.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
+                        {!ENGAGEMENT_TYPES.some((t) => t.value === e.assuranceLevel) && <SelectItem value={e.assuranceLevel}>{engagementTypeLabel(e.assuranceLevel)}</SelectItem>}
+                      </Select>
+                    </TableCell>
                     <TableCell>
                       <div className="flex flex-col gap-1">
                         <span>{e.fy}</span>
@@ -305,20 +319,19 @@ function CreateEngagementDialog({ open, onOpenChange, onCreated }: { open: boole
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>New assessor engagement</DialogTitle>
-          <DialogDescription>Named assessors get read-only access to the BRSR Core figures, lineage and evidence of the chosen FY — once all its months are locked.</DialogDescription>
+          <DialogDescription>Named assessors get read-only access to the BRSR Core figures, lineage and evidence of the chosen FY, once all its months are locked.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           <Field label="Engagement name" htmlFor="eng-name">
-            <Input id="eng-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="BRSR Core reasonable assurance FY 2025-26" data-testid="eng-name" />
+            <Input id="eng-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={`BRSR Core ${engagementTypeLabel(level).toLowerCase()} ${activeFy || "FY 2025-26"}`} data-testid="eng-name" />
           </Field>
           <Field label="Assurance firm" htmlFor="eng-firm">
             <Input id="eng-firm" value={firm} onChange={(e) => setFirm(e.target.value)} placeholder="Firm name" data-testid="eng-firm" />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Assurance level">
-              <Select value={level} onValueChange={setLevel} aria-label="Assurance level">
-                <SelectItem value="REASONABLE">Reasonable assurance</SelectItem>
-                <SelectItem value="LIMITED">Limited assurance</SelectItem>
+            <Field label="Engagement type" hint="BRSR Core can be assured or assessed. You can change this later.">
+              <Select value={level} onValueChange={setLevel} aria-label="Engagement type" data-testid="eng-type">
+                {ENGAGEMENT_TYPES.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
               </Select>
             </Field>
             <Field label="Financial year" hint={fyInfo ? (fyInfo.complete ? "All 12 months locked." : "Not fully locked — the assessor sees nothing until it is.") : undefined}>

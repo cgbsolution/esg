@@ -60,7 +60,7 @@ export default function MaccPage() {
                   {s.sites.map((x) => <SelectItem key={x.id} value={x.id}>{x.code} · {x.name}</SelectItem>)}
                 </Select></div>
               <p className="ml-auto text-xs text-slate-500" data-testid="macc-rate">
-                Discount rate {groupTrim(s.discountRatePct, 1)} %{s.carbonPriceInr != null ? ` · internal carbon price ${fmtInr(s.carbonPriceInr)} per tCO2e` : ""} ·{" "}
+                Discount rate {groupTrim(s.discountRatePct, 1)}%{s.carbonPriceInr != null ? ` · internal carbon price ${fmtInr(s.carbonPriceInr)} per tCO2e` : ""} ·{" "}
                 <Link className="text-river-700 underline" href="/settings">change in Settings</Link>
               </p>
             </div>

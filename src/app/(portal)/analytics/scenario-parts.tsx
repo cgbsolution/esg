@@ -161,12 +161,12 @@ export function YearTable({ out }: { out: Outputs }) {
 export function describeAssumptions(a: Assumptions): string[] {
   const g = a.gridFactor;
   const grid = g.mode === "FLAT" ? "Grid factor held at the base year's"
-    : g.mode === "TREND" ? `Grid factor changes ${groupTrim(Number(g.trendPct ?? 0), 2)} % a year`
+    : g.mode === "TREND" ? `Grid factor changes ${groupTrim(Number(g.trendPct ?? 0), 2)}% a year`
     : `Grid factor follows ${(g.path ?? []).map((p) => `${groupTrim(Number(p.value), 3)} by ${p.year}`).join(", ")}`;
   return [
-    `Production grows ${groupTrim(Number(a.productionGrowthPct), 2)} % a year; turnover ${groupTrim(Number(a.turnoverGrowthPct), 2)} % a year`,
+    `Production grows ${groupTrim(Number(a.productionGrowthPct), 2)}% a year; turnover ${groupTrim(Number(a.turnoverGrowthPct), 2)}% a year`,
     grid,
-    a.reShare.length ? `Renewable electricity ${a.reShare.map((r) => `${groupTrim(Number(r.pct), 1)} % by ${r.year}`).join(", ")}` : "Renewable share held at the base year's",
+    a.reShare.length ? `Renewable electricity ${a.reShare.map((r) => `${groupTrim(Number(r.pct), 1)}% by ${r.year}`).join(", ")}` : "Renewable share held at the base year's",
     `${a.projectIds.length} project${a.projectIds.length === 1 ? "" : "s"} switched on`,
   ];
 }

@@ -2,12 +2,13 @@
 
 // F15 (assessor side) — read-only workspace for an external assessor:
 // BRSR Core figures of a fully locked FY, one click to lineage, evidence
-// downloads (logged), queries on individual figures, and every value approved
-// over an anomaly flag (with the reviewer's justification) and restatement.
+// opened in the browser (logged; downloaded only if the company allows it),
+// queries on individual figures, and every value approved over an anomaly
+// flag (with the reviewer's justification) and restatement.
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { AlertOctagon, AlertTriangle, Download, Eye, FileText, Lock, MessageSquarePlus, Reply, Scale } from "lucide-react";
+import { AlertOctagon, AlertTriangle, ArrowLeft, Download, Eye, FileText, Lock, MessageSquarePlus, Reply, Scale } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -21,17 +22,22 @@ import { RequirePerm } from "@/components/esg/esg-provider";
 import { DataState, EmptyState, LineageValue, Section, Spinner } from "@/components/esg/ui";
 import { EsgApiError, esgApi, esgDownload, useEsg } from "@/lib/esg/api";
 import { fmtDate, fmtMonth, fmtValue } from "@/lib/esg/format";
-import { type AssuranceQuery, type Engagement, QueryStatusBadge, Thread } from "../_assurance/shared";
+import { type AssuranceQuery, type Engagement, QueryStatusBadge, Thread, engagementTypeLabel, queryCountText } from "../_assurance/shared";
 
-type Figure = { resultCode: string; label: string; unit: string; resultId: string | null; value: number | null; computable: boolean; note: string | null; recalculated: boolean; openQueries: number };
+type Figure = {
+  resultCode: string; label: string; unit: string; resultId: string | null; value: number | null; computable: boolean; note: string | null; recalculated: boolean;
+  openQueries: number; answeredQueries: number;
+};
 type Core = {
-  engagement: { id: string; name: string; firmName: string; fy: string; assuranceLevel: string };
+  engagement: { id: string; name: string; firmName: string; fy: string; assuranceLevel: string; assuranceLevelLabel?: string };
   companyName: string;
   fy: string;
   runId: string | null;
   attributes: { attribute: number; title: string; status: string; figures: Figure[] }[];
 };
-type Evidence = { id: string; originalName: string; sizeBytes: number; periodMonth: string | null; siteName: string | null; metricName: string | null };
+type Evidence = {
+  id: string; originalName: string; mimeType: string; sizeBytes: number; viewable: boolean; periodMonth: string | null; siteName: string | null; metricName: string | null;
+};
 type Override = {
   recordId: string; current: boolean; periodMonth: string | null; siteName: string | null; metricName: string; value: number | null; unit: string;
   severity: "BLOCK" | "WARN"; reviewer: string | null; reviewedAt: string | null; reasonCode: string | null; reason: string | null; justification: string | null;
@@ -57,6 +63,13 @@ function AssessorInner() {
     if (!eid && engs.data?.length) setEid((engs.data.find((e) => e.fyLocked) ?? engs.data[0]).id);
   }, [engs.data, eid]);
   const eng = engs.data?.find((e) => e.id === eid);
+  const reloadEngs = engs.reload;
+  useEffect(() => {
+    // the query counts on the engagement follow a query raised or replied to here
+    const h = () => reloadEngs();
+    window.addEventListener("esg-assessor-queries", h);
+    return () => window.removeEventListener("esg-assessor-queries", h);
+  }, [reloadEngs]);
 
   return (
     <div className="space-y-6">
@@ -75,9 +88,9 @@ function AssessorInner() {
       <Alert variant="info" size="lg" data-testid="readonly-banner">
         <Lock />
         <div>
-          <AlertTitle>Read-only assessor access</AlertTitle>
+          <AlertTitle>Read-only. Every file you open is logged.</AlertTitle>
           <AlertDescription className="mt-1">
-            You can view figures, lineage and evidence of fully locked financial years only. Nothing here can be changed, and every evidence download is logged.
+            You see the figures, lineage and evidence of fully locked financial years. Nothing here can be changed. Each file you open is recorded against your name.
           </AlertDescription>
         </div>
       </Alert>
@@ -92,8 +105,14 @@ function AssessorInner() {
                   <div><span className="text-slate-500">Engagement</span><div className="font-semibold" data-testid="engagement-name">{eng.name}</div></div>
                   <div><span className="text-slate-500">Company</span><div className="font-semibold">{eng.companyName}</div></div>
                   <div><span className="text-slate-500">Firm</span><div className="font-semibold">{eng.firmName}</div></div>
-                  <div><span className="text-slate-500">Level</span><div className="font-semibold">{eng.assuranceLevel === "REASONABLE" ? "Reasonable assurance" : "Limited assurance"}</div></div>
+                  <div><span className="text-slate-500">Type</span><div className="font-semibold" data-testid="engagement-type">{eng.assuranceLevelLabel ?? engagementTypeLabel(eng.assuranceLevel)}</div></div>
                   <div><span className="text-slate-500">Financial year</span><div className="font-semibold">{eng.fy}</div></div>
+                  <div>
+                    <span className="text-slate-500">Queries</span>
+                    <div className="font-semibold" data-testid="engagement-query-counts" title="Open: waiting for the company. Answered: waiting for you.">
+                      {queryCountText(eng.queryCounts.OPEN, eng.queryCounts.ANSWERED)}
+                    </div>
+                  </div>
                 </CardContent>
               </Card>
               {eng.fyLocked ? (
@@ -121,6 +140,12 @@ function CoreFigures({ engagement }: { engagement: Engagement }) {
   const core = useEsg<Core>(`/assessor/core?engagementId=${engagement.id}`);
   const [evFor, setEvFor] = useState<Figure | null>(null);
   const [askFor, setAskFor] = useState<Figure | null>(null);
+  const reloadCore = core.reload;
+  useEffect(() => {
+    const h = () => reloadCore();
+    window.addEventListener("esg-assessor-queries", h);
+    return () => window.removeEventListener("esg-assessor-queries", h);
+  }, [reloadCore]);
   return (
     <>
       <DataState state={core} rows={6}>
@@ -147,7 +172,8 @@ function CoreFigures({ engagement }: { engagement: Engagement }) {
                             {f.label}
                             <div className="mt-0.5 flex flex-wrap gap-1">
                               {f.recalculated && <Badge className="border-violet-200 bg-violet-50 text-violet-800">Recalculated</Badge>}
-                              {f.openQueries > 0 && <Badge className="border-amber-200 bg-amber-50 text-amber-900">{f.openQueries} open {f.openQueries === 1 ? "query" : "queries"}</Badge>}
+                              {f.openQueries > 0 && <Badge className="border-amber-200 bg-amber-50 text-amber-900" data-testid="figure-open-queries" title="Waiting for the company">{f.openQueries} open</Badge>}
+                              {f.answeredQueries > 0 && <Badge className="border-blue-200 bg-blue-50 text-blue-800" data-testid="figure-answered-queries" title="Answered, waiting for you">{f.answeredQueries} answered</Badge>}
                             </div>
                           </TableCell>
                           <TableCell className="text-right"><LineageValue resultId={f.resultId} value={f.value} unit={f.unit} computable={f.computable} note={f.note} /></TableCell>
@@ -174,7 +200,7 @@ function CoreFigures({ engagement }: { engagement: Engagement }) {
         )}
       </DataState>
       <EvidenceDialog engagementId={engagement.id} figure={evFor} onClose={() => setEvFor(null)} />
-      <RaiseQueryDialog engagement={engagement} figure={askFor} onClose={() => setAskFor(null)} onDone={core.reload} />
+      <RaiseQueryDialog engagement={engagement} figure={askFor} onClose={() => setAskFor(null)} />
     </>
   );
 }
@@ -258,29 +284,82 @@ function Overrides({ engagement }: { engagement: Engagement }) {
   );
 }
 
+/** A file opened for reading in the browser, through the logged view route. */
+async function evidenceForViewing(e: Evidence): Promise<Blob> {
+  const res = await fetch(`/api/esg/evidence/${e.id}/view`, { cache: "no-store" });
+  if (!res.ok) {
+    let message = "This file could not be opened.";
+    try {
+      const b = await res.json();
+      if (typeof b?.detail === "string") message = b.detail;
+    } catch {
+      /* not JSON */
+    }
+    throw new EsgApiError(res.status, message);
+  }
+  return new Blob([await res.blob()], { type: e.mimeType });
+}
+
+type Shown = { ev: Evidence; url: string | null; text: string | null };
+
 function EvidenceDialog({ engagementId, figure, onClose }: { engagementId: string; figure: Figure | null; onClose: () => void }) {
-  const ev = useEsg<{ recordCount: number; evidence: Evidence[] }>(figure?.resultId ? `/assessor/evidence?engagementId=${engagementId}&resultId=${figure.resultId}` : null);
+  const ev = useEsg<{ recordCount: number; evidence: Evidence[]; canDownload: boolean }>(figure?.resultId ? `/assessor/evidence?engagementId=${engagementId}&resultId=${figure.resultId}` : null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const download = async (e: Evidence) => {
+  const [shown, setShown] = useState<Shown | null>(null);
+  const canDownload = !!ev.data?.canDownload;
+  useEffect(() => () => { if (shown?.url) URL.revokeObjectURL(shown.url); }, [shown]);
+  useEffect(() => { if (!figure) { setShown(null); setErr(null); } }, [figure]);
+  const run = async (e: Evidence, fn: () => Promise<void>) => {
     setErr(null);
     setBusy(e.id);
     try {
-      await esgDownload(`/evidence/${e.id}/download`, e.originalName);
+      await fn();
     } catch (x) {
       setErr((x as Error).message);
     } finally {
       setBusy(null);
     }
   };
+  const view = (e: Evidence) => run(e, async () => {
+    const blob = await evidenceForViewing(e);
+    setShown(e.mimeType.startsWith("text/") ? { ev: e, url: null, text: await blob.text() } : { ev: e, url: URL.createObjectURL(blob), text: null });
+  });
+  const download = (e: Evidence) => run(e, () => esgDownload(`/evidence/${e.id}/download`, e.originalName));
   return (
     <Dialog open={!!figure} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className={`max-h-[90vh] overflow-y-auto ${shown ? "sm:max-w-4xl" : "sm:max-w-2xl"}`}>
         <DialogHeader>
           <DialogTitle>Evidence · {figure?.label}</DialogTitle>
-          <DialogDescription>Source documents attached to the records behind this figure. Downloads are logged against your name.</DialogDescription>
+          <DialogDescription>
+            Source documents attached to the records behind this figure.{" "}
+            {canDownload ? "Every file you open or download is logged against your name." : "Files open here and cannot be downloaded. Every file you open is logged against your name."}
+          </DialogDescription>
         </DialogHeader>
         {err && <Alert variant="destructive"><AlertDescription>{err}</AlertDescription></Alert>}
+        {shown ? (
+          <div className="space-y-3" data-testid="evidence-viewer">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" variant="ghost" onClick={() => setShown(null)} data-testid="evidence-back"><ArrowLeft className="h-3.5 w-3.5" /> All files</Button>
+              <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-800">{shown.ev.originalName}</span>
+              {canDownload && (
+                <Button size="sm" variant="outline" onClick={() => download(shown.ev)} disabled={busy === shown.ev.id} data-testid="evidence-download">
+                  {busy === shown.ev.id ? <Spinner /> : <Download className="h-3.5 w-3.5" />} Download
+                </Button>
+              )}
+            </div>
+            <div className="overflow-hidden rounded-md border bg-slate-50">
+              {shown.text !== null ? (
+                <pre className="max-h-[520px] overflow-auto whitespace-pre p-3 text-xs text-slate-800" data-testid="evidence-text">{shown.text}</pre>
+              ) : shown.ev.mimeType === "application/pdf" ? (
+                <iframe src={`${shown.url}#toolbar=0&navpanes=0`} title={shown.ev.originalName} className="h-[520px] w-full" data-testid="evidence-pdf" />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={shown.url ?? ""} alt={shown.ev.originalName} className="mx-auto max-h-[520px] object-contain" data-testid="evidence-img" />
+              )}
+            </div>
+          </div>
+        ) : (
         <DataState state={ev} rows={3}>
           {(d) =>
             d.evidence.length === 0 ? (
@@ -291,7 +370,7 @@ function EvidenceDialog({ engagementId, figure, onClose }: { engagementId: strin
                   <TableRow>
                     <TableHead>Document</TableHead>
                     <TableHead>Site · month</TableHead>
-                    <TableHead className="text-right">Download</TableHead>
+                    <TableHead className="text-right">Open</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -303,9 +382,18 @@ function EvidenceDialog({ engagementId, figure, onClose }: { engagementId: strin
                       </TableCell>
                       <TableCell className="text-sm">{e.siteName}<div className="text-xs text-slate-500">{fmtMonth(e.periodMonth)}</div></TableCell>
                       <TableCell className="text-right">
-                        <Button size="sm" variant="outline" onClick={() => download(e)} disabled={busy === e.id} data-testid="evidence-download">
-                          {busy === e.id ? <Spinner /> : <Download className="h-3.5 w-3.5" />} Download
-                        </Button>
+                        <div className="flex justify-end gap-1">
+                          {e.viewable ? (
+                            <Button size="sm" variant="outline" onClick={() => view(e)} disabled={busy === e.id} data-testid="evidence-view">
+                              {busy === e.id ? <Spinner /> : <Eye className="h-3.5 w-3.5" />} View
+                            </Button>
+                          ) : !d.canDownload && <span className="text-xs text-slate-500">This file type cannot be shown here</span>}
+                          {d.canDownload && (
+                            <Button size="sm" variant="ghost" onClick={() => download(e)} disabled={busy === e.id} data-testid="evidence-download" title="Download">
+                              <Download className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Download</span>
+                            </Button>
+                          )}
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -314,6 +402,7 @@ function EvidenceDialog({ engagementId, figure, onClose }: { engagementId: strin
             )
           }
         </DataState>
+        )}
         {figure?.resultId && (
           <DialogFooter>
             <Button variant="outline" asChild>
@@ -326,7 +415,7 @@ function EvidenceDialog({ engagementId, figure, onClose }: { engagementId: strin
   );
 }
 
-function RaiseQueryDialog({ engagement, figure, onClose, onDone }: { engagement: Engagement; figure: Figure | null; onClose: () => void; onDone: () => void }) {
+function RaiseQueryDialog({ engagement, figure, onClose, onDone }: { engagement: Engagement; figure: Figure | null; onClose: () => void; onDone?: () => void }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -338,8 +427,8 @@ function RaiseQueryDialog({ engagement, figure, onClose, onDone }: { engagement:
       await esgApi("/assessor/queries", { method: "POST", json: { engagementId: engagement.id, resultCode: figure.resultCode, question: text.trim() } });
       setText("");
       onClose();
-      onDone();
-      window.dispatchEvent(new Event("esg-assessor-queries"));
+      onDone?.();
+      window.dispatchEvent(new Event("esg-assessor-queries")); // the query list, the figure badges and the counts reload
     } catch (e) {
       setErr((e as EsgApiError).message);
     } finally {
@@ -382,13 +471,13 @@ function MyQueries({ engagementId }: { engagementId: string }) {
       await esgApi(`/assessor/queries/${replyTo.id}/reply`, { method: "POST", json: { text: text.trim() } });
       setReplyTo(null);
       setText("");
-      reload();
+      window.dispatchEvent(new Event("esg-assessor-queries")); // a reply reopens the query: list, badges and counts reload
     } catch (e) {
       setErr((e as EsgApiError).message);
     }
   };
   return (
-    <Section title="Queries" description="Your questions on this engagement and the company's answers.">
+    <Section title="Queries" description="Your questions on this engagement and the company's answers. Open: waiting for the company. Answered: waiting for you.">
       <DataState state={qs} rows={2}>
         {(rows) =>
           rows.length === 0 ? (
