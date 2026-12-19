@@ -14,7 +14,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Textarea } from "@/components/ui/textarea";
 import { AiBadge, DataState, Spinner } from "@/components/esg/ui";
 import { EsgApiError, esgApi, useEsg } from "@/lib/esg/api";
-import { fmtDateTime, groupTrim } from "@/lib/esg/format";
+import { fmtDateTime, groupTrim, providerLabel } from "@/lib/esg/format";
 import { cn } from "@/lib/utils";
 
 type Cite = { ref: string; label: string; value: number | string | null; unit: string | null; href: string | null; kind: string; runHash?: string; fy?: string; site?: string };
@@ -147,7 +147,7 @@ function TurnView({ t }: { t: Turn }) {
     <li className="space-y-2" data-testid="copilot-turn">
       <p className="ml-auto w-fit max-w-[85%] rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-800">{t.question}</p>
       <div className="space-y-3 rounded-lg border border-violet-100 bg-violet-50/30 p-3">
-        <div className="flex items-center gap-2 text-xs text-slate-500"><AiBadge label="AI answer" /> {t.provider}
+        <div className="flex items-center gap-2 text-xs text-slate-500"><AiBadge label="AI answer" /> {providerLabel(t.provider)}
           {t.tools.length > 0 && <span className="flex items-center gap-1"><Wrench className="h-3 w-3" />{t.tools.map((u) => TOOL_LABEL[u.name] ?? u.name).join(" → ")}</span>}
         </div>
         <Cited text={body} cites={t.citations} />
@@ -170,7 +170,7 @@ function Cited({ text, cites }: { text: string; cites: Cite[] }) {
         if (!m) return <Fragment key={i}>{p}</Fragment>;
         const c = by.get(m[1]);
         if (!c) return <Fragment key={i} />;
-        const chip = "mx-0.5 rounded bg-violet-100 px-1 text-xs font-semibold text-violet-800";
+        const chip = "rounded bg-violet-100 px-1 text-xs font-semibold text-violet-800";
         const title = `${c.label}: ${show(c)}`;
         return c.href
           ? <Link key={i} href={c.href} className={cn(chip, "underline-offset-2 hover:underline")} title={title} data-testid="copilot-cite" data-kind={c.kind}>{m[1]}</Link>
@@ -180,7 +180,7 @@ function Cited({ text, cites }: { text: string; cites: Cite[] }) {
   );
 }
 
-const show = (c: Cite) => (typeof c.value === "number" ? `${groupTrim(c.value, 3)}${c.unit ? ` ${c.unit}` : ""}` : `${c.value ?? "—"}${c.unit ? ` ${c.unit}` : ""}`);
+const show = (c: Cite) => `${typeof c.value === "number" ? groupTrim(c.value, 3) : c.value ?? "—"}${c.unit === "%" ? "%" : c.unit ? ` ${c.unit}` : ""}`;
 
 function Sources({ cites }: { cites: Cite[] }) {
   return (

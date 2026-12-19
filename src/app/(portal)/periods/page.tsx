@@ -27,6 +27,9 @@ import { approverText, type Restatement } from "@/lib/esg/restatements";
 type Period = { id: string; month: string; label: string; fy: string; status: string; version: number; lockedAt: string | null; lockedBy: string | null; openBlockers: number };
 type Metric = { code: string; name: string; unit: string; allowedUnits: string[]; frequency?: string };
 
+/** A month that has not begun can have a row already (an annual form is filed against the year's last month); it is not open. */
+const notBegun = (p: Period) => p.status === "OPEN" && new Date(p.month) > new Date();
+
 export default function PeriodsPage() {
   return (
     <RequirePerm perm="ESG.READ">
@@ -99,7 +102,7 @@ function Periods() {
                       <TableRow key={p.id} data-testid={`period-row-${p.month.slice(0, 7)}`} data-status={p.status}>
                         <TableCell className="font-medium">{p.label}</TableCell>
                         <TableCell className="text-sm text-slate-600">{p.fy}</TableCell>
-                        <TableCell><StatusBadge status={p.status} /></TableCell>
+                        <TableCell><StatusBadge status={notBegun(p) ? "FUTURE" : p.status} /></TableCell>
                         <TableCell className="text-right tabular-nums">v{p.version}</TableCell>
                         <TableCell className="text-sm text-slate-600">{p.lockedAt ? <span className="flex items-center gap-1"><Lock className="h-3 w-3" /> {fmtDateTime(p.lockedAt)} · {p.lockedBy}</span> : "—"}</TableCell>
                         <TableCell className="text-right tabular-nums">{p.openBlockers ? <Link className="font-semibold text-rose-700 hover:underline" href={`/quality?month=${p.month.slice(0, 7)}&severity=BLOCKER&state=OPEN`}>{p.openBlockers}</Link> : 0}</TableCell>

@@ -33,7 +33,7 @@ export const BILL_M = defineCompleteMessages({
   en: {
     title: "Bills", desc: "Upload electricity, fuel, water and waste bills. Each is read into draft entries for you to check against the bill and confirm.",
     drop: "Drop bills here", dropHint: "PDF, JPEG or PNG, up to {mb} MB each. Several at once is fine.", dropHintPdf: "PDF bills with a text layer, up to {mb} MB each. Several at once is fine. The built-in reader cannot read photos or scans.", choose: "Choose files", camera: "Take a photo",
-    site: "Site", siteAuto: "Find the site from the meter number", uploading: "Uploading {name}…", uploaded: "{name} uploaded. Reading it now.",
+    site: "Site", siteAuto: "Find the site from the meter number", uploading: "Uploading {name}…", uploaded: "{name} uploaded. Reading it now.", uploadedRead: "{name} uploaded and read.",
     duplicate: "{name} was uploaded before.", openEarlier: "Open the earlier upload", failedUpload: "{name} was not uploaded: {reason}",
     pagesUsed: "{used} of {cap} bill pages read this month", capTitle: "Monthly limit reached", email: "Email bills",
     emailDesc: "Send bills as attachments from your registered email address to:", emailOff: "Email-in is not set up on this server yet.",
@@ -64,7 +64,7 @@ export const BILL_M = defineCompleteMessages({
   hi: {
     title: "बिल", desc: "बिजली, ईंधन, पानी और कचरे के बिल अपलोड करें। हर बिल पढ़कर ड्राफ़्ट प्रविष्टियाँ बनती हैं, जिन्हें आप बिल से मिलाकर पुष्टि करते हैं।",
     drop: "बिल यहाँ छोड़ें", dropHint: "PDF, JPEG या PNG, हर फ़ाइल {mb} MB तक। एक साथ कई फ़ाइलें चलेंगी।", dropHintPdf: "टेक्स्ट वाली PDF बिल, हर फ़ाइल {mb} MB तक। एक साथ कई फ़ाइलें चलेंगी। अंतर्निहित रीडर फ़ोटो या स्कैन नहीं पढ़ सकता।", choose: "फ़ाइलें चुनें", camera: "फ़ोटो लें",
-    site: "साइट", siteAuto: "मीटर नंबर से साइट पहचानें", uploading: "{name} अपलोड हो रहा है…", uploaded: "{name} अपलोड हुआ। अब पढ़ा जा रहा है।",
+    site: "साइट", siteAuto: "मीटर नंबर से साइट पहचानें", uploading: "{name} अपलोड हो रहा है…", uploaded: "{name} अपलोड हुआ। अब पढ़ा जा रहा है।", uploadedRead: "{name} अपलोड हुआ और पढ़ा गया।",
     duplicate: "{name} पहले अपलोड हो चुका है।", openEarlier: "पहले वाला अपलोड खोलें", failedUpload: "{name} अपलोड नहीं हुआ: {reason}",
     pagesUsed: "इस महीने {cap} में से {used} बिल पेज पढ़े गए", capTitle: "मासिक सीमा पूरी", email: "बिल ईमेल करें",
     emailDesc: "अपने पंजीकृत ईमेल पते से बिल अटैचमेंट के रूप में भेजें:", emailOff: "इस सर्वर पर ईमेल से बिल भेजना अभी चालू नहीं है।",
@@ -95,7 +95,7 @@ export const BILL_M = defineCompleteMessages({
   kn: {
     title: "ಬಿಲ್‌ಗಳು", desc: "ವಿದ್ಯುತ್, ಇಂಧನ, ನೀರು ಮತ್ತು ತ್ಯಾಜ್ಯದ ಬಿಲ್‌ಗಳನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ. ಪ್ರತಿ ಬಿಲ್ ಓದಿ ಕರಡು ನಮೂದುಗಳಾಗುತ್ತವೆ; ನೀವು ಬಿಲ್ ಜೊತೆ ಹೋಲಿಸಿ ದೃಢೀಕರಿಸುತ್ತೀರಿ.",
     drop: "ಬಿಲ್‌ಗಳನ್ನು ಇಲ್ಲಿ ಬಿಡಿ", dropHint: "PDF, JPEG ಅಥವಾ PNG, ಪ್ರತಿಯೊಂದೂ {mb} MB ವರೆಗೆ. ಒಮ್ಮೆಗೆ ಹಲವು ಸರಿ.", dropHintPdf: "ಪಠ್ಯವಿರುವ PDF ಬಿಲ್‌ಗಳು, ಪ್ರತಿಯೊಂದೂ {mb} MB ವರೆಗೆ. ಒಮ್ಮೆಗೆ ಹಲವು ಸರಿ. ಅಂತರ್ನಿರ್ಮಿತ ರೀಡರ್ ಫೋಟೋ ಅಥವಾ ಸ್ಕ್ಯಾನ್ ಓದಲಾರದು.", choose: "ಫೈಲ್‌ಗಳನ್ನು ಆರಿಸಿ", camera: "ಫೋಟೋ ತೆಗೆಯಿರಿ",
-    site: "ಸೈಟ್", siteAuto: "ಮೀಟರ್ ಸಂಖ್ಯೆಯಿಂದ ಸೈಟ್ ಹುಡುಕಿ", uploading: "{name} ಅಪ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ…", uploaded: "{name} ಅಪ್‌ಲೋಡ್ ಆಯಿತು. ಈಗ ಓದಲಾಗುತ್ತಿದೆ.",
+    site: "ಸೈಟ್", siteAuto: "ಮೀಟರ್ ಸಂಖ್ಯೆಯಿಂದ ಸೈಟ್ ಹುಡುಕಿ", uploading: "{name} ಅಪ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ…", uploaded: "{name} ಅಪ್‌ಲೋಡ್ ಆಯಿತು. ಈಗ ಓದಲಾಗುತ್ತಿದೆ.", uploadedRead: "{name} ಅಪ್‌ಲೋಡ್ ಆಗಿ ಓದಲಾಗಿದೆ.",
     duplicate: "{name} ಮೊದಲೇ ಅಪ್‌ಲೋಡ್ ಆಗಿದೆ.", openEarlier: "ಹಿಂದಿನ ಅಪ್‌ಲೋಡ್ ತೆರೆಯಿರಿ", failedUpload: "{name} ಅಪ್‌ಲೋಡ್ ಆಗಲಿಲ್ಲ: {reason}",
     pagesUsed: "ಈ ತಿಂಗಳು {cap} ರಲ್ಲಿ {used} ಬಿಲ್ ಪುಟಗಳನ್ನು ಓದಲಾಗಿದೆ", capTitle: "ಮಾಸಿಕ ಮಿತಿ ತಲುಪಿದೆ", email: "ಬಿಲ್‌ಗಳನ್ನು ಇಮೇಲ್ ಮಾಡಿ",
     emailDesc: "ನಿಮ್ಮ ನೋಂದಾಯಿತ ಇಮೇಲ್ ವಿಳಾಸದಿಂದ ಬಿಲ್‌ಗಳನ್ನು ಲಗತ್ತಾಗಿ ಕಳುಹಿಸಿ:", emailOff: "ಈ ಸರ್ವರ್‌ನಲ್ಲಿ ಇಮೇಲ್ ಮೂಲಕ ಬಿಲ್ ಕಳುಹಿಸುವುದು ಇನ್ನೂ ಸಿದ್ಧವಿಲ್ಲ.",
@@ -126,7 +126,7 @@ export const BILL_M = defineCompleteMessages({
   ta: {
     title: "பில்கள்", desc: "மின்சாரம், எரிபொருள், தண்ணீர், கழிவு பில்களைப் பதிவேற்றுங்கள். ஒவ்வொன்றும் படிக்கப்பட்டு வரைவுப் பதிவுகளாகும்; நீங்கள் பில்லுடன் ஒப்பிட்டு உறுதிசெய்வீர்கள்.",
     drop: "பில்களை இங்கே விடுங்கள்", dropHint: "PDF, JPEG அல்லது PNG, ஒவ்வொன்றும் {mb} MB வரை. ஒரே நேரத்தில் பலவும் சரி.", dropHintPdf: "உரையுள்ள PDF பில்கள், ஒவ்வொன்றும் {mb} MB வரை. ஒரே நேரத்தில் பலவும் சரி. உள்ளமைந்த வாசிப்பான் புகைப்படம் அல்லது ஸ்கேனைப் படிக்க முடியாது.", choose: "கோப்புகளைத் தேர்வுசெய்க", camera: "புகைப்படம் எடுக்க",
-    site: "தளம்", siteAuto: "மீட்டர் எண்ணிலிருந்து தளத்தைக் கண்டறிக", uploading: "{name} பதிவேறுகிறது…", uploaded: "{name} பதிவேற்றப்பட்டது. இப்போது படிக்கப்படுகிறது.",
+    site: "தளம்", siteAuto: "மீட்டர் எண்ணிலிருந்து தளத்தைக் கண்டறிக", uploading: "{name} பதிவேறுகிறது…", uploaded: "{name} பதிவேற்றப்பட்டது. இப்போது படிக்கப்படுகிறது.", uploadedRead: "{name} பதிவேற்றப்பட்டு படிக்கப்பட்டது.",
     duplicate: "{name} முன்பே பதிவேற்றப்பட்டது.", openEarlier: "முந்தைய பதிவேற்றத்தைத் திற", failedUpload: "{name} பதிவேற்றப்படவில்லை: {reason}",
     pagesUsed: "இந்த மாதம் {cap} இல் {used} பில் பக்கங்கள் படிக்கப்பட்டன", capTitle: "மாத வரம்பு எட்டப்பட்டது", email: "பில்களை மின்னஞ்சல் செய்க",
     emailDesc: "உங்கள் பதிவுசெய்த மின்னஞ்சல் முகவரியிலிருந்து பில்களை இணைப்பாக இதற்கு அனுப்புங்கள்:", emailOff: "இந்த சர்வரில் மின்னஞ்சல் மூலம் பில் அனுப்புவது இன்னும் அமைக்கப்படவில்லை.",

@@ -14,6 +14,8 @@ export const ASSETS = join(DEMO_DIR, "assets");
  *  below it (demo/assemble.ts), so a caption never covers the UI being shown. */
 export const FRAME = { w: 1920, h: 1080, band: 120 } as const;
 export const PAGE_H = FRAME.h - FRAME.band;
+/** The page is drawn at this many video pixels per page pixel, so its text is large enough to read in a video window. */
+export const PAGE_SCALE = 1.25;
 
 function loadEnvFile(file: string): void {
   if (!existsSync(file)) return;

@@ -18,7 +18,7 @@ test("a bill becomes a checked draft, then a submitted value with its evidence",
   await signIn(page, S08);
   await page.goto("/intake");
   await expect(page.getByTestId("pages-used")).toBeVisible();
-  await expect(page.getByTestId("inbound-address")).toContainText("bills+ktw@");
+  await expect(page.getByTestId("inbound-address")).toHaveCount(0); // email-in is not set up here, so a contributor is not offered it
 
   // The April bill is already in the portal: the upload is refused and points to it.
   await page.getByTestId("intake-file").setInputFiles(join(BILLS, "bescom-ht-2026-04.pdf"));

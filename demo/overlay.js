@@ -10,7 +10,9 @@
   const BRAND = "#164c40";
   const EASE = "cubic-bezier(.45,.05,.25,1)";
   const KEY = "esg-demo-cursor";
-  let layer, cursor, ripple, spot, capText = "";
+  let layer, cursor, ripple, spot, sheet, capText = "";
+  // The element under the spotlight: measured again on every frame, so the spotlight stays on it when the page moves.
+  let held = null, heldPad = 8, heldAt = "";
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const vw = () => window.innerWidth;
@@ -28,6 +30,10 @@
     layer.id = "demo-overlay";
     layer.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:2147483647;";
     document.documentElement.appendChild(layer);
+
+    sheet = document.createElement("div");
+    sheet.style.cssText = "position:fixed;inset:0;opacity:0;visibility:hidden;background:#26332f;transition:opacity 260ms ease;overflow:hidden;";
+    layer.appendChild(sheet);
 
     spot = document.createElement("div");
     spot.style.cssText = `position:fixed;left:0;top:0;width:0;height:0;opacity:0;border-radius:6px;` +
@@ -82,13 +88,43 @@
     await sleep(160);
   }
 
+  /** The box to draw around r, kept inside the window so its edge is always seen. */
+  function around(r, pad) {
+    const x = Math.max(6, r.x - pad), y = Math.max(6, r.y - pad);
+    return { x, y, w: Math.min(vw() - 6, r.x + r.width + pad) - x, h: Math.min(vh() - 6, r.y + r.height + pad) - y };
+  }
+
+  function follow() {
+    if (!held) return;
+    if (!held.isConnected) { held = null; spot.style.opacity = "0"; return; }
+    const q = around(held.getBoundingClientRect(), heldPad), at = [q.x, q.y, q.w, q.h].map(Math.round).join();
+    if (at !== heldAt) {
+      heldAt = at;
+      spot.style.transition = "opacity 260ms ease";
+      spot.style.left = `${q.x}px`; spot.style.top = `${q.y}px`; spot.style.width = `${q.w}px`; spot.style.height = `${q.h}px`;
+    }
+    requestAnimationFrame(follow);
+  }
+
+  /** Spotlight an element, and stay on it. */
+  async function hold(el, pad = 8) {
+    const r = el.getBoundingClientRect();
+    highlight(r, pad);
+    const q = around(r, pad);
+    heldAt = [q.x, q.y, q.w, q.h].map(Math.round).join();
+    await sleep(340); // let it glide there first
+    held = el; heldPad = pad;
+    requestAnimationFrame(follow);
+  }
+
   function highlight(r, pad = 8) {
     ensure();
+    held = null;
     if (!r) {
       spot.style.opacity = "0";
       return;
     }
-    const spotRect = { x: r.x - pad, y: r.y - pad, w: r.width + pad * 2, h: r.height + pad * 2 };
+    const spotRect = around(r, pad);
     const fresh = spot.style.opacity === "0" || !spot.style.opacity;
     if (fresh) spot.style.transition = "opacity 260ms ease";
     spot.style.left = `${spotRect.x}px`;
@@ -108,7 +144,9 @@
   /** Zoom the page so the region is `scale` times larger, kept on screen. */
   async function zoom(r, scale = 1.4, ms = 500) {
     ensure();
-    const b = document.body, sx = window.scrollX, sy = window.scrollY, W = vw(), H = vh(), m = 40;
+    const b = document.body, sx = window.scrollX, sy = window.scrollY, W = vw(), H = vh(), m = 28;
+    scale = Math.min(scale, (W - 2 * m) / r.width, (H - 2 * m) / r.height); // never larger than the window
+    if (scale < 1.06) return;
     const cx = r.x + r.width / 2, cy = r.y + r.height / 2;
     const zw = r.width * scale, zh = r.height * scale;
     let tx = zw > W - 2 * m ? W / 2 : Math.min(Math.max(cx, zw / 2 + m), W - zw / 2 - m);
@@ -176,6 +214,7 @@
 
   /** The spotlight is fixed to the window: fade it out before the page scrolls under it; the next highlight fades it in. */
   function hideSpot() {
+    held = null;
     if (spot && spot.style.opacity === "1") spot.style.opacity = "0";
   }
 
@@ -185,5 +224,50 @@
     await eased(() => window.scrollY, (v) => window.scrollTo(0, v), Math.max(0, Math.min(max, window.scrollY + dy)), ms);
   }
 
-  window.__demo = { ensure, moveTo, click, highlight, caption, zoom, unzoom, reveal, scrollBy, get pos() { return pos; }, get captionText() { return capText; } };
+  /** A file that was just downloaded, opened over the page: the pages of a PDF as pictures, or the lines of a text file. */
+  function openFile(f) {
+    ensure();
+    hideSpot();
+    const bar = `<div style="position:absolute;left:0;right:0;top:0;height:46px;background:#14201c;color:#fff;display:flex;align-items:center;gap:14px;padding:0 22px;` +
+      `font:600 15px 'Hanken Grotesk Variable',sans-serif;z-index:2"><span>${f.name}</span><span style="font-weight:450;color:#b4d2c7">${f.note}</span></div>`;
+    const body = f.image
+      ? `<img id="demo-file" src="${f.image}" style="position:absolute;left:50%;top:62px;width:${f.width}px;margin-left:${-f.width / 2}px;background:#fff;box-shadow:0 6px 30px rgba(0,0,0,.45)">`
+      : `<pre id="demo-file" style="position:absolute;left:60px;right:60px;top:66px;margin:0;padding:20px 0;background:#fff;color:#14201c;border-radius:4px;box-shadow:0 6px 30px rgba(0,0,0,.45);` +
+        `font:500 15.5px/1.62 Consolas,'Cascadia Mono',monospace;overflow:hidden">` +
+        f.lines.map((l) => `<div data-n="${l.n}" style="display:flex;padding:0 22px 0 0"><span style="flex:none;width:74px;text-align:right;padding-right:20px;color:#8a9a94">${l.n}</span>` +
+          `<span style="white-space:pre-wrap;word-break:break-word">${l.text.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</span></div>`).join("") + "</pre>";
+    sheet.innerHTML = bar + body;
+    sheet.style.visibility = "visible";
+    sheet.style.opacity = "1";
+  }
+
+  /** Bring a part of the open file (fractions of the page, or a line number) to the middle, and spotlight it. */
+  async function lookAt(box, pad = 8) {
+    const el = sheet.querySelector("#demo-file");
+    if (el.complete === false) await new Promise((r) => { el.onload = r; });
+    if (box.line) {
+      const l = el.querySelector(`[data-n="${box.line}"]`);
+      return hold(l, 4);
+    }
+    const h = el.getBoundingClientRect().height, w = el.getBoundingClientRect().width;
+    const from = parseFloat(el.style.top), mid = (box.y + box.h / 2) * h;
+    const to = Math.min(62, Math.max(vh() - 24 - h, vh() * 0.46 - mid));
+    if (Math.abs(to - from) > 2) {
+      hideSpot();
+      await eased(() => parseFloat(el.style.top), (v) => { el.style.top = `${v}px`; }, to, 700);
+    }
+    const r = el.getBoundingClientRect();
+    highlight({ x: r.x + box.x * w, y: r.y + box.y * h, width: box.w * w, height: box.h * h }, pad);
+  }
+
+  async function closeFile() {
+    if (!sheet || sheet.style.visibility === "hidden") return;
+    hideSpot();
+    sheet.style.opacity = "0";
+    await sleep(280);
+    sheet.style.visibility = "hidden";
+    sheet.innerHTML = "";
+  }
+
+  window.__demo = { ensure, hold, openFile, lookAt, closeFile, moveTo, click, highlight, caption, zoom, unzoom, reveal, scrollBy, get pos() { return pos; }, get captionText() { return capText; } };
 })();

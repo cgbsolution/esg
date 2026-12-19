@@ -30,7 +30,7 @@ type Sync = { id: string; trigger: string; by: string; startedAt: string; finish
 type Outcome = { site: string; month: string; metric: string; value: number; outcome: string; code?: string; message?: string; recordId?: string; restatementId?: string; before?: number };
 type Group = { id: string; periodMonth: string; site: string | null; figures: { metricCode: string; metric: string; newValue: number; unit: string }[] };
 type Feed = {
-  connected: boolean; enabled: boolean; autoApprove: boolean; schedule: string | null; tenantRef: string; mock: boolean; instanceUp: boolean | null;
+  connected: boolean; enabled: boolean; autoApprove: boolean; schedule: string | null; scheduleText: string | null; tenantRef: string; mock: boolean; instanceUp: boolean | null;
   baseUrl: string | null; webUrl: string | null; keyId: string; secretSet: boolean; secretName: string; months: Month[]; waitingReview: number;
   restatements: Group[]; syncs: Sync[]; canSync: boolean; canConfigure: boolean; canDemo: boolean;
 };
@@ -135,7 +135,7 @@ function FeedBody({ d, reload }: { d: Feed; reload: () => void }) {
             {d.mock
               ? <p className="text-slate-600">Sample SafeOps360 inside the portal: no tenant or key to set up.</p>
               : <p className="text-slate-600">Tenant <span className="font-mono text-xs">{d.tenantRef}</span> · key <span className="font-mono text-xs">{d.keyId}</span></p>}
-            <p className="text-slate-600">{d.schedule ? <>Schedule <span className="font-mono text-xs">{d.schedule}</span> (IST)</> : "No schedule: sync by hand"}</p>
+            <p className="text-slate-600">{d.scheduleText ?? "No schedule: sync by hand"}</p>
             <p className="text-slate-600">{d.autoApprove ? "Unchanged figures SafeOps360 has signed off are approved by rule" : "Every figure waits for a reviewer"}</p>
           </CardContent>
         </Card>

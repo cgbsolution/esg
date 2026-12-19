@@ -69,10 +69,11 @@ function Intake() {
         <LoadingState rows={3} label={i18n.t("loading")} />
       ) : (
         <div className="grid gap-5 lg:grid-cols-3">
-          {canUpload && <UploadCard cfg={cfg.data} t={t} onUploaded={() => { list.reload(); cfg.reload(); }} />}
+          {canUpload && <UploadCard cfg={cfg.data} t={t} docs={list.data?.items ?? []} onUploaded={() => { list.reload(); cfg.reload(); }} />}
           <div className={cn("space-y-5", canUpload ? "" : "lg:col-span-3")}>
             <UsageCard cfg={cfg.data} t={t} />
-            <EmailCard cfg={cfg.data} t={t} />
+            {/* An address that nothing listens to yet is shown only to the person who can set it up. */}
+            {(cfg.data.emailReady || has("ESG.ADMIN")) && <EmailCard cfg={cfg.data} t={t} />}
           </div>
         </div>
       )}
@@ -157,7 +158,7 @@ function MonthChips({ d, t, monthLabel }: { d: DocBrief; t: ReturnType<typeof us
   );
 }
 
-function UploadCard({ cfg, t, onUploaded }: { cfg: Config; t: ReturnType<typeof useBillMessages>; onUploaded: () => void }) {
+function UploadCard({ cfg, t, docs, onUploaded }: { cfg: Config; t: ReturnType<typeof useBillMessages>; docs: DocBrief[]; onUploaded: () => void }) {
   const [site, setSite] = useState<string>(cfg.homeSite ?? "");
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [over, setOver] = useState(false);
@@ -245,23 +246,28 @@ function UploadCard({ cfg, t, onUploaded }: { cfg: Config; t: ReturnType<typeof 
         {!cfg.aiEnabled && <p className="text-sm text-amber-900">{t("aiOff")}</p>}
         {uploads.length > 0 && (
           <ul className="space-y-1.5" aria-live="polite" data-testid="intake-uploads">
-            {uploads.map((u) => (
-              <li key={u.key} data-state={u.state}
+            {uploads.map((u) => {
+              // what the list below says about the same file, so the two never disagree
+              const doc = u.state === "done" ? docs.find((d) => d.id === u.docId) : undefined;
+              const read = !!doc && !doc.busy;
+              return (
+              <li key={u.key} data-state={u.state} data-read={read}
                 className={cn("flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm",
                   u.state === "error" ? "border-rose-200 bg-rose-50" : u.state === "duplicate" ? "border-amber-300 bg-amber-50" : "bg-white")}>
                 <span className="flex min-w-0 items-center gap-2">
                   {u.state === "uploading" ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : u.state === "done" ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" />
                     : <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" />}
                   <span className="min-w-0">
-                    {u.state === "uploading" ? t("uploading", { name: u.name }) : u.state === "done" ? t("uploaded", { name: u.name })
+                    {u.state === "uploading" ? t("uploading", { name: u.name }) : u.state === "done" ? t(read && doc.status !== "FAILED" ? "uploadedRead" : "uploaded", { name: u.name })
                       : u.state === "duplicate" ? t("duplicate", { name: u.name }) : t("failedUpload", { name: u.name, reason: u.message ?? "" })}
                   </span>
                 </span>
                 {u.href && (u.state === "duplicate" || u.state === "done") && (
-                  <Link href={u.href} className="font-medium text-river-700 underline underline-offset-4">{u.state === "duplicate" ? t("openEarlier") : t("stReady")}</Link>
+                  <Link href={u.href} className="font-medium text-river-700 underline underline-offset-4">{u.state === "duplicate" ? t("openEarlier") : t(read ? docStatus(doc).key : "stReading")}</Link>
                 )}
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
       </CardContent>

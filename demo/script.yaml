@@ -10,7 +10,7 @@
 # minutes); on a scene, the whole scene. Everything else is in both.
 #
 # Every figure said or captioned is read from the screen named beside it, and the `expect` actions stop the
-# recording if the screen says something else. Narration is written as it is to be read (Indian English);
+# recording if the screen says something else. `showfile` opens the file just downloaded over the page: its real pages or lines. Narration is written as it is to be read (Indian English);
 # demo/lexicon.json turns abbreviations into speech and numbers are spoken the Indian way.
 # `adapted` lists, per scene, every place where the walkthrough differs from the brief and why.
 
@@ -63,8 +63,8 @@ scenes:
         caption: "Sep 2026 ready to lock; Oct 2026 in review with 8 blockers"
         do:
           - expect: { target: { testid: year-strip-large }, text: 8 blockers }
-          - highlight: { target: { testid: year-strip-large }, hold: 2.6 }
-          - zoom: { target: { css: '[data-testid="year-strip-large"] > li', nth: 6 }, scale: 1.6 }
+          - highlight: { target: { testid: year-strip-large }, hold: 5.6 }
+          - highlight: { target: { css: '[data-testid="year-strip-large"] > li', nth: 6 }, hold: 0.3 }
       - say: >-
           Below are the headline figures for FY 2025-26, each against the year before. Scope 1 and 2 emissions fell
           two per cent, to 51,852 tonnes of CO2e.
@@ -75,13 +75,6 @@ scenes:
           - expect: { target: { testid: headline-figures }, text: "51,852" }
           - highlight: { target: { testid: headline-figures }, hold: 1.8 }
           - zoom: { target: { css: '[data-testid="headline-figures"] tbody tr', nth: 0 }, scale: 1.3 }
-      - say: >-
-          On the right is everything waiting for someone's action. We start with the month-end close.
-        caption: Everything waiting for action
-        short: false
-        do:
-          - unzoom: true
-          - highlight: { target: { testid: waiting }, hold: 0.4 }
     adapted:
       - The opening names the company as fictional and reads the month strip and one headline figure from the home page.
 
@@ -98,8 +91,8 @@ scenes:
         do:
           - expect: { target: { testid: close-completeness }, text: 100% }
           - expect: { target: { testid: close-blockers }, text: "0" }
-          - highlight: { target: { testid: close-completeness }, hold: 1.2 }
-          - highlight: { target: { testid: close-blockers }, hold: 1.2 }
+          - highlight: { target: { testid: close-completeness, up: 2 }, hold: 1.2 }
+          - highlight: { target: { testid: close-blockers, up: 2 }, hold: 1.2 }
           - highlight: { target: { text: this month can be locked }, hold: 0.3 }
       - say: >-
           Meera locks it. Locking runs the final calculation for the month, and records the run and its outputs
@@ -109,7 +102,7 @@ scenes:
           - click: { target: { testid: lock-period }, then: false }
           - wait: { testid: close-ok }
           - expect: { target: { testid: close-ok }, text: Sep 2026 is locked }
-          - highlight: { target: { testid: close-ok }, hold: 0.3 }
+          - highlight: { target: { testid: close-ok }, hold: 2.4 }
       - say: >-
           October is not ready. Ninety-eight per cent of it is approved, but eight blockers are still open.
         caption: "Oct 2026: 98% approved, 8 open blockers"
@@ -117,26 +110,27 @@ scenes:
           - goto: /close?month=2026-10
           - expect: { target: { testid: close-completeness }, text: 98% }
           - expect: { target: { testid: close-blockers }, text: "8" }
-          - highlight: { target: { testid: close-completeness }, hold: 1.0 }
-          - highlight: { target: { testid: close-blockers }, hold: 0.3 }
+          - highlight: { target: { testid: close-completeness, up: 2 }, hold: 1.0 }
+          - highlight: { target: { testid: close-blockers, up: 2 }, hold: 0.3 }
       - say: >-
-          At Unit 01, two flags are open on October's data. We will follow them through review in a moment.
-        caption: "Unit 01: 2 flagged"
+          At Unit 01, one value is flagged. We will follow it, from review to correction.
+        caption: "Unit 01: 1 flagged"
         short: false
         do:
-          - expect: { target: { testid: close-site-KTW-S01 }, text: 2 flagged }
-          - zoom: { target: { testid: close-site-KTW-S01 }, scale: 1.25 }
+          - expect: { target: { testid: close-site-KTW-S01 }, text: 1 flagged }
+          - highlight: { target: { testid: close-site-KTW-S01 }, hold: 0.3 }
       - say: >-
-          If she tries to lock October anyway, the portal refuses, and links each issue that blocks it.
-        caption: Lock refused, with each blocking issue linked
+          If she tries to lock October anyway, the portal refuses, and links to what is holding it back.
+        caption: "Lock refused: 8 blockers, with links to them"
         do:
           - unzoom: true
           - click: { target: { testid: lock-period }, then: false }
           - wait: { testid: lock-refused }
-          - highlight: { target: { testid: lock-refused }, hold: 0.3 }
+          - expect: { target: { testid: lock-refused }, text: "8" }
+          - highlight: { target: { testid: lock-refused }, hold: 2.2 }
     adapted:
       - September is locked on camera; the success message names the calculation run and its outputs hash.
-      - "The refusal message counts data-quality issues only, so its number differs from the 8 open blockers on the card; the narration does not quote it (see the run report's screen notes)."
+      - The refusal and the card count the same 8 blockers.
 
   - slug: review
     title: A blocked value, and the checker returns it
@@ -172,29 +166,36 @@ scenes:
           - highlight: { target: { testid: flag-EVIDENCE_VALUE_MISMATCH }, hold: 2.2 }
           - zoom: { target: { testid: flag-suggestion }, scale: 1.3 }
       - say: >-
-          Its twelve-month history, and the comparison with similar plants, make the problem plain.
+          Its own history, and the comparison with similar plants, make the problem plain.
         caption: Its own history, and similar plants
         short: false
         do:
           - unzoom: true
-          - highlight: { target: { testid: sparkline }, hold: 2.0 }
-          - highlight: { target: { testid: peer-bars }, hold: 0.3 }
+          - highlight: { target: { testid: sparkline, up: 1 }, hold: 2.0 }
+          - highlight: { target: { testid: peer-bars, up: 1 }, hold: 0.3 }
       - say: >-
-          He returns it to Lakshmi, with a note.
-        caption: Returned to the plant, with a note
+          Could Suresh, the checker, approve it? No. A blocked value needs a written reason, kept with the value
+          and shown to the assessor.
+        caption: A blocked value cannot be approved without a written reason
         do:
           - unzoom: true
-          - click: { target: { testid: panel-return }, then: false }
-          - type: { into: { testid: panel-comment }, text: "The bill says 3,44,475 kWh. Please enter the units from the bill.", delay: 32 }
-          - click: { target: { testid: panel-return-confirm }, then: true }
-          - pause: 0.6
+          - click: { target: { testid: panel-approve }, then: false }
+          - wait: { testid: approve-dialog }
+          - click: { target: { testid: approve-confirm }, then: false }
+          - expect: { target: { testid: approve-problem }, text: Choose a reason }
+          - highlight: { target: { testid: approve-problem }, hold: 1.6 }
       - say: >-
-          It now waits in the returned list until Lakshmi sends it again.
-        caption: Waiting on the plant
-        short: false
+          So he returns it to Lakshmi, with a note.
+        caption: Returned to the plant, with a note
         do:
+          - press: Escape
+          - waitgone: { testid: approve-dialog }
+          - click: { target: { testid: panel-return }, then: false }
+          - type: { into: { testid: panel-comment }, text: "The bill says 3,44,475 kWh. Please enter the units from the bill.", delay: 26 }
+          - click: { target: { testid: panel-return-confirm }, then: true }
+          - waitgone: { testid: review-panel }
           - click: { target: { testid: review-tab-returned }, then: true }
-          - highlight: { target: { testid: review-table }, hold: 0.3 }
+          - highlight: { target: { testid: review-row-ELEC_GRID_KWH-2026-10 }, hold: 1.4 }
     adapted:
       - The persona is Unit 01's checker (checker_s01), so the thread stays with one unit from review to the next bill.
 
@@ -247,7 +248,7 @@ scenes:
           - expect: { target: { testid: submit-success }, text: "-5.1%" }
           - highlight: { target: { testid: submit-success }, hold: 0.3 }
     adapted:
-      - "The language switch is shown on her October list: the page content changes to Kannada; the navigation bar stays in English."
+      - "The language switch is shown on her October list: the navigation, page tabs and page change to Kannada. Site names and the checker's note stay as they were entered."
       - The value typed is the one the checker's panel quotes from the October bill; the rehearsal checks that they agree.
 
   - slug: bill-upload
@@ -264,7 +265,8 @@ scenes:
           - highlight: { target: { testid: intake-site }, hold: 0.8 }
           - upload: { into: { testid: intake-file }, via: { testid: intake-choose }, file: electricity-bill-KTW-S01-2026-11.pdf }
           - unhighlight: true
-          - wait: { css: '[data-testid="intake-uploads"] li[data-state="done"]' }
+          - wait: { css: '[data-testid="intake-uploads"] li[data-state="done"][data-read="true"]' }
+          - expect: { target: { testid: intake-uploads }, text: uploaded and read }
           - highlight: { target: { css: '[data-testid="intake-uploads"] li[data-state="done"]' }, hold: 0.3 }
       - say: >-
           The built-in reader takes each field from the text of the PDF, and shows how sure it is of each one.
@@ -291,6 +293,7 @@ scenes:
           The checks confirm that this account is the meter of Unit 01, that the bill covers thirty days, and that
           units times tariff match the energy charges.
         caption: "Meter of Unit 01; a 30-day period; units × tariff match the charges"
+        short: false
         do:
           - unzoom: true
           - expect: { target: { testid: check-METER_KNOWN }, text: is the meter of Unit 01 }
@@ -310,7 +313,7 @@ scenes:
           - click: { target: { testid: confirm }, then: false }
           - wait: { testid: confirm-results }
           - expect: { target: { testid: confirm-results }, text: Submitted for review }
-          - highlight: { target: { testid: confirm-results }, hold: 0.3 }
+          - highlight: { target: { testid: confirm-results }, hold: 1.4 }
       - say: >-
           The same bill cannot be counted twice. Upload it again, and it is refused as a duplicate.
         caption: The same bill again, refused as a duplicate
@@ -342,6 +345,7 @@ scenes:
           October is 5.1 per cent below September. November, read from the bill, is 1.8 per cent below October and
           7.2 per cent above November last year.
         caption: "Oct: -5.1% against Sep. Nov: -1.8% against Oct, +7.2% against Nov 2025"
+        short: false
         do:
           - expect: { target: { testid: review-row-ELEC_GRID_KWH-2026-10 }, text: "5.1%" }
           - expect: { target: { testid: review-row-ELEC_GRID_KWH-2026-11 }, text: "1.8%" }
@@ -351,17 +355,44 @@ scenes:
           - unzoom: true
           - zoom: { target: { testid: review-row-ELEC_GRID_KWH-2026-11 }, scale: 1.25 }
       - say: >-
-          He approves October.
-        caption: Oct 2026 approved
-        short: false
+          Suresh approves October, and it moves to the approved list.
+        caption: "Oct 2026 grid electricity approved: 3,44,475 kWh"
         do:
           - unzoom: true
           - click: { target: { testid: review-link, within: { testid: review-row-ELEC_GRID_KWH-2026-10 } }, then: false }
           - wait: { testid: review-panel }
           - click: { target: { testid: panel-approve }, then: true }
-          - pause: 0.8
+          - waitgone: { testid: review-panel }
+          - click: { target: { testid: review-tab-approved }, then: true }
+          - expect: { target: { testid: review-row-ELEC_GRID_KWH-2026-10 }, text: "3,44,475" }
+          - highlight: { target: { testid: review-row-ELEC_GRID_KWH-2026-10 }, hold: 1.8 }
     adapted:
       - Added to close the Unit 01 thread on screen; the history comparison is read from the queue rows.
+
+  - slug: safeops360
+    title: Safety figures from SafeOps360
+    persona: lead
+    who: [Meera Iyer, Sustainability lead]
+    url: /safeops360
+    ready: { testid: months-table }
+    beats:
+      - say: >-
+          Safety figures come from SafeOps360 every month: man-hours, injuries and incidents. Here, a sample
+          SafeOps360 inside the portal plays that part.
+        caption: "Man-hours and injuries from SafeOps360 (a sample feed in this demonstration)"
+        do:
+          - expect: { target: { text: Sample SafeOps360 inside the portal }, text: Sample SafeOps360 }
+          - highlight: { target: { text: Sample SafeOps360 inside the portal, up: 1 }, hold: 2.2 }
+          - highlight: { target: { testid: months-table }, hold: 0.3 }
+      - say: >-
+          When SafeOps360 changes a month that is already locked, nothing is overwritten. January's change at Unit 01
+          waits as a restatement request, until someone with that right decides.
+        caption: A change to a locked month waits as a restatement request
+        do:
+          - expect: { target: { testid: restatement-groups }, text: KTW-S01 · Jan 2026 }
+          - highlight: { target: { testid: restatement-groups }, hold: 0.3 }
+    adapted:
+      - The feed is the sample SafeOps360 that ships inside the portal; the page, the narration and the caption all say so. A live tenant is not connected on this server.
 
   - slug: restatement
     title: A restatement, with its reason and approver
@@ -378,7 +409,7 @@ scenes:
         do:
           - highlight: { target: { testid: restatement-row, has_text: Unit 04 }, hold: 0.3 }
       - say: >-
-          Diesel for the DG sets went from 4,264 litres to 5,032 litres. The reason: a second delivery invoice was
+          This restatement took the diesel at Unit 04 from 4,264 litres to 5,032 litres: a second delivery invoice was
           found after the month was locked.
         caption: "Aug 2025, Unit 04 diesel for DG sets: 4,264 L to 5,032 L"
         do:
@@ -387,14 +418,15 @@ scenes:
           - expect: { target: { testid: rs-before-after }, text: "4,264 L → 5,032 L" }
           - expect: { target: { testid: rs-reason-text }, text: second diesel delivery invoice }
           - highlight: { target: { testid: rs-before-after }, hold: 1.8 }
-          - highlight: { target: { testid: rs-reason-text }, hold: 0.3 }
+          - highlight: { target: { testid: rs-reason-text, up: 1 }, hold: 0.3 }
       - say: >-
           Meera Iyer requested it, and Arvind Rao approved it. Both steps are in the audit trail, with every figure
           the restatement changed.
         caption: Requested by Meera Iyer, approved by Arvind Rao
+        short: false
         do:
           - expect: { target: { testid: rs-approver }, text: Arvind Rao }
-          - highlight: { target: { testid: rs-approver }, hold: 1.2 }
+          - highlight: { target: { testid: rs-approver, up: 2 }, hold: 1.2 }
           - scroll: { testid: rs-audit }
           - highlight: { target: { testid: rs-audit }, hold: 0.3 }
     adapted:
@@ -415,9 +447,9 @@ scenes:
         do:
           - expect: { target: { testid: set-title }, text: CEA v22.0 }
           - highlight: { target: { testid: factor-set-IN-GENERIC-v3 }, hold: 1.2 }
-          - highlight: { target: { testid: set-title }, hold: 0.3 }
+          - highlight: { target: { testid: set-title, up: 2 }, hold: 0.3 }
       - say: >-
-          Arvind Rao published it, with its reason. The changed value is marked: the grid factor is now 0.675
+          Arvind Rao published this set of emission factors, with its reason. The grid factor is now 0.675
           kilograms per kilowatt hour, down from 0.71.
         caption: "Grid factor 0.675 kgCO2e/kWh, previously 0.71"
         do:
@@ -442,21 +474,16 @@ scenes:
           - expect: { target: { testid: calc-run-title }, text: Sep 2026 lock }
           - zoom: { target: { testid: calc-run-row }, scale: 1.2 }
       - say: >-
-          Verify recomputes the run from its inputs, and compares the fingerprints.
-        caption: Verify recomputes the run
+          Verify recomputes the run from its inputs, and compares the fingerprints. They match.
+        caption: "Verify: recomputed, and the hashes match"
         short: false
         do:
           - unzoom: true
           - click: { target: { testid: verify-btn }, then: false }
           - wait: { testid: verify-result }
-      - say: >-
-          They match.
-        caption: Recomputed, and the hashes match
-        short: false
-        do:
           - expect: { target: { testid: verify-result }, text: Hashes match }
-          - zoom: { target: { testid: verify-result }, scale: 1.5 }
-          - pause: 1.5
+          - move: { testid: calc-run-title }
+          - highlight: { target: { testid: verify-result }, hold: 0.3 }
       - say: >-
           Any figure opens its lineage: the formula, the calculation run, and the exact factor version applied.
         caption: Any figure opens its lineage
@@ -484,17 +511,17 @@ scenes:
     ready: { testid: s3-total }
     beats:
       - say: >-
-          Scope 3 for FY 2025-26 is 2,27,460 tonnes. Fourteen of the fifteen categories are screened, and nine are
+          Scope 3 for FY 2025-26 is 2,27,461 tonnes. Fourteen of the fifteen categories are screened, and nine are
           relevant.
-        caption: "Scope 3, FY 2025-26: 2,27,460 tCO2e; 14 of 15 categories screened"
+        caption: "Scope 3, FY 2025-26: 2,27,461 tCO2e; 14 of 15 categories screened"
         short: false
         do:
-          - expect: { target: { testid: s3-total }, text: "2,27,460" }
+          - expect: { target: { testid: s3-total }, text: "2,27,461" }
           - expect: { target: { text: 14 of 15 categories screened }, text: 9 relevant }
           - highlight: { target: { testid: s3-total }, hold: 1.4 }
           - highlight: { target: { testid: s3-cat-1 }, hold: 0.3 }
       - say: >-
-          Purchased goods and services is the largest category. It opens to its 95 lines: three use the supplier's
+          In Scope 3, purchased goods and services is the largest. It opens to its 95 lines: three use the supplier's
           own figures, and the rest are spend-based.
         caption: "Category 1: 1,84,665 tCO2e from 95 lines"
         do:
@@ -511,12 +538,11 @@ scenes:
     who: [Meera Iyer, Sustainability lead]
     url: /chemistry
     ready: { testid: restricted-list }
-    short: false
     beats:
       - say: >-
-          For a garment maker, chemistry matters. Chemicals are screened against the company's own list, KTW RSL
-          and MRSL, version 2026 point 1.
-        caption: Screened against KTW RSL/MRSL 2026.1
+          For a garment maker, chemistry matters. Every chemical is screened against the company's own restricted
+          substances list.
+        caption: "Chemicals screened against the company's own list, KTW RSL/MRSL 2026.1"
         do:
           - expect: { target: { testid: restricted-list }, text: version 2026.1 }
           - highlight: { target: { testid: restricted-list }, hold: 0.3 }
@@ -545,15 +571,139 @@ scenes:
     adapted:
       - The list named is the company's own (KTW RSL/MRSL 2026.1), as the page states; ZDHC is not named.
 
+  - slug: materiality
+    title: Double materiality, from stakeholders' answers
+    persona: lead
+    who: [Meera Iyer, Sustainability lead]
+    url: /materiality
+    ready: { testid: responses-total }
+    short: false
+    beats:
+      - say: >-
+          Materiality starts with people. Sixty-four stakeholders have answered the survey: thirty inside the
+          company, and thirty-four outside.
+        caption: "64 survey responses: 30 internal, 34 external"
+        do:
+          - expect: { target: { testid: responses-total }, text: "64" }
+          - highlight: { target: { testid: response-counts }, hold: 0.3 }
+      - say: >-
+          Meera scores the topics from those answers. The matrix sets each topic's effect on the business against its
+          impact on people and the environment.
+        caption: Topics scored from the responses, on one matrix
+        do:
+          - scroll: { by: -4000, ms: 400 }
+          - click: { target: { testid: score-btn }, then: false }
+          - wait: { testid: materiality-matrix }
+          - highlight: { target: { testid: materiality-matrix }, hold: 0.3 }
+      - say: >-
+          But she cannot approve her own scores. The portal refuses: a different person must.
+        caption: Nobody approves their own scores
+        do:
+          - scroll: { by: -4000, ms: 600 }
+          - click: { target: { testid: approve-btn }, then: false }
+          - wait: { testid: materiality-error }
+          - highlight: { target: { testid: materiality-error }, hold: 0.3 }
+    adapted:
+      - The assessment is scored on camera; the refusal shown is the portal's own answer to her approving it.
+
+  - slug: planning
+    title: Where to invest, and where it leads
+    persona: lead
+    who: [Meera Iyer, Sustainability lead]
+    url: /analytics/macc
+    ready: { testid: macc-chart }
+    short: false
+    beats:
+      - say: >-
+          Ten projects stand on the abatement cost curve, cheapest first. By each project's own estimate, they cut
+          23,366 tonnes a year, and more than two thirds of that saves money over its life.
+        caption: "10 projects: 23,365.8 tCO2e a year, 15,945.8 of it saving money"
+        do:
+          - expect: { target: { testid: macc-count }, text: "10" }
+          - expect: { target: { text: "Of it, saving money", up: 1 }, text: "15,945.8" }
+          - expect: { target: { text: "Abatement a year (tCO2e)", up: 1 }, text: "23,365.8" }
+          - highlight: { target: { testid: macc-count, up: 1 }, hold: 2.4 }
+          - highlight: { target: { testid: macc-chart }, hold: 0.3 }
+      - say: >-
+          Scenarios carry the year forward. The approved plan takes Scope 1 and 2 to 45,671.5 tonnes in FY 2029-30.
+          With every project and a green-power purchase, they reach 26,049.8 in FY 2034-35.
+        caption: "Approved plan: 45,671.5 tCO2e in FY 2029-30. Every project: 26,049.8 in FY 2034-35"
+        do:
+          - goto: /analytics/scenarios
+          - click: { target: { testid: scenario-pick, nth: 0 }, then: false }
+          - click: { target: { testid: scenario-pick, nth: 1 }, then: false }
+          - click: { target: { testid: scenario-compare }, then: false }
+          - wait: { testid: compare-table }
+          - expect: { target: { testid: compare-table }, text: "45,671.5" }
+          - expect: { target: { testid: compare-table }, text: "26,049.8" }
+          - highlight: { target: { css: '[data-testid="compare"] svg' }, hold: 1.8 }
+          - highlight: { target: { css: '[data-testid="compare-table"] tbody tr', nth: 0 }, hold: 0.3 }
+    adapted:
+      - The page says the sample projects' costs are assumptions marked for a source check, so the narration calls them each project's own estimate.
+
+  - slug: copilot
+    title: Copilot, answering with sources
+    persona: lead
+    who: [Meera Iyer, Sustainability lead]
+    url: /copilot
+    ready: { testid: copilot-suggestion }
+    short: false
+    beats:
+      - say: >-
+          Copilot answers from the portal's own figures. Meera asks what is still blocking October. Seven blockers
+          are left, now that Unit 01's value is corrected.
+        caption: "What is blocking the October close? 7 open blockers"
+        do:
+          - click: { target: { testid: copilot-suggestion, has_text: October close }, then: false }
+          - wait: { testid: copilot-answer }
+          - expect: { target: { testid: copilot-answer }, text: 7 open blockers }
+          - highlight: { target: { testid: copilot-answer }, hold: 0.3 }
+      - say: >-
+          Every number links to its source, and a number that no look-up returned is taken out before she sees the
+          answer.
+        caption: Every number links to its source
+        do:
+          - click: { target: { css: '[data-testid="copilot-sources"] summary' }, then: false }
+          - highlight: { target: { testid: copilot-sources }, hold: 0.3 }
+    adapted:
+      - "The answer is written by the portal's built-in offline Copilot, as the label on screen says; no outside AI service is called."
+
+  - slug: connectors
+    title: Data that arrives on its own
+    persona: admin
+    who: [Arvind Rao, ESG admin]
+    url: /connectors
+    ready: { testid: connector-list }
+    short: false
+    beats:
+      - say: >-
+          Data can also arrive on its own. Arvind Rao looks after the connectors: fuel receipts from the ERP, the HR
+          workbook and a meter gateway.
+        caption: "Connectors: ERP fuel receipts, HR workbook, meter gateway"
+        do:
+          - highlight: { target: { testid: connector-list }, hold: 0.3 }
+      - say: >-
+          Every row is checked. This sample ERP file had eight: five were accepted, two were rejected, each with its
+          reason, and one was skipped.
+        caption: "8 rows read: 5 accepted, 2 rejected with reasons, 1 skipped"
+        do:
+          - click: { css: '[data-testid="connector-list"] a' }
+          - wait: { testid: run-list }
+          - expect: { target: { testid: run-list }, text: "Read 8 · Accepted 5 · Rejected 2 · Skipped 1" }
+          - highlight: { target: { testid: run-list }, hold: 2.0 }
+          - highlight: { target: { text: Why rows were rejected, up: 1 }, hold: 0.3 }
+    adapted:
+      - The connector run shown is a sample file uploaded by the seed; no live ERP, HR system or meter is connected.
+
   - slug: brsr
-    title: The BRSR, its filing readiness and XBRL
+    title: The BRSR and its XBRL file
     persona: admin
     who: [Arvind Rao, ESG admin]
     url: /brsr
     ready: { testid: tab-core }
     beats:
       - say: >-
-          Arvind Rao prepares the BRSR. It is assembled from this same data, and in BRSR Core every figure opens its
+          He also prepares the BRSR. It is assembled from this same data, and in BRSR Core every figure opens its
           lineage. The PPP intensities show the rate they used: twenty point zero two rupees per international dollar,
           from the factor set.
         caption: "BRSR Core: PPP intensities at 20.02 rupees per international dollar"
@@ -561,36 +711,39 @@ scenes:
         do:
           - expect: { target: { testid: core-ppp-basis }, text: "20.02" }
           - highlight: { target: { testid: core-figure-GHG_INTENSITY_PPP }, hold: 1.6 }
-          - zoom: { target: { testid: core-ppp-basis }, scale: 1.3 }
+          - highlight: { target: { testid: core-ppp-basis, up: 1 }, hold: 0.3 }
       - say: >-
-          Filing readiness lists what still stands in the way. Four items are open: one value without its bill, one
-          open assessor query, and the taxonomy entry point and element map, which are not set up yet.
-        caption: "Filing readiness: 4 to resolve"
+          In the BRSR, filing readiness lists what still stands in the way. Three items are open: an assessor's query,
+          and the official taxonomy's entry point and element map.
+        caption: "BRSR filing readiness: 3 to resolve"
+        short: false
         do:
           - unzoom: true
           - click: { target: { testid: filing-readiness }, then: false }
-          - expect: { target: { testid: readiness-state }, text: 4 to resolve }
-          - highlight: { target: { testid: readiness-evidence }, hold: 0.9 }
-          - highlight: { target: { testid: readiness-queries }, hold: 0.9 }
-          - highlight: { target: { testid: readiness-entry }, hold: 0.9 }
+          - expect: { target: { testid: readiness-state }, text: 3 to resolve }
+          - highlight: { target: { testid: readiness-queries }, hold: 1.2 }
+          - highlight: { target: { testid: readiness-entry }, hold: 1.0 }
           - highlight: { target: { testid: readiness-map }, hold: 0.3 }
       - say: >-
-          The XBRL export uses a schema generated from the disclosure catalogue, for internal review and assurance;
-          the page says a filing needs the official taxonomy. He exports it, and the export is recorded.
-        caption: "XBRL export, for internal review and assurance"
+          Arvind exports the BRSR as XBRL, and this is the file. Scope 2, with its year and its unit. It uses the portal's own
+          schema, for internal review and assurance; a filing needs the official one.
+        caption: "The exported XBRL file, for internal review and assurance"
         do:
           - scroll: { by: -4000, ms: 600 }
           - download: { testid: export-xbrl }
-          - expect: { target: { testid: xbrl-last-export }, text: "2026" }
-          - highlight: { target: { testid: xbrl-last-export }, hold: 0.3 }
+          - pause: 0.4
+          - showfile: { find: 'GhgS2LbTco2e contextRef="DFY2025_26"', lines: 18, before: 9, pad: -3 }
       - say: >-
           The full report also exports as a PDF.
         caption: The BRSR as a PDF
         short: false
         do:
+          - closefile: true
           - scroll: { by: -4000, ms: 600 }
           - download: { testid: export-pdf }
-          - highlight: { target: { testid: export-pdf }, hold: 0.3 }
+          - pause: 0.3
+          - showfile: { page: 1 }
+          - pause: 1.6
     adapted:
       - "Presented by the ESG admin: filing readiness is shown only to report and admin roles."
       - "Said as the page says it: the XBRL file uses a schema generated from the disclosure catalogue, and the taxonomy entry point and element map are not set on this server."
@@ -620,20 +773,18 @@ scenes:
         do:
           - expect: { target: { testid: kpi-flagged-responded }, text: 7of 10 }
           - highlight: { target: { testid: kpi-flagged-responded }, hold: 1.2 }
-          - zoom: { target: { testid: partner-row, has_text: Contradicts audit }, scale: 1.2 }
+          - highlight: { target: { testid: partner-row, has_text: Contradicts audit }, hold: 0.3 }
       - say: >-
-          Each campaign shows its reminder schedule and, for every supplier, the last reminder sent. On this server,
-          automatic reminders are paused, so they go out with Remind now.
-        caption: Reminder schedule, and each supplier's last reminder
+          Higg facility assessments are imported as well. Five facilities wait for review, each marked verified or
+          self-assessed. Only an assessment she accepts can reach Scope 3.
+        caption: "Higg FEM: 5 facilities waiting for review, verified or self-assessed"
         do:
           - unzoom: true
-          - goto: /value-chain/campaigns
-          - click: { testid: campaign-link }
-          - wait: { testid: status-board }
-          - highlight: { target: { testid: reminder-schedule }, hold: 2.2 }
-          - highlight: { target: { testid: last-reminder }, hold: 0.3 }
+          - goto: /value-chain/higg
+          - expect: { target: { testid: higg-table }, text: Self-assessed }
+          - highlight: { target: { testid: higg-table }, hold: 0.3 }
     adapted:
-      - "The reminder line says what the page says: automatic reminders are paused on this server (its scheduler is off)."
+      - The Higg export is the sample file the seed imported; none of its assessments is accepted on camera.
 
   - slug: board
     title: What the board sees
@@ -669,13 +820,17 @@ scenes:
           - expect: { target: { testid: tile-target }, text: Off track }
           - zoom: { target: { testid: tile-target }, scale: 1.4 }
       - say: >-
-          The board pack downloads as a PDF, in which every figure names its calculation run.
+          The chief financial officer downloads the board pack. The same figures, on paper, each with a footnote that
+          names the calculation run it came from.
         caption: "The board pack: every figure names its calculation run"
         do:
           - unzoom: true
           - scroll: { by: -4000, ms: 600 }
           - download: { testid: pack-download }
-          - highlight: { target: { testid: pack-download }, hold: 0.3 }
+          - pause: 0.4
+          - showfile: { page: 3, find: "Scope 1+2 emissions 52,922", right: 0.54, pad: 3 }
+          - pause: 3.2
+          - showfile: { page: 3, find: "[1] FINAL calculation run", right: 0.69, below: 0.004, pad: 6 }
     adapted:
       - The board narrative shown is the template written from the facts; the Reword with AI button is not used.
 
@@ -714,7 +869,7 @@ scenes:
           - type: { into: { testid: query-text }, text: "Please share the grid electricity bills behind Unit 01's March 2026 figure.", delay: 30 }
           - click: { target: { testid: query-submit }, then: false }
           - wait: { testid: my-query }
-          - highlight: { target: { testid: my-query }, hold: 0.3 }
+          - highlight: { target: { testid: my-query }, hold: 1.8 }
     adapted:
       - "The file-access line uses the agreed wording; the dialog on screen says files open here, cannot be downloaded, and are logged against her name."
       - The query is submitted; the reset before every recording removes it.

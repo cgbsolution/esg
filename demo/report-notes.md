@@ -22,13 +22,16 @@
 - Collect › Data quality: "Re-score waiting values" button.
 - Sign-in page: a collapsed "Every demo sign-in" list on demo companies.
 
-**Walkthrough tooling (`web/demo/`)**, this revision:
-- `script.yaml` rewritten around one Unit 01 thread (Oct 2026 value returned and corrected, Nov 2026 bill uploaded),
-  the Sep 2026 lock and the Oct 2026 refusal, a restatement, versioned factors, Scope 3 lines, filing readiness and
-  XBRL, the board pack, a language switch, and the assessor. `short: false` marks what the short cut leaves out
-  (the whole chemistry and value-chain scenes, and the context beats of the others); `expect` actions check every
-  narrated figure on screen during the recording.
-- `overlay.js` fades the spotlight before the page scrolls, so it never lingers over content that moved.
+**Walkthrough tooling (`web/demo/`)**, this revision (19 Dec 2026):
+- `script.yaml` has twenty scenes. New ones: SafeOps360, double materiality, the abatement cost curve and scenarios,
+  Copilot and connectors, with a Higg beat in the value chain and the portal's two refusals (a blocked value cannot be
+  approved without a written reason; nobody approves their own materiality scores). `short: false` marks what the
+  short cut leaves out; `expect` actions check the narrated figures on screen during the recording.
+- `node demo/record.ts --check` plays every scene without recording, lists every figure that does not match, and keeps
+  a picture of each beat in `demo/out/check/`.
+- The page is drawn at 1.25 video pixels per page pixel (`PAGE_SCALE`), so its text is a quarter larger and still sharp.
+- `overlay.js`: the spotlight follows its element when the page moves, a zoom is never larger than the window, and
+  `showfile` opens the file just downloaded (its real PDF page or XML lines, read by `lib/peek.py`).
 - `tts.ts` retries the transcription check on timeouts and rate limits; if it still fails, `tts-check.md` says the
   check was not run instead of keeping an older result.
 - Captions moved out of the page into a band of their own under it (`overlay.js` no longer draws them; `record.ts`
@@ -50,11 +53,12 @@
   caption or chapter.
 - [x] Narration in Indian English (en-IN voice), lexicon applied, lakh and crore spoken.
 - [x] No claim the screen does not show: no photo reading, no live SafeOps360 connection, ZDHC not named as the
-  screening list, the XBRL export described as the page describes it.
+  screening list, the XBRL export described as the page describes it, and the sample SafeOps360, the sample connector
+  file and the offline Copilot named as what they are.
 - [x] Persona switch endpoint 404 in non-demo companies and with `DEMO_MODE` off (unchanged; tests in
   `api/tests/esg/test_demo_mode.py`).
 
-## Screens that showed something wrong or contradictory in the recording (fixed in esg-portal `main`, 18 Dec 2026; see the next section)
+## Screens that showed something wrong or contradictory in the first recording (fixed in esg-portal `main`, 18 Dec 2026; see the next sections)
 
 - Close readiness, Oct 2026: the blockers card counts flags, not values ("4 flagged values (waiting or returned)";
   Unit 01 shows "2 flagged" for one value carrying two blocking flags), and says "1 values without their bill".
@@ -89,7 +93,7 @@
   ran (18-Dec-2026), not the seed's as-of date (09-Dec-2026).
 - The seed resolves Unit 02's duplicate-bill data-quality issue at seed time, so it does not appear on Close readiness.
 
-## How they were fixed (esg-portal `main`, not yet committed)
+## How they were fixed (esg-portal `main`, committed 18 Dec 2026)
 
 - One source for close readiness (`app/esg/close.py`): the card, the board and the lock refusal give the same counts,
   part by part; flagged values count once each; completeness rounds down; plurals are words, never "(s)".
@@ -117,6 +121,26 @@
 - Also: server variable names are off the SafeOps360 and connector screens and out of connector run errors; the
   filing check names placeholders without showing "(TODO)"; "(s)" plurals are gone from API messages.
 
+## Found and fixed while preparing this recording (19 Dec 2026, not yet committed)
+
+- Copilot: answers were labelled "mock"; they now say "Built-in, offline" or "Claude". The suggested questions name the
+  company's own latest closed month and the month held back now, instead of April. A flag on a value that has since been
+  corrected is no longer listed as blocking, so Copilot and Close readiness agree.
+- Bills: the line under the upload box follows the reading ("Reading it now", then "uploaded and read"), so it never
+  disagrees with the list below it. A contributor is not offered an email address that is not set up yet.
+- Periods: a month that has not begun says "Not started", as on the overview.
+- SafeOps360: the first load is named "First load", not "Seed".
+- Sample data: warehouses record where their packaging waste went, so the company's waste balances (it was 26.5 t short).
+- Board pack and BRSR PDF: "Rs crore" with one space.
+- BRSR PDF: "Synthetic demo data" was printed for every company, so a customer's report would have carried it. Only a
+  company marked as a demo now says "Sample data for a fictional company".
+- Close readiness: the lock refusal links the value without its bill too, so every blocker it counts has a link.
+- SafeOps360: the schedule reads "Daily at 06:30 IST", not a cron line. Copilot's sources use the figures' names, not codes.
+- Higg queue and restatement detail: check and framework names read as words.
+- Sample data: a restatement request and its audit entry carry the same time.
+- Recorder: after it finds what it waits for, it no longer waits for the network to fall silent (up to eight idle
+  seconds); results such as the lock, the return and the raised query stay on screen longer.
+
 ## BRSR Section C against SEBI's format
 
 The portal's Section C codes follow SEBI's July 2023 numbering where it differs from the May 2021 format (for example
@@ -139,4 +163,7 @@ sebi.gov.in; the July 2023 annexure link returned 404, so its additions were che
 - The taxonomy entry point and element map are not set for the demo company. Settings now loads the element map, but
   someone must download the SEBI BRSR taxonomy (BSE XBRL page) and fill the template; until then filing readiness shows
   them as open and the XBRL file uses the portal's generated schema.
+- Higg sample data: accepting Bhavani Knit Fabrics Unit 1 would replace the supplier's reported 25,688.2 tCO2e with
+  1,146.56 tCO2e, because one facility stands for the whole supplier. The walkthrough shows the review queue and accepts
+  nothing. Either the sample should cover the supplier's other facilities, or acceptance should ask whether it does.
 - The voice API keys in `demo/.env.demo` were earlier pasted into a chat; rotate them if that has not been done.

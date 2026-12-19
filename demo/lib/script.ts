@@ -9,6 +9,8 @@ import { DEMO_DIR } from "./config.ts";
 export type Target = {
   testid?: string; css?: string; text?: string; role?: string; name?: string;
   exact?: boolean; nth?: number; last?: boolean; within?: Target; has_text?: string;
+  /** Point at the element this many levels above the one found (its card, for a figure). */
+  up?: number;
 };
 export type Action = Record<string, any>;
 /** short: false leaves the beat out of the short cut (its scene still plays). */

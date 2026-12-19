@@ -29,6 +29,11 @@ import { catLabel, CountCard } from "../parts";
 import { FlagBadge } from "../supplier-parts";
 
 type Check = { rule: string; severity: string; message: string };
+/** The short names of the checks in the review queue; the full sentence is in the assessment. */
+const CHECK_LABEL: Record<string, string> = {
+  NEGATIVE: "Below zero", NO_GHG: "No Scope 1 or 2", NO_SHARE: "No share set", OLD_DATA: "Old data", YEAR_ON_YEAR: "Large change",
+  SELF_ASSESSED: "Not verified",
+};
 type Assessment = {
   id: string; higgId: string; facilityName: string; partnerCode: string | null; partnerName: string | null; fy: string; module: string;
   assessmentYear: number; verification: "VERIFIED" | "SELF_ASSESSED"; status: string; energyGj: number | null; renewableElecPct: number | null;
@@ -126,7 +131,7 @@ function Higg() {
                         <TableCell className="text-right tabular-nums text-sm">{fmtNum(a.energyGj)} GJ</TableCell>
                         <TableCell className="hidden md:table-cell text-right tabular-nums text-sm">{fmtNum(a.waterKl)} kL</TableCell>
                         <TableCell className="text-right tabular-nums text-sm">{a.s1Tco2e === null || a.s2Tco2e === null ? "—" : `${groupTrim(a.s1Tco2e + a.s2Tco2e, 1)} tCO₂e`}</TableCell>
-                        <TableCell><div className="flex flex-wrap gap-1">{a.checks.map((c) => <FlagBadge key={c.rule} severity={c.severity} label={c.rule.replace(/_/g, " ").toLowerCase()} />)}</div></TableCell>
+                        <TableCell><div className="flex flex-wrap gap-1">{a.checks.map((c) => <FlagBadge key={c.rule} severity={c.severity} label={CHECK_LABEL[c.rule] ?? c.rule.replace(/_/g, " ").toLowerCase()} />)}</div></TableCell>
                         <TableCell className="text-right">
                           <Button size="sm" variant={a.status === "SUBMITTED" ? "default" : "outline"} onClick={() => setPicked(a)} data-testid="higg-open">{a.status === "SUBMITTED" ? "Review" : "View"}</Button>
                         </TableCell>

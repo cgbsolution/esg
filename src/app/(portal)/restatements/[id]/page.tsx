@@ -123,7 +123,7 @@ function RestatementView() {
                 <DiffCard title="Calculated results" desc="Entity-level financial-year totals that changed." testid="diff-results" head={["Result", "FY", "Before", "After", "Change"]}
                   rows={(d.diff.results ?? []).map((r: any) => { const [b, a] = pair(r.before, r.after, r.unit); return [r.label, r.fy, `${b} ${r.unit}`, `${a} ${r.unit}`, <Delta key="d" before={r.before} after={r.after} />]; })} />
                 <DiffCard title="Disclosures" desc="Framework disclosures that use a changed result — flagged “recalculated”." testid="diff-disclosures" head={["Framework", "Disclosure", "Result", "Before", "After"]}
-                  rows={(d.diff.disclosures ?? []).map((x: any) => [x.framework, `${x.code} ${x.title}`, x.resultCode, ...pair(x.before, x.after)])} />
+                  rows={(d.diff.disclosures ?? []).map((x: any) => [String(x.framework).replace(/_/g, " "), `${x.code} ${x.title}`, x.resultCode, ...pair(x.before, x.after)])} />
               </>
             )}
             <Card>

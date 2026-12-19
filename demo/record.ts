@@ -1,6 +1,7 @@
 // Drive the real application through the walkthrough and record each scene at 1920x1080.
 //
 //   node demo/record.ts [--only <slug,...>]
+//   node demo/record.ts --check [--only <slug,...>]   play it without recording: every mismatch listed, one picture per beat
 //
 // Needs the app running in demo mode (DEMO_BASE_URL) and demo/out/audio/manifest.json (demo/tts.ts):
 // every beat lasts at least as long as its narration. People are switched through the demo-mode
@@ -10,17 +11,17 @@
 // every scene starts in English on its own month.
 // Output: demo/out/video/<slug>.mp4 (no sound) and demo/out/video/timings.json.
 
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, type Browser, type BrowserContext, type CDPSession, type Locator, type Page } from "playwright";
-import { ASSETS, DEMO_DIR, FRAME, OUT, PAGE_H, cfg, log } from "./lib/config.ts";
+import { ASSETS, DEMO_DIR, FRAME, OUT, PAGE_H, PAGE_SCALE, cfg, log } from "./lib/config.ts";
 import { loadScript, type Action, type Scene, type Target } from "./lib/script.ts";
 import type { AudioManifest } from "./tts.ts";
 
 const FPS = 30;
 /** Seconds of quiet after each narration line, to let the screen be read. */
-const BEAT_GAP = 1.2;
+const BEAT_GAP = 0.9;
 const W = FRAME.w, H = PAGE_H;
 
 /** marks: when each beat began; captions: when each caption was set (seconds into the scene's recording). */
@@ -94,7 +95,9 @@ class Screencast {
   }
 }
 
-const sleep = (s: number) => new Promise<void>((r) => setTimeout(r, Math.max(0, s * 1000)));
+/** Checking plays the same actions without the pauses that are only there for the viewer. */
+let checking = false;
+const sleep = (s: number) => new Promise<void>((r) => setTimeout(r, Math.max(0, (checking ? Math.min(s, 0.35) : s) * 1000)));
 
 function withClean(url: string): string {
   const u = new URL(url, cfg.baseUrl);
@@ -112,7 +115,8 @@ function locate(page: Page, t: Target | string): Locator {
   else if (tg.text) l = root.getByText(tg.text, { exact: tg.exact ?? false });
   else throw new Error(`Target has nothing to find by: ${JSON.stringify(t)}`);
   if (tg.has_text) l = l.filter({ hasText: tg.has_text });
-  return tg.last ? l.last() : l.nth(tg.nth ?? 0);
+  const one = tg.last ? l.last() : l.nth(tg.nth ?? 0);
+  return tg.up ? one.locator(`xpath=ancestor::*[${tg.up}]`) : one;
 }
 
 const describe = (t: Target | string) => (typeof t === "string" ? `testid=${t}` : JSON.stringify(t));
@@ -123,6 +127,9 @@ class Runner {
   caption = "";
   /** Every caption change while recording, for the band drawn by assemble.ts. */
   captions: { t: number; text: string }[] = [];
+  /** The last file downloaded in this scene. */
+  file = "";
+  private open = "";
   page: Page;
   scene: Scene;
   constructor(page: Page, scene: Scene) {
@@ -150,6 +157,26 @@ class Runner {
     await l.evaluate((el) => (window as any).__demo.reveal(el));
   }
 
+  async spotlight(l: Locator, pad = 8) {
+    await l.evaluate((el, pad) => (window as any).__demo.hold(el, pad), pad);
+  }
+
+  /** The last file downloaded, opened on screen: real pages of the PDF, or real lines of the XML, around `find`. */
+  async showFile(arg: { find?: string; page?: number; width?: number; note?: string; lines?: number; pad?: number }) {
+    if (!this.file) throw new Error(`[${this.scene.slug}] nothing has been downloaded to show`);
+    const r = spawnSync(cfg.python, [join(DEMO_DIR, "lib", "peek.py"), this.file, JSON.stringify(arg)], { encoding: "utf8", maxBuffer: 64e6, env: { ...process.env, PYTHONIOENCODING: "utf-8" } });
+    if (r.status !== 0) throw new Error(`[${this.scene.slug}] cannot show ${this.file}: ${(r.stderr || "").trim().split("\n").pop()}`);
+    const f = JSON.parse(r.stdout);
+    // The page already open stays open, and only what is pointed at changes.
+    const key = `${f.name} ${f.note}`;
+    if (this.open !== key) {
+      await this.overlay("openFile", { ...f, width: arg.width ?? 1060, note: arg.note ?? f.note });
+      this.open = key;
+      await sleep(0.6);
+    }
+    if (f.box) await this.overlay("lookAt", f.box, arg.pad ?? 8);
+  }
+
   async point(l: Locator, pause = 0.15) {
     await this.reveal(l);
     const b = await this.rect(l);
@@ -167,10 +194,10 @@ class Runner {
     if (this.rec) this.captions.push({ t: +this.rec.now().toFixed(3), text });
   }
 
-  async settle() {
+  async settle(quiet = 8_000) {
     await this.page.waitForLoadState("domcontentloaded");
     await this.page.waitForFunction(() => !document.querySelector('[data-testid="esg-loading"]'), null, { timeout: 30_000 }).catch(() => undefined);
-    await this.page.waitForLoadState("networkidle", { timeout: 8_000 }).catch(() => undefined);
+    await this.page.waitForLoadState("networkidle", { timeout: quiet }).catch(() => undefined);
     await this.overlay("ensure");
     if (this.caption) await this.overlay("caption", this.caption);
   }
@@ -186,7 +213,7 @@ class Runner {
         await this.rec?.kick();
         return;
       }
-      case "wait": { await this.find(arg, 60_000); return this.settle(); }
+      case "wait": { await this.find(arg, 60_000); return this.settle(600); } // what it waits for is on screen
       case "waitgone": {
         await locate(p, arg).waitFor({ state: "hidden", timeout: 60_000 });
         return;
@@ -234,24 +261,29 @@ class Runner {
         await this.overlay("click");
         const dl = p.waitForEvent("download", { timeout: 60_000 });
         await l.click({ noWaitAfter: true });
-        await (await dl).cancel().catch(() => undefined);
+        const d = await dl;
+        mkdirSync(join(OUT, "files"), { recursive: true });
+        this.file = join(OUT, "files", d.suggestedFilename());
+        await d.saveAs(this.file);
         return;
       }
       case "highlight": {
         const tg = arg.target ?? arg;
         const l = await this.find(tg);
         await this.reveal(l);
-        await this.overlay("highlight", await this.rect(l), arg.pad ?? 8);
+        await this.spotlight(l, arg.pad ?? 5);
         await sleep(arg.hold ?? 0.35);
         return;
       }
+      case "showfile": return this.showFile(arg);
+      case "closefile": this.open = ""; return this.overlay("closeFile");
       case "unhighlight": return this.overlay("highlight", null);
       case "zoom": {
         const l = await this.find(arg.target ?? arg);
         await this.reveal(l);
         await this.overlay("highlight", null);
         await this.overlay("zoom", await this.rect(l), arg.scale ?? 1.4);
-        if (arg.spot !== false) await this.overlay("highlight", await this.rect(l), arg.pad ?? 6);
+        if (arg.spot !== false) await this.spotlight(l, arg.pad ?? 5);
         return;
       }
       case "unzoom": {
@@ -277,12 +309,13 @@ class Runner {
       case "expect": {
         const l = await this.find(arg.target);
         const want = String(arg.text);
-        for (let i = 0; i < 60; i++) {
-          const got = (await l.innerText().catch(() => "")) || (await l.inputValue().catch(() => ""));
+        let got = "";
+        for (let i = 0; i < (checking ? 12 : 60); i++) {
+          got = (await l.innerText().catch(() => "")) || (await l.inputValue().catch(() => ""));
           if (got.includes(want)) return;
           await sleep(0.5);
         }
-        throw new Error(`[${this.scene.slug}] expected "${want}" in ${describe(arg.target)}`);
+        throw new Error(`[${this.scene.slug}] expected "${want}" in ${describe(arg.target)}; it says "${got.replace(/\s+/g, " ").trim().slice(0, 300)}"`);
       }
       case "caption": this.setCaption(String(arg ?? "")); return this.overlay("caption", this.caption);
       default: throw new Error(`[${this.scene.slug}] unknown action "${kind}"`);
@@ -309,8 +342,9 @@ export async function switchTo(page: Page, persona: string): Promise<number> {
 }
 
 export async function openBrowser(): Promise<{ browser: Browser; ctx: BrowserContext; page: Page }> {
-  const browser = await chromium.launch({ headless: !cfg.headed, args: ["--force-color-profile=srgb", "--hide-scrollbars", "--disable-lcd-text", "--font-render-hinting=none"] });
-  const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1, colorScheme: "light", acceptDownloads: true, locale: "en-IN", timezoneId: "Asia/Kolkata" });
+  // The scale is a browser flag, not the page setting: with the page setting the screencast comes out at page size, and soft.
+  const browser = await chromium.launch({ headless: !cfg.headed, args: [`--force-device-scale-factor=${PAGE_SCALE}`, "--force-color-profile=srgb", "--hide-scrollbars", "--disable-lcd-text", "--font-render-hinting=none"] });
+  const ctx = await browser.newContext({ viewport: { width: W / PAGE_SCALE, height: H / PAGE_SCALE }, deviceScaleFactor: 1, colorScheme: "light", acceptDownloads: true, locale: "en-IN", timezoneId: "Asia/Kolkata" });
   await ctx.addInitScript({ path: join(DEMO_DIR, "overlay.js") });
   const page = await ctx.newPage();
   page.setDefaultTimeout(30_000);
@@ -407,7 +441,56 @@ export async function record(only?: string[]): Promise<SceneTiming[]> {
   return out;
 }
 
+/** Every scene played once without recording. Nothing stops it: all mismatches are listed at the end, and the screen
+ *  at the end of each beat is kept in demo/out/check/<slug>-<beat>.png. It changes data, so reset before recording. */
+export async function check(only?: string[]): Promise<string[]> {
+  checking = true;
+  const script = loadScript();
+  const dir = join(OUT, "check");
+  mkdirSync(dir, { recursive: true });
+  const problems: string[] = [];
+  const { browser, page } = await openBrowser();
+  page.on("pageerror", (e) => problems.push(`script error on ${page.url()}: ${e.message.slice(0, 200)}`));
+  let persona: string | null = null;
+  try {
+    for (const scene of script.scenes) {
+      if (only && !only.includes(scene.slug)) continue;
+      log(`check ${scene.slug}`);
+      const run = new Runner(page, scene);
+      const attempt = async (what: string, fn: () => Promise<unknown>) => {
+        try { await fn(); } catch (e) {
+          const m = (e as Error).message.split("\n")[0];
+          problems.push(`${scene.slug} ${what}: ${m}`);
+          log(`  ! ${what}: ${m}`);
+        }
+      };
+      await attempt("opening", async () => {
+        if (scene.persona && scene.persona !== persona) { await switchTo(page, scene.persona); persona = scene.persona; }
+        await fresh(page);
+        if (scene.url) await page.goto(withClean(scene.url), { waitUntil: "domcontentloaded" });
+        await run.settle();
+        if (scene.ready) await run.find(scene.ready, 30_000);
+        await page.evaluate(() => window.scrollTo(0, 0));
+      });
+      for (let i = 0; i < scene.beats.length; i++) {
+        for (const a of scene.beats[i].do ?? []) await attempt(`beat ${i + 1} ${Object.keys(a)[0]}`, () => run.act(a));
+        await page.waitForTimeout(350);
+        await page.screenshot({ path: join(dir, `${scene.slug}-${i + 1}.png`) }).catch(() => undefined);
+        await attempt("clearing", async () => { await run.overlay("highlight", null); if (i < scene.beats.length - 1) await run.overlay("unzoom"); });
+      }
+      await run.overlay("unzoom").catch(() => undefined);
+    }
+  } finally {
+    await browser.close();
+    checking = false;
+  }
+  log(problems.length ? `check: ${problems.length} to look at\n  ${problems.join("\n  ")}` : "check: every scene plays and every figure matches");
+  return problems;
+}
+
 if (import.meta.main) {
   const i = process.argv.indexOf("--only");
-  await record(i > 0 ? process.argv[i + 1].split(",") : undefined);
+  const only = i > 0 ? process.argv[i + 1].split(",") : undefined;
+  if (process.argv.includes("--check")) process.exit((await check(only)).length ? 1 : 0);
+  await record(only);
 }

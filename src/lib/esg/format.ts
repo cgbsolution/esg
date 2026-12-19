@@ -166,6 +166,9 @@ export function actionLabel(code: string): string {
   return w.charAt(0).toUpperCase() + w.slice(1);
 }
 
+/** Who wrote an answer or a draft, as a reader should see it: never the code name of the provider. */
+export const providerLabel = (p: string | null | undefined): string => ({ mock: "Built-in, offline", anthropic: "Claude" })[p ?? "mock"] ?? p ?? "";
+
 export const SOURCE_LABEL: Record<string, string> = { METER: "Meter", BILL: "Bill", MODULE: "Safety return", IMPORT: "Import", MANUAL: "Manual", API: "API" };
 
 export const STATUS_LABEL: Record<string, string> = {
@@ -184,6 +187,7 @@ export const STATUS_LABEL: Record<string, string> = {
   DRAFT: "Draft",
   PUBLISHED: "Published",
   EMPTY: "Not started",
+  FUTURE: "Not started",
   SENT: "Sent",
   RESPONDED: "Responded",
   REVIEWED: "Reviewed",

@@ -21,9 +21,11 @@ The story follows one unit through a month-end:
   checks, months table, confirm, and the same bill refused as a duplicate.
 - Suresh sees both values arrive without a flag (with their change against last month and last year) and
   approves October.
-- Then: a restatement (old value, new value, reason, approver), versioned emission factors, a reproducible
-  calculation run and its lineage, Scope 3 by category and line, chemistry and wastewater, BRSR Core with filing
-  readiness and the XBRL export, the value chain, the board view and pack, and the assessor's read-only workspace.
+- Then: safety figures from SafeOps360, a restatement (old value, new value, reason, approver), versioned emission
+  factors, a reproducible calculation run and its lineage, Scope 3 by category and line, chemistry and wastewater,
+  double materiality, the abatement cost curve and scenarios, Copilot, connectors, BRSR Core with filing readiness
+  and the exported XBRL file, the value chain with Higg FEM, the board view and the board pack itself, and the
+  assessor's read-only workspace.
 
 ## Rehearsal
 
@@ -94,11 +96,14 @@ named in `ESG_DATABASE_URL`, and refuses anything that is not on this machine.
 | `npm run demo:audio` | Narration from `script.yaml` through `lexicon.json`, then a transcription check (`tts-check.md`) |
 | `npm run demo:rehearse` | The Unit 01 thread once, unrecorded, with its checks (`out/state/rehearsal.json`) |
 | `npm run demo:record:screen` | Record the scenes (`-- --only review,close` for some of them) |
+| `node demo/record.ts --check` | Play every scene without recording: lists each figure that does not match its screen and keeps a picture of each beat in `demo/out/check/`. It changes the data, so reset before recording |
 | `npm run demo:assemble` | Both cuts from the last recording, then the report (`node demo/assemble.ts --cut short` for one cut) |
 
 `script.yaml` holds the whole walkthrough as data: who presents each scene, where it starts, and each beat's
 narration, caption, actions and checks. `short: false` on a beat or a scene leaves it out of the short cut;
-changing those flags needs only `npm run demo:assemble`, not a new recording. Every place where the walkthrough
+changing those flags needs only `npm run demo:assemble`, not a new recording. A target's `up: 2` points at the element
+two levels above it (a whole card, not its heading). `showfile` opens the file the last click downloaded, at the page
+or line that holds `find`; `closefile` puts it away. Every place where the walkthrough
 differs from the brief is listed under `adapted` and appears in the run report.
 
 ## Voice

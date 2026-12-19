@@ -23,7 +23,7 @@ import { AiBadge, DataState, EmptyState, ErrorState, LineageValue, LoadingState,
 import { EsgApiError, esgApi, useEsg } from "@/lib/esg/api";
 import { usePeriod } from "@/lib/esg/period";
 import { YearsWithData } from "@/components/shell/period-control";
-import { count, fmtDateTime } from "@/lib/esg/format";
+import { count, fmtDateTime, providerLabel } from "@/lib/esg/format";
 import { type Citation, CitedText, Field } from "../_assurance/shared";
 import { CopilotChat } from "./chat";
 
@@ -201,7 +201,7 @@ function DraftPanel({ data, onDone }: { data: Slots; onDone: () => void }) {
         {draft && !draft.refused && (
           <div className="space-y-4" data-testid="draft-result">
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-              <AiBadge label="AI draft" /> <span>Provider: {draft.provider}</span> · <span>{count(draft.citations.length, "figure")} cited from {draft.fy}</span>
+              <AiBadge label="AI draft" /> <span>{providerLabel(draft.provider)}</span> · <span>{count(draft.citations.length, "figure")} cited from {draft.fy}</span>
             </div>
             <Field label="Edit the draft" hint="Keep the [R#] references next to the figures they support. Unknown references are struck through below.">
               <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={9} data-testid="draft-text" />
@@ -315,7 +315,7 @@ function AskPanel({ lockedFys, onDone }: { lockedFys: string[]; onDone: () => vo
         )}
         {ans && !ans.refused && (
           <div className="space-y-3 rounded-md border border-violet-100 bg-violet-50/40 p-3" data-testid="ask-answer">
-            <div className="flex items-center gap-2 text-xs text-slate-500"><AiBadge label="AI answer" /> {ans.provider}</div>
+            <div className="flex items-center gap-2 text-xs text-slate-500"><AiBadge label="AI answer" /> {providerLabel(ans.provider)}</div>
             <CitedText text={ans.text} citations={ans.citations} className="text-sm" />
             <CitationTable citations={ans.citations} />
           </div>

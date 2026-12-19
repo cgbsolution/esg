@@ -54,7 +54,7 @@ function CloseBoard() {
   const { month } = usePeriod();
   const st = useEsg<Readiness>(month ? `/close-readiness?month=${month.slice(0, 7)}` : "/close-readiness");
   const act = useAction();
-  const [lockBlock, setLockBlock] = useState<{ message: string; issueIds?: string[]; flagged?: number; restatementRequired?: boolean } | null>(null);
+  const [lockBlock, setLockBlock] = useState<{ message: string; issueIds?: string[]; recordIds?: string[]; flagged?: number; restatementRequired?: boolean } | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
   const d = st.data;
   const locked = d && (d.periodStatus === "LOCKED" || d.periodStatus === "RESTATED");
@@ -83,7 +83,7 @@ function CloseBoard() {
         } catch (e) {
           if (e instanceof EsgApiError && e.status === 409) {
             const det = e.detail as any;
-            setLockBlock({ message: e.message, issueIds: det?.issueIds, flagged: det?.flagged, restatementRequired: !!det?.restatementRequired });
+            setLockBlock({ message: e.message, issueIds: det?.issueIds, recordIds: det?.recordIds, flagged: det?.flagged, restatementRequired: !!det?.restatementRequired });
             return null;
           }
           throw e;
@@ -163,7 +163,7 @@ function CloseBoard() {
                   <AlertDescription className="mt-1 space-y-2">
                     <p>{lockBlock.message}</p>
                     {lockBlock.restatementRequired && <Link href="/calculations" className="inline-block font-medium underline" data-testid="go-restate">Go to calculations to run the restatement</Link>}
-                    {((lockBlock.issueIds?.length ?? 0) > 0 || (lockBlock.flagged ?? 0) > 0) && (
+                    {((lockBlock.issueIds?.length ?? 0) > 0 || (lockBlock.flagged ?? 0) > 0 || (lockBlock.recordIds?.length ?? 0) > 0) && (
                       <div className="flex flex-wrap gap-2">
                         {(lockBlock.issueIds ?? []).map((id, i) => (
                           <Link key={id} href={`/quality/${id}`} className="rounded border border-rose-300 bg-white px-2 py-0.5 text-xs font-medium text-rose-800 hover:bg-rose-100" data-testid="blocking-issue-link">
@@ -175,6 +175,11 @@ function CloseBoard() {
                             {lockBlock.flagged === 1 ? "The flagged value" : `The ${lockBlock.flagged} flagged values`}
                           </Link>
                         )}
+                        {(lockBlock.recordIds ?? []).map((id, i, all) => (
+                          <Link key={id} href={`/records/${id}`} className="rounded border border-rose-300 bg-white px-2 py-0.5 text-xs font-medium text-rose-800 hover:bg-rose-100" data-testid="blocking-record-link">
+                            {all.length === 1 ? "The value without its bill" : `Value without its bill ${i + 1}`}
+                          </Link>
+                        ))}
                       </div>
                     )}
                   </AlertDescription>

@@ -8,7 +8,7 @@
 // 2. The checker returns it and the contributor sends the bill's value again (through the app's own endpoints,
 //    as the screens do).
 // 3. Nov 2026: the seed's bill for Unit 01 is uploaded on the Bills page. Passes when the units read equal the
-//    units printed on the bill, the meter check names Unit 01 (KTW-S01), the bill covers Nov 2026 in full, and
+//    units printed on the bill, the meter check names Unit 01, the bill covers Nov 2026 in full, and
 //    every caption of the bill scene that quotes the units quotes these.
 // 4. Confirmed, then uploaded again: refused as a duplicate.
 
@@ -104,7 +104,7 @@ export async function rehearse(): Promise<Rehearsal> {
     await browser.close();
   }
   if (digits(units) !== digits(facts.units)) problems.push(`units consumed read as "${units}", but the bill says ${facts.units}`);
-  if (!/is the meter of KTW-S01/.test(meter)) problems.push(`meter check: "${meter || checks}"`);
+  if (!/is the meter of Unit 01/.test(meter)) problems.push(`meter check: "${meter || checks}"`);
   if (!/Nov 2026/.test(months) || !/30\s*\/\s*30|30 of 30/.test(months)) problems.push(`months: "${months}"`);
   if (!/^duplicate/.test(duplicate)) problems.push(`second upload: "${duplicate}"`);
   for (const b of loadScript().scenes.find((s) => s.slug === "bill-upload")?.beats ?? []) {
