@@ -22,8 +22,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
 import { DataState, Spinner, StatusBadge } from "@/components/esg/ui";
 import { ActionError, useAction } from "@/components/esg/core";
+import { EntryHistory } from "@/components/esg/history";
 import { esgApi, useEsg } from "@/lib/esg/api";
-import { actionLabel, fmtDate, fmtDateTime, fmtMonth, fmtNum, fmtPct, fmtValue, groupIn } from "@/lib/esg/format";
+import { fmtDate, fmtDateTime, fmtMonth, fmtNum, fmtPct, fmtValue, groupIn } from "@/lib/esg/format";
 import { approverText, type Restatement } from "@/lib/esg/restatements";
 
 type Detail = Restatement & {
@@ -126,17 +127,7 @@ function RestatementView() {
                   rows={(d.diff.disclosures ?? []).map((x: any) => [String(x.framework).replace(/_/g, " "), `${x.code} ${x.title}`, x.resultCode, ...pair(x.before, x.after)])} />
               </>
             )}
-            <Card>
-              <CardHeader className="pb-2"><CardTitle className="text-base">Audit trail</CardTitle></CardHeader>
-              <CardContent className="overflow-x-auto">
-                <Table data-testid="rs-audit">
-                  <TableHeader><TableRow><TableHead>When</TableHead><TableHead>Action</TableHead><TableHead>By</TableHead><TableHead>Hash</TableHead></TableRow></TableHeader>
-                  <TableBody>
-                    {d.audit.map((a, i) => <TableRow key={i} data-testid="rs-audit-row"><TableCell className="whitespace-nowrap text-sm">{fmtDateTime(a.at)}</TableCell><TableCell className="text-sm">{actionLabel(a.action)}</TableCell><TableCell className="text-sm">{a.actor}</TableCell><TableCell className="font-mono text-xs">{a.hash}</TableCell></TableRow>)}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
+            <EntryHistory key={d.status} kind="restatement" id={d.id} />
             <Button asChild variant="ghost" size="sm"><Link href="/periods"><ArrowLeft className="h-4 w-4" /> Periods and restatements</Link></Button>
           </>
         )}

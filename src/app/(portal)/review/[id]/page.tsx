@@ -24,6 +24,7 @@ import { LoadingState, Spinner, StatusBadge } from "@/components/esg/ui";
 import { EvidenceViewer, LangSwitch, TError, type EvidenceItem } from "@/components/esg/core";
 import { BillDocuments } from "@/components/esg/bills";
 import { ApproveDialog, ConnectorSourceNote, FlagChips, ReviewInsights, openBlocks, useReviewActions, useReviewMessages, type ReviewDetailData } from "@/components/esg/review";
+import { EntryHistory } from "@/components/esg/history";
 import { useEsg } from "@/lib/esg/api";
 import { fmtNum, fmtValue } from "@/lib/esg/format";
 import { fieldLabel, metricName, useEsgI18n } from "@/lib/esg/i18n";
@@ -188,6 +189,7 @@ function ReviewDetail() {
             <CardHeader className="pb-3"><CardTitle className="text-base">{m("side")}</CardTitle></CardHeader>
             <CardContent><ReviewInsights d={d} unit={d.task.unit} t={m} /></CardContent>
           </Card>
+          <EntryHistory key={`${d.record?.id}:${d.record?.status}`} kind="task" id={d.task.id} locale={me.defaultLocale} />
           <ApproveDialog open={!!act.askReason} onOpenChange={(v) => { if (!v) act.setAskReason(null); }} blocks={act.askReason ?? openBlocks(d.anomalies)}
             reasons={d.reasonCodes} busy={act.busy === "approve"} error={act.error} errorView={<TError error={act.error} i18n={i18n} />}
             onConfirm={act.approveWithReason} t={m} />

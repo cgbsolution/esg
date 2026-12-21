@@ -24,6 +24,7 @@ import { LoadingState, Spinner, StatusBadge } from "@/components/esg/ui";
 import {
   EvidenceViewer, LangSwitch, TError, evidenceUrl, fmtBytes, toCanonical, useAction, variancePct, type EvidenceItem,
 } from "@/components/esg/core";
+import { EntryHistory } from "@/components/esg/history";
 import { EsgApiError, esgApi, esgUpload, useEsg } from "@/lib/esg/api";
 import { useBillMessages } from "@/components/esg/bills";
 import { fmtNum, fmtValue } from "@/lib/esg/format";
@@ -89,6 +90,7 @@ function TaskEntry() {
       ) : (
         <ReadOnly d={d} i18n={i18n} />
       )}
+      {d && <EntryHistory key={`${d.record?.id}:${!!done}`} kind="task" id={d.task.id} locale={i18n.locale} />}
       <div>
         <Button asChild variant="ghost" size="sm">
           <Link href={d ? `/tasks?month=${d.task.periodMonth.slice(0, 7)}` : "/tasks"} data-testid="back-to-tasks"><ArrowLeft className="h-4 w-4" /> {t("back")}</Link>

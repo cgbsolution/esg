@@ -17,6 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { RequirePerm } from "@/components/esg/esg-provider";
 import { DataState, EmptyState, KpiCard, Section, Spinner, StatusBadge } from "@/components/esg/ui";
+import { EntryHistory } from "@/components/esg/history";
 import { esgApi, esgDownload, EsgApiError, useEsg } from "@/lib/esg/api";
 import { fmtDate, fmtDateTime, fmtInr, fmtNum, groupTrim } from "@/lib/esg/format";
 import { CertBadge, ContradictionBadge, CountCard, PartnerFlags, QuestionnaireBadge, catLabel } from "../parts";
@@ -200,6 +201,7 @@ function Body({ d, reload }: { d: Detail; reload: () => void }) {
           </Table>
         )}
       </Section>
+      <EntryHistory kind="ValueChainPartner" id={p.id} />
     </>
   );
 }

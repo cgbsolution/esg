@@ -19,6 +19,7 @@ import { DataState, Spinner, StatusBadge } from "@/components/esg/ui";
 import { ActionError, useAction } from "@/components/esg/core";
 import { ImpactView, type DiffRow } from "@/components/esg/scope3";
 import type { Batch } from "@/components/esg/scope3-v2";
+import { EntryHistory } from "@/components/esg/history";
 import { esgApi, useEsg } from "@/lib/esg/api";
 import { fmtDateTime, groupIn, groupTrim } from "@/lib/esg/format";
 
@@ -114,6 +115,7 @@ function BatchDetail() {
               </Table>
             </CardContent>
           </Card>
+          <EntryHistory key={b.status} kind="EsgScope3Batch" id={b.id} />
         </div>
       )}
     </DataState>

@@ -24,8 +24,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
 import { DataState, SeverityBadge, SourceBadge, Spinner, StatusBadge } from "@/components/esg/ui";
 import { ActionError, fmtBytes, useAction, type EvidenceItem } from "@/components/esg/core";
+import { EntryHistory } from "@/components/esg/history";
 import { esgApi, useEsg } from "@/lib/esg/api";
-import { fmtDate, fmtDateTime, fmtNum, fmtTick, fmtValue } from "@/lib/esg/format";
+import { fmtDate, fmtDateTime, fmtNum, fmtTick, fmtValue, groupIn } from "@/lib/esg/format";
 import type { Issue } from "../page";
 
 type Rec = {
@@ -34,7 +35,7 @@ type Rec = {
   status: string; version: number; evidenceIds: string[];
 };
 type Detail = {
-  issue: Issue; records: Rec[]; trend: { month: string; label: string; value: number; status: string }[]; periodStatus: string | null;
+  issue: Issue; records: Rec[]; recordsElsewhere?: number; trend: { month: string; label: string; value: number; status: string }[]; periodStatus: string | null;
   canCorrect: boolean; allowedUnits: string[]; canonicalUnit?: string | null; evidence?: EvidenceItem[];
 };
 
@@ -92,7 +93,7 @@ function IssueDetail() {
 
             <div className="grid gap-5 lg:grid-cols-5">
               <Card className="lg:col-span-3">
-                <CardHeader className="pb-2"><CardTitle className="text-base">Linked records</CardTitle><CardDescription>The ledger rows this rule points at.</CardDescription></CardHeader>
+                <CardHeader className="pb-2"><CardTitle className="text-base">Linked records</CardTitle><CardDescription>The ledger rows this rule points at.{d.recordsElsewhere ? ` ${groupIn(d.recordsElsewhere)} more belong to sites you do not cover.` : ""}</CardDescription></CardHeader>
                 <CardContent className="overflow-x-auto">
                   {d.records.length === 0 ? <p className="py-4 text-sm text-slate-500">No record — the value is missing. Use “Correct” to enter it.</p> : (
                     <Table data-testid="issue-records">
@@ -145,6 +146,7 @@ function IssueDetail() {
             </div>
             <Button asChild variant="ghost" size="sm"><Link href="/quality"><ArrowLeft className="h-4 w-4" /> All issues</Link></Button>
             <ResolveDialog open={open} onOpenChange={setOpen} d={d} onDone={(type, status) => { setDone({ type, status }); setOpen(false); }} />
+            <EntryHistory key={d.issue.status} kind="issue" id={id} />
           </>
         )}
       </DataState>

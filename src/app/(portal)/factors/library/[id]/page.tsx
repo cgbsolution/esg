@@ -22,6 +22,7 @@ import { DataState, Spinner, StatusBadge } from "@/components/esg/ui";
 import { ActionError, useAction } from "@/components/esg/core";
 import { FactorForm, factorValue, useFL, type LibFactor, type LibMeta } from "@/components/esg/factor-library";
 import { ImpactView, type Impact } from "@/components/esg/scope3";
+import { EntryHistory } from "@/components/esg/history";
 import { esgApi, useEsg } from "@/lib/esg/api";
 import { fmtDate, fmtDateTime, groupTrim } from "@/lib/esg/format";
 
@@ -29,11 +30,6 @@ type Detail = LibFactor & {
   versions: { id: string; version: number; status: string; validFrom: string; validTo: string | null; co2ePerUnit: number | null; gases: Record<string, number>; sourceVersion: string | null; maker: string | null; checker: string | null; decidedAt: string | null }[];
   trail: { action: string; actor: string | null; at: string; detail: Record<string, unknown> | null }[];
   canEdit: boolean; canSubmit: boolean; canDecide: boolean; canRetire: boolean; canNewVersion: boolean;
-};
-
-const ACTION_LABEL: Record<string, string> = {
-  FACTOR_CREATE: "Drafted", FACTOR_UPDATE: "Edited", FACTOR_SUBMIT: "Sent for approval", FACTOR_APPROVE: "Approved",
-  FACTOR_RETURN: "Returned", FACTOR_RETIRE: "Retired", FACTOR_IMPORT: "Imported from CSV", FACTOR_SEED: "Loaded at setup",
 };
 
 export default function FactorDetailPage() {
@@ -185,21 +181,7 @@ function FactorDetail() {
                   </Table>
                 </CardContent>
               </Card>
-              <Card className="min-w-0">
-                <CardHeader className="pb-2"><CardTitle className="text-base">Trail</CardTitle><CardDescription>Every change, from the audit log.</CardDescription></CardHeader>
-                <CardContent>
-                  {f.trail.length === 0 ? <p className="text-sm text-slate-500">No change recorded yet.</p> : (
-                    <ol className="space-y-2 text-sm" data-testid="factor-trail">
-                      {f.trail.map((a, i) => (
-                        <li key={i} className="border-l-2 border-slate-200 pl-3">
-                          <span className="font-medium text-slate-900">{ACTION_LABEL[a.action] ?? a.action}</span> <span className="text-slate-600">by {a.actor ?? "system"}</span>
-                          <span className="block text-xs text-slate-500">{fmtDateTime(a.at)}{typeof a.detail?.version === "number" ? ` · v${a.detail.version}` : ""}{typeof a.detail?.impact === "string" ? ` · ${a.detail.impact}` : ""}</span>
-                        </li>
-                      ))}
-                    </ol>
-                  )}
-                </CardContent>
-              </Card>
+              <EntryHistory key={f.status} kind="EsgFactor" id={f.id} />
             </div>
 
             {form && meta.data && (

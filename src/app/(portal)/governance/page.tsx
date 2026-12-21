@@ -24,6 +24,7 @@ import { RequirePerm } from "@/components/esg/esg-provider";
 import { ActionError, evidenceUrl, useAction } from "@/components/esg/core";
 import { DataState, Spinner } from "@/components/esg/ui";
 import { PolicyMatrixTable, type PolicyMatrix } from "@/components/esg/social";
+import { EntryHistory } from "@/components/esg/history";
 import { esgApi, esgUpload, useEsg } from "@/lib/esg/api";
 import { fmtDate } from "@/lib/esg/format";
 import { usePeriod } from "@/lib/esg/period";
@@ -39,12 +40,12 @@ type Register = { policies: Policy[]; principles: string[]; reviewers: string[];
 
 // Section B answers kept for each financial year (questions 5, 6 and 12 per principle; 7, 8 and 9 for the company)
 type PrincipleAnswer = {
-  principle: string; title: string; covered: boolean; policies: string[]; commitments: string | null; performance: string | null;
+  id: string | null; principle: string; title: string; covered: boolean; policies: string[]; commitments: string | null; performance: string | null;
   notCoveredReasons: string[]; notCoveredOther: string | null; version: number; updatedAt: string | null; updatedBy: string | null;
   suggested: { commitments: string | null; performance: string | null };
 };
 type GovernanceAnswer = {
-  directorStatement: string | null; authorityName: string | null; authorityDesignation: string | null; authorityDin: string | null;
+  id: string | null; directorStatement: string | null; authorityName: string | null; authorityDesignation: string | null; authorityDin: string | null;
   hasCommittee: boolean | null; committeeDetails: string | null; version: number; updatedAt: string | null; updatedBy: string | null;
 };
 type Answers = { fy: string; principles: PrincipleAnswer[]; governance: GovernanceAnswer; reasons: { code: string; label: string }[]; canEdit: boolean };
@@ -386,6 +387,7 @@ function PrincipleAnswerDialog({ fy, a, reasons, onClose, onSaved }: {
           </div>
         </div>
         <ActionError error={act.error} />
+        {a.id && <EntryHistory kind="EsgPolicyPrinciple" id={a.id} />}
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button onClick={save} disabled={!ok || !!act.busy} data-testid="ans-save">{act.busy === "save" && <Spinner />} Save answers</Button>
@@ -464,6 +466,7 @@ function GovernanceDialog({ fy, g, onClose, onSaved }: { fy: string; g: Governan
           </div>
         </div>
         <ActionError error={act.error} />
+        {g.id && <EntryHistory kind="EsgPolicyGovernance" id={g.id} />}
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button onClick={save} disabled={!ok || !!act.busy} data-testid="gov-save">{act.busy === "save" && <Spinner />} Save answers</Button>
@@ -595,6 +598,7 @@ function PolicyDialog({ reg, start, onClose, onSaved }: {
           </div>
         </div>
         <ActionError error={act.error} />
+        {start.id && <EntryHistory kind="EsgPolicy" id={start.id} />}
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button onClick={save} disabled={!ok || !!act.busy} data-testid="pol-save">{act.busy === "save" && <Spinner />} {start.id ? "Save changes" : "Add policy"}</Button>

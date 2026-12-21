@@ -22,6 +22,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ActionError, evidenceUrl, useAction } from "@/components/esg/core";
 import { RequirePerm } from "@/components/esg/esg-provider";
 import { DataState, Section, Spinner } from "@/components/esg/ui";
+import { EntryHistory } from "@/components/esg/history";
 import { esgApi, useEsg } from "@/lib/esg/api";
 import { fmtDateTime, fmtInrCompact, fmtShare, groupTrim, shortHash } from "@/lib/esg/format";
 import { fmtSize } from "@/lib/esg/photo";
@@ -239,6 +240,7 @@ function Review({ id }: { id: string }) {
               {!reviewing && d.reviewedBy && (
                 <p className="text-sm text-slate-600">Last decision by {d.reviewedBy}, {fmtDateTime(d.reviewedAt)}{d.reviewNote ? `: ${d.reviewNote}` : ""}</p>
               )}
+              <EntryHistory key={d.state} kind="SupplierQuestionnaire" id={id} />
             </>
           );
         }}

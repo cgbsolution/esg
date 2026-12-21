@@ -23,6 +23,7 @@ import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
 import { LoadingState, Spinner } from "@/components/esg/ui";
 import { LangSwitch, TError, useAction } from "@/components/esg/core";
 import { BillPages, docStatus, fieldText, readerName, stateKey, useBillMessages, type BillField, type BillPage } from "@/components/esg/bills";
+import { EntryHistory } from "@/components/esg/history";
 import { EsgApiError, esgApi, useEsg, usePoll } from "@/lib/esg/api";
 import { fmtNum } from "@/lib/esg/format";
 import { useEsgI18n, type EsgLocale } from "@/lib/esg/i18n";
@@ -101,6 +102,7 @@ function ConfirmBill() {
         <Review doc={doc} t={t} locale={i18n.locale} monthLabel={i18n.monthLabel} dateLabel={i18n.dateLabel}
           onChanged={setDoc} onResults={setResults} results={results} />
       )}
+      {doc && !doc.busy && <EntryHistory key={`${doc.status}:${results?.length ?? 0}`} kind="document" id={doc.id} locale={i18n.locale} />}
       <Button asChild variant="ghost" size="sm"><Link href="/intake"><ArrowLeft className="h-4 w-4" /> {t("back")}</Link></Button>
     </div>
   );

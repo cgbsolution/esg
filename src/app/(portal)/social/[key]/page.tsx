@@ -24,6 +24,7 @@ import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
 import { LangSwitch, TDataState, TError, useAction } from "@/components/esg/core";
 import { Spinner } from "@/components/esg/ui";
 import { FormStatus, cellText, sayCode, useSocialMessages, type FormOut, type LayoutCell, type ST } from "@/components/esg/social";
+import { EntryHistory } from "@/components/esg/history";
 import { esgApi, useEsg } from "@/lib/esg/api";
 import { fyToParam, usePeriod } from "@/lib/esg/period";
 import { useEsgI18n } from "@/lib/esg/i18n";
@@ -57,7 +58,12 @@ function SocialForm() {
         action={<LangSwitch i18n={i18n} />}
       />
       <TDataState state={st} i18n={i18n} emptyTitle={t("noForms")}>
-        {(d) => <Editor d={d} reload={st.reload} t={t} />}
+        {(d) => (
+          <div className="space-y-5">
+            <Editor d={d} reload={st.reload} t={t} />
+            <EntryHistory key={JSON.stringify(d.counts)} kind="EsgSocialForm" id={`${key}:${d.fy}`} locale={i18n.locale} />
+          </div>
+        )}
       </TDataState>
       <Button asChild variant="ghost" size="sm"><Link href={fy ? `/social?fy=${fyToParam(fy)}` : "/social"}><ArrowLeft className="h-4 w-4" /> {t("allForms")}</Link></Button>
     </div>

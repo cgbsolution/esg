@@ -1,7 +1,7 @@
 "use client";
 
 // One ledger record: value + conversion, version chain (supersedes /
-// superseded-by), evidence and the hash-chained audit trail.
+// superseded-by), evidence and its history.
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -11,12 +11,12 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RequirePerm } from "@/components/esg/esg-provider";
 import { ErrorState, LoadingState, SourceBadge, StatusBadge } from "@/components/esg/ui";
 import { EvidenceViewer, type EvidenceItem } from "@/components/esg/core";
+import { EntryHistory } from "@/components/esg/history";
 import { useEsg } from "@/lib/esg/api";
-import { actionLabel, fmtDateTime, fmtMonth, fmtNum, fmtValue } from "@/lib/esg/format";
+import { fmtDateTime, fmtMonth, fmtNum, fmtValue } from "@/lib/esg/format";
 import { cn } from "@/lib/utils";
 
 type Rec = {
@@ -25,7 +25,7 @@ type Rec = {
   checkerName: string | null; status: string; aiAssisted: boolean; aiFields?: { provider?: string | null } | null; comment: string | null; reviewComment: string | null; version: number;
   supersedesId: string | null; isCurrent: boolean; restatementId: string | null; createdAt: string | null; submittedAt: string | null; reviewedAt: string | null;
 };
-type Detail = { record: Rec; periodStatus: string; versions: Rec[]; supersededBy: Rec[]; evidence: EvidenceItem[]; audit: { action: string; actor: string; at: string; detail: any; hash: string }[] };
+type Detail = { record: Rec; periodStatus: string; versions: Rec[]; supersededBy: Rec[]; evidence: EvidenceItem[] };
 
 export default function RecordPage() {
   return (
@@ -89,21 +89,7 @@ function RecordView() {
               <CardContent><EvidenceViewer items={d.evidence} /></CardContent>
             </Card>
           </div>
-          <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-base">Audit trail</CardTitle><CardDescription>Hash-chained entries for every version of this record.</CardDescription></CardHeader>
-            <CardContent className="overflow-x-auto">
-              {d.audit.length === 0 ? <p className="text-sm text-slate-500">No audit entries (seeded history).</p> : (
-                <Table data-testid="record-audit">
-                  <TableHeader><TableRow><TableHead>When</TableHead><TableHead>Action</TableHead><TableHead>By</TableHead><TableHead>Hash</TableHead></TableRow></TableHeader>
-                  <TableBody>
-                    {d.audit.map((a, i) => (
-                      <TableRow key={i}><TableCell className="whitespace-nowrap text-sm">{fmtDateTime(a.at)}</TableCell><TableCell className="text-sm">{actionLabel(a.action)}</TableCell><TableCell className="text-sm">{a.actor}</TableCell><TableCell className="font-mono text-xs">{a.hash}</TableCell></TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
+          <EntryHistory kind="record" id={r.id} />
           <Button asChild variant="ghost" size="sm"><Link href="/calculations"><ArrowLeft className="h-4 w-4" /> Calculations</Link></Button>
         </>
       )}

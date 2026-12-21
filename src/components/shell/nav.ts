@@ -37,6 +37,7 @@ export const STAGES: Omit<NavStage, "home">[] = [
       { href: "/governance", label: "Policy register", perm: "ESG.READ", flag: "ff_social", period: "year" },
       { href: "/materiality", label: "Materiality", perm: "ESG.STRATEGY" },
       { href: "/assurance", label: "Assurance", perm: "ESG.ASSURANCE_MANAGE" },
+      { href: "/audit", label: "Audit trail", perm: "ESG.AUDIT" },
       { href: "/copilot", label: "Copilot", perm: "ESG.COPILOT", ai: true, period: "year" },
     ],
   },

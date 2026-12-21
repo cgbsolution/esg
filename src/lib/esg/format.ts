@@ -160,8 +160,23 @@ export function shortHash(h: string | null | undefined): string {
   return h ? `${h.slice(0, 10)}…` : "—";
 }
 
-/** "RESTATEMENT_APPROVE" reads as "Restatement approve" in an audit trail. */
+const ACTION: Record<string, string> = {
+  RECORD_SUBMIT: "Submitted", RECORD_CREATE: "Entered", RECORD_APPROVE: "Approved", RECORD_AUTO_APPROVE: "Approved by rule", RECORD_RETURN: "Returned",
+  RECORD_REVIEWED: "Reviewed", RECORD_IMPORT: "Imported", ANOMALY_SIGN_OFF: "Flag signed off", DQ_CORRECTION: "Corrected", DQ_RESOLVE: "Issue closed", DQ_RUN: "Checks run",
+  EVIDENCE_UPLOAD: "File attached", EVIDENCE_REATTACH: "File attached again", EVIDENCE_VIEW: "File opened", EVIDENCE_DOWNLOAD: "File downloaded",
+  PERIOD_LOCK: "Month locked", PERIOD_STATUS: "Month status changed", RESTATEMENT_REQUEST: "Restatement asked for", RESTATEMENT_APPROVE: "Restatement approved",
+  RESTATEMENT_REJECT: "Restatement rejected", DOCUMENT_UPLOAD: "Bill uploaded", DOCUMENT_DRAFTED: "Bill read", DOCUMENT_CONFIRM: "Bill figures confirmed",
+  DOCUMENT_EDIT: "Bill figures changed", DOCUMENT_FAILED: "Bill could not be read", DOCUMENT_RETRY: "Bill read again", AI_EXTRACT: "Bill read",
+  FACTOR_CREATE: "Drafted", FACTOR_UPDATE: "Edited", FACTOR_SUBMIT: "Sent for approval", FACTOR_APPROVE: "Approved", FACTOR_RETURN: "Returned",
+  FACTOR_RETIRE: "Retired", FACTOR_IMPORT: "Imported from CSV", FACTOR_SEED: "Loaded at setup",
+  CREATED: "Created", OPENED: "Opened", SUBMITTED: "Submitted", REVIEWED: "Reviewed", APPROVED: "Approved", PUBLISHED: "Published", RESOLVED: "Closed", DECIDED: "Decided",
+  LOGIN: "Signed in", LOGIN_FAILED: "Sign-in failed", LOGIN_LOCKED: "Sign-in locked", SETTINGS_UPDATE: "Settings changed", CALC_RUN: "Calculation run",
+  CALC_RESTATE: "Restatement run", AUDIT_EXPORT: "Audit trail exported", FACTOR_SET_PUBLISH: "Factor set published", SOCIAL_FORM_DRAFT: "Draft saved",
+};
+
+/** "RESTATEMENT_APPROVE" reads as "Restatement approved" in an audit trail; a code without words of its own is spelt out. */
 export function actionLabel(code: string): string {
+  if (ACTION[code]) return ACTION[code];
   const w = code.replace(/^DQ_/, "DATA-QUALITY ").replace(/_/g, " ").toLowerCase();
   return w.charAt(0).toUpperCase() + w.slice(1);
 }
