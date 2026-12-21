@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, Lock } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -44,6 +44,8 @@ export function SurveyView({ token }: { token: string }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  // One number per filled-in form, so a second click or a resent request is not counted as a second answer.
+  const responseKey = useRef("");
 
   useEffect(() => {
     call(encodeURIComponent(token))
@@ -59,15 +61,17 @@ export function SurveyView({ token }: { token: string }) {
     if (!group) { setErr("Choose the stakeholder group you belong to."); return; }
     if (rated < total) { setErr(`Rate every topic — ${total - rated} still unrated.`); return; }
     setBusy(true);
+    responseKey.current ||= crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
     try {
       await call(encodeURIComponent(token), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ stakeholderGroup: group, ratings }),
+        body: JSON.stringify({ stakeholderGroup: group, ratings, responseKey: responseKey.current }),
       });
       setDone(true);
       window.scrollTo({ top: 0 });
     } catch (e: any) {
+      if (e.status === 409) { setDone(true); return; }  // the first try did arrive
       setErr(e.message);
     } finally {
       setBusy(false);
@@ -86,8 +90,8 @@ export function SurveyView({ token }: { token: string }) {
         <Card data-testid="survey-invalid">
           <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
             <AlertTriangle className="h-8 w-8 text-amber-600" />
-            <p className="text-base font-semibold">{loadErr.status === 404 ? "This survey link is not valid" : "The survey could not be loaded"}</p>
-            <p className="max-w-md text-sm text-slate-600">{loadErr.status === 404 ? "The link may have been replaced with a new one. Ask the person who sent it for the current link." : loadErr.message}</p>
+            <p className="text-base font-semibold">{loadErr.status === 404 ? "This survey link is not valid" : loadErr.status === 410 ? "This survey link has expired" : "The survey could not be loaded"}</p>
+            <p className="max-w-md text-sm text-slate-600">{loadErr.status === 404 ? "The link may have been replaced with a new one. Ask the person who sent it for the current link." : loadErr.status === 410 ? "Ask the person who sent it for a new link." : loadErr.message}</p>
           </CardContent>
         </Card>
       )}

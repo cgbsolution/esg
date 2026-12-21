@@ -8,17 +8,17 @@ import { Card, CardContent } from "@/components/ui/card";
 import { SpLangSwitch, SpTopBar, useSpText } from "@/components/esg/supplier-ui";
 import { sp, SpError } from "@/lib/esg/supplier";
 
-export function StopReminders({ c, s }: { c: string; s: string }) {
+export function StopReminders({ c, e, s }: { c: string; e: string; s: string }) {
   const { t, locale, choose } = useSpText();
-  const [state, setState] = useState<"ask" | "busy" | "done" | "bad" | "error">(c && s ? "ask" : "bad");
+  const [state, setState] = useState<"ask" | "busy" | "done" | "bad" | "error">(c && e && s ? "ask" : "bad");
 
   const stop = async () => {
     setState("busy");
     try {
-      await sp("/reminders", { method: "POST", json: { c, s, off: true }, quiet401: true });
+      await sp("/reminders", { method: "POST", json: { c, e, s, off: true }, quiet401: true });
       setState("done");
-    } catch (e) {
-      setState((e as SpError).status === 404 ? "bad" : "error");
+    } catch (err) {
+      setState((err as SpError).status === 404 ? "bad" : "error");
     }
   };
 

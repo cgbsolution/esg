@@ -60,9 +60,10 @@ export async function forward(
       : detail(502, "The ESG service cannot be reached. Check that the API is running, then try again.");
   }
   const out = new Headers({ "cache-control": "no-store" });
-  for (const h of ["content-type", "content-disposition"]) {
+  for (const h of ["content-type", "content-disposition", "content-security-policy", "retry-after"]) {
     const v = res.headers.get(h);
     if (v) out.set(h, v);
   }
+  if (!out.has("content-security-policy")) out.set("content-security-policy", "default-src 'none'; frame-ancestors 'self'");
   return new NextResponse(res.status === 204 ? null : res.body, { status: res.status, headers: out });
 }

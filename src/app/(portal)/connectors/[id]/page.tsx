@@ -155,7 +155,7 @@ function WebhookHelp({ c, t }: { c: ConnectorOut; t: CT }) {
       <CardContent className="space-y-3 text-sm">
         <div><p className="font-medium text-slate-800">{t("webhookUrl")}</p><code className="mt-1 block break-all rounded bg-slate-100 px-2 py-1.5 text-xs" data-testid="webhook-url">POST {c.hookPath}</code></div>
         <div><p className="font-medium text-slate-800">{t("webhookHeaders")}</p>
-          <pre className="mt-1 overflow-x-auto rounded bg-slate-100 px-2 py-1.5 text-xs">{`Content-Type: application/json\nIdempotency-Key: <unique for each push>\nX-ESG-Signature: sha256=<hex HMAC-SHA256 of the raw body>`}</pre></div>
+          <pre className="mt-1 overflow-x-auto rounded bg-slate-100 px-2 py-1.5 text-xs">{`Content-Type: application/json\nIdempotency-Key: <unique for each push>\nX-ESG-Timestamp: <Unix time in seconds, at most 5 minutes old>\nX-ESG-Signature: sha256=<hex HMAC-SHA256 of: timestamp, new line, idempotency key, new line, raw body>`}</pre></div>
         <div><p className="font-medium text-slate-800">{t("webhookBody")}</p><pre className="mt-1 overflow-x-auto rounded bg-slate-100 px-2 py-1.5 text-xs">{body}</pre></div>
         <p className="text-slate-600">{t("webhookSecret", { ref })}</p>
       </CardContent>

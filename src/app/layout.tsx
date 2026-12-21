@@ -3,6 +3,9 @@ import type { ReactNode } from "react";
 import { ToastProvider } from "@/components/ui/toast";
 import "./globals.css";
 
+// Every page is rendered per request: its scripts carry the number the page policy asks for (src/middleware.ts).
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: { default: "ESG Portal", template: "%s | ESG Portal" },
   description: "Sustainability data, calculations and disclosures.",

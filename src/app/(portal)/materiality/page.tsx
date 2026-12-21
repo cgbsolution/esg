@@ -43,7 +43,7 @@ type MatOut = {
   narrative?: { id: string | null; slotKey: string; fy: string; status: string; text: string; author?: string | null; updatedAt?: string | null };
 };
 type LinkInfo = { audience: string; active: boolean; url: string | null; demoToken: boolean; fresh?: boolean };
-type Links = { internal: LinkInfo; external: LinkInfo; note: string };
+type Links = { internal: LinkInfo; external: LinkInfo; note: string; expiresAt?: string };
 
 const PILLAR: Record<string, string> = { ENV: "Environment", SOCIAL: "Social", GOV: "Governance" };
 const chartConfig = {
@@ -206,15 +206,17 @@ function SurveyLinks({ aid, closed }: { aid: string; closed: boolean }) {
   const [fresh, setFresh] = useState<Links | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const [days, setDays] = useState("60");
   const [err, setErr] = useState<string | null>(null);
   const { toast } = useToast();
+  const daysOk = /^\d+$/.test(days) && +days >= 1 && +days <= 365;
   const links = fresh ?? st.data;
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const regenerate = async () => {
     setBusy(true);
     setErr(null);
     try {
-      const r = await esgApi<Links>(`/materiality/${aid}/links`, { method: "POST", json: { audience: "BOTH" } });
+      const r = await esgApi<Links>(`/materiality/${aid}/links`, { method: "POST", json: { audience: "BOTH", validDays: Number(days) } });
       setFresh(r);
       setConfirm(false);
       toast({ title: "New survey links issued", description: "The previous links no longer work.", variant: "success" });
@@ -265,7 +267,8 @@ function SurveyLinks({ aid, closed }: { aid: string; closed: boolean }) {
                 </div>
               );
             })}
-            {closed && <p className="text-xs text-slate-500">The survey is closed because the assessment is approved.</p>}
+            {closed ? <p className="text-xs text-slate-500">The survey is closed because the assessment is approved.</p>
+              : links.expiresAt && <p className="text-sm text-slate-600" data-testid="links-end">{new Date(links.expiresAt) < new Date() ? "These links stopped working on" : "These links work until"} {fmtDateTime(links.expiresAt)}.</p>}
           </>
         ) : null}
       </CardContent>
@@ -275,10 +278,15 @@ function SurveyLinks({ aid, closed }: { aid: string; closed: boolean }) {
             <DialogTitle>Regenerate survey links?</DialogTitle>
             <DialogDescription>Both links are replaced with new random tokens. Anyone holding an old link can no longer respond. Responses already received are kept.</DialogDescription>
           </DialogHeader>
+          <div className="space-y-1.5">
+            <Label htmlFor="links-days">Links stay open for (days)</Label>
+            <Input id="links-days" type="number" min={1} max={365} value={days} onChange={(e) => setDays(e.target.value)} aria-invalid={!daysOk} data-testid="links-days" />
+            {!daysOk && <p className="text-sm text-rose-700">Enter a number of days from 1 to 365.</p>}
+          </div>
           {err && <Alert variant="destructive"><AlertDescription>{err}</AlertDescription></Alert>}
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirm(false)}>Cancel</Button>
-            <Button onClick={regenerate} disabled={busy} data-testid="regenerate-confirm">{busy && <Spinner />} Regenerate</Button>
+            <Button onClick={regenerate} disabled={busy || !daysOk} data-testid="regenerate-confirm">{busy && <Spinner />} Regenerate</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

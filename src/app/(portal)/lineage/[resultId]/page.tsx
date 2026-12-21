@@ -33,11 +33,11 @@ type Rec = {
 type Lineage = {
   result: { id: string; code: string; label: string; fy: string; value: number | null; unit: string; computable: boolean; note: string | null; formula: string | null; siteName: string; month: string | null };
   run: { id: string; createdAt: string; inputsHash: string; outputsHash: string; kind: string };
-  sources: Record<string, number>; records: Rec[]; recordCount: number;
+  sources: Record<string, number>; records: Rec[]; recordCount: number; hiddenRecords?: number;
   factors: { id: string; factorCode: string; value: number; unit: string; scope: string; citation: string | null; set: { id: string; code: string; version: number; name: string; effectiveFrom: string; effectiveTo: string | null } }[];
   libraryFactors?: { id: string; code: string; version: number; name: string; source: string; level: string; kind: string; co2ePerUnit: number | null; gases: Record<string, number>; facilityTco2e: number | null; sharePct: number | null; activityUnit: string; validFrom: string; validTo: string | null; citation: string; status: string }[];
   scope3Category?: { n: number; name: string };
-  scope3LineCount?: number;
+  scope3LineCount?: number; scope3LinesHidden?: number;
   scope3Lines?: { id: string; lineKey: string; description: string | null; supplierName: string | null; materialGroup: string | null; activityLabel: string | null; quantity: number | null; unit: string | null; factorLabel: string | null; method: string; tco2e: number | null; dqi: number | null; note: string | null }[];
   scope3Categories?: { n: number; name: string; lines: number; tco2e: number; missing: number }[];
   incidents?: { ref: string; title: string | null; date: string | null; category: string | null; group: string | null; version: number | null; url: string;
@@ -154,9 +154,10 @@ function LineageView() {
           {d.scope3Lines && (
             <Card>
               <CardHeader className="pb-2"><CardTitle className="text-base">Scope 3 line items · Cat {d.scope3Category?.n} {d.scope3Category?.name}</CardTitle>
-                <CardDescription data-testid="lineage-s3-count">{groupIn(d.scope3LineCount ?? 0)} line items in this run{(d.scope3LineCount ?? 0) > d.scope3Lines.length ? ` (largest ${groupIn(d.scope3Lines.length)} shown)` : ""}.</CardDescription></CardHeader>
+                <CardDescription data-testid="lineage-s3-count">{groupIn(d.scope3LineCount ?? 0)} line items in this run{(d.scope3LineCount ?? 0) > d.scope3Lines.length && d.scope3Lines.length ? ` (largest ${groupIn(d.scope3Lines.length)} shown)` : ""}.</CardDescription></CardHeader>
               <CardContent className="overflow-x-auto">
-                <Table data-testid="lineage-s3-lines">
+                {!!d.scope3LinesHidden && <p className="text-sm text-slate-600" data-testid="lineage-s3-hidden">Supplier names and purchases are shown to procurement and to people who cover the whole company.</p>}
+                {d.scope3Lines.length > 0 && <Table data-testid="lineage-s3-lines">
                   <TableHeader><TableRow><TableHead>Line</TableHead><TableHead className="text-right">Quantity</TableHead><TableHead>Factor</TableHead><TableHead>Method</TableHead><TableHead className="text-right">tCO2e</TableHead><TableHead className="text-right">DQI</TableHead></TableRow></TableHeader>
                   <TableBody>
                     {d.scope3Lines.slice(0, 100).map((x) => (
@@ -170,7 +171,7 @@ function LineageView() {
                       </TableRow>
                     ))}
                   </TableBody>
-                </Table>
+                </Table>}
                 {d.scope3Lines.length > 100 && <p className="mt-2 text-xs text-slate-500">The 100 largest lines are shown here; the Scope 3 category page lists them all.</p>}
               </CardContent>
             </Card>
@@ -221,7 +222,7 @@ function LineageView() {
 
           <Card>
             <CardHeader className="flex flex-col gap-2 space-y-0 pb-2 sm:flex-row sm:items-center sm:justify-between">
-              <div><CardTitle className="text-base">Source records</CardTitle><CardDescription className="mt-1" data-testid="lineage-record-count">{groupIn(d.recordCount)} approved ledger rows{d.records.length < d.recordCount ? ` (first ${groupIn(d.records.length)} shown)` : ""}</CardDescription></div>
+              <div><CardTitle className="text-base">Source records</CardTitle><CardDescription className="mt-1" data-testid="lineage-record-count">{groupIn(d.recordCount)} approved ledger rows{d.records.length < d.recordCount ? ` (first ${groupIn(d.records.length)} shown)` : ""}{d.hiddenRecords ? `. ${groupIn(d.hiddenRecords)} more belong to sites you do not cover.` : ""}</CardDescription></div>
               <div className="flex items-center gap-2 text-sm">
                 <Select aria-label="Rows per page" value={size} onValueChange={(v) => { setSize(v); setPage(0); }} className="w-28">
                   {["25", "50", "100", "250"].map((s) => <SelectItem key={s} value={s}>{s} / page</SelectItem>)}

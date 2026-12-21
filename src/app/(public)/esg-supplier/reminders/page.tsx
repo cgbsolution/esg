@@ -14,5 +14,5 @@ type Search = Promise<Record<string, string | string[] | undefined>>;
 export default async function Page(props: { searchParams: Search }) {
   const q = await props.searchParams;
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
-  return <StopReminders c={one(q.c)} s={one(q.s)} />;
+  return <StopReminders c={one(q.c)} e={one(q.e)} s={one(q.s)} />;
 }
