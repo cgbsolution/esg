@@ -219,7 +219,7 @@ function ReviewDetail() {
   );
 }
 
-/** Read by the built-in reader (PDF text), not by an AI model: such fields are never labelled AI. */
+/** Read by the Test reader (PDF text), not by an AI model: such fields are never labelled AI. */
 function builtInRead(r: { aiFields: { provider?: string | null } | null }): boolean {
   return (r.aiFields?.provider ?? "mock") === "mock";
 }

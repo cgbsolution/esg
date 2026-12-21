@@ -32,6 +32,14 @@ type Settings = {
   xbrlEntryPoint: string | null; xbrlTaxonomyVersion: string | null; aiEnabled: boolean; aiProvider: string; defaultLocale: string;
   xbrlMap?: XbrlMap | null;
   assessorDownloads: boolean;
+  ai?: AiSetup;
+};
+/** What the server says of the AI set-up. The key itself never reaches the browser: only whether it is set and its last four characters. */
+type AiSetup = {
+  provider: string | null; providerLabel: string | null; problem: string | null;
+  chosen: string | null; chosenLabel: string | null; chosenAt: string | null;
+  model: string; fastModel: string; keyStatus: "set" | "missing" | "recorded"; keyHint: string | null;
+  choices: { code: string; label: string; ready: boolean; note: string }[];
 };
 type Flag = { code: string; label: string; enabled: boolean };
 type Param = { code: string; label: string; unit: string | null; help: string; default: number | null; value: number | null; version: number; source: string | null; sourceYear: string | null; status: string; note: string | null };
@@ -71,7 +79,11 @@ const M = defineMessages({
     statusVerified: "Cited", statusCheck: "Needs source check", statusDefault: "Not set",
     ai: "AI assistance", aiDesc: "AI reads documents and drafts text. It never computes a reported number, and anything it produces waits for a named person to approve it.",
     aiEnabled: "AI enabled", aiEnabledHelp: "When off, every AI button, panel and link is hidden for everyone.", provider: "Provider",
-    usage: "Usage", usageDesc: "Every model call, with its purpose, prompt version, tokens and time. No document text or keys are kept here.",
+    inUse: "In use", noneInUse: "No AI is in use", notChosen: "Not chosen: Claude is used when the server has a key", notReady: "{label} (not set up on the server)",
+    chosenOn: "Chosen on {when}.", fastModel: "Quick model (sorting documents)", key: "Claude key",
+    keySet: "{hint}", keyMissing: "Not set. Set ANTHROPIC_API_KEY in the server's environment.", keyRecorded: "Not used: this test environment answers from recorded answers.",
+    keyNote: "The key is kept on the server and never sent to the browser.", testReaderWarn: "The Test reader is for tests and demonstrations only. Do not use it for figures you report.",
+    usage: "Usage", usageDesc: "Every model call, with its purpose, prompt version, tokens and time. Keys are never kept. What the AI answered for a bill is shown to auditors on that bill's page.",
     purpose: "Purpose", model: "Model", calls: "Calls", tokens: "Tokens in / out", pages: "Pages", latency: "Avg time", failed: "Failed",
     noCalls: "No AI calls yet.", when: "When", who: "Who",
     jobs: "Background jobs", runner: "Runner: {runner}", schedule: "Schedules (India time)", recent: "Recent runs", noRuns: "No runs yet.",
@@ -81,11 +93,6 @@ const M = defineMessages({
 });
 type K = keyof typeof M.en;
 
-const PROVIDERS = [
-  { v: "mock", l: "Built-in reader (offline: reads the text layer of PDF bills; no photos, no network)" },
-  { v: "anthropic", l: "Anthropic Claude" },
-  { v: "azure_openai", l: "Azure OpenAI (India region)" },
-];
 const DISPLAY_KEYS: [keyof Display, K][] = [["tile", "dTile"], ["intensity", "dIntensity"], ["ltifr", "dLtifr"], ["percent", "dPercent"], ["count", "dCount"], ["currency", "dCurrency"]];
 
 export default function SettingsPage() {
@@ -417,10 +424,21 @@ function ParamRow({ p, t, onSaved }: { p: Param; t: T; onSaved: () => void }) {
 function AiTab({ t }: { t: T }) {
   const { st, form, setForm, saved, act, save } = useSettingsForm();
   const usage = useEsg<AiUsage>("/admin/ai-calls");
+  // The provider is sent only once a person picks one: saving the switch alone must not turn the old default into a choice.
+  const [pick, setPick] = useState<string>("");
+  useEffect(() => { setPick(st.data?.ai?.chosen ?? ""); }, [st.data]);
+  const ai = form?.ai;
+  const picked = ai?.choices.find((c) => c.code === pick);
+  async function saveAi() {
+    if (!form) return;
+    const fields: (keyof Settings)[] = ["aiEnabled"];
+    if (pick && pick !== ai?.chosen) { form.aiProvider = pick; fields.push("aiProvider"); }
+    await save(fields);
+  }
   return (
     <>
       <DataState state={st} rows={3}>
-        {() => form && (
+        {() => form && ai && (
           <Card>
             <CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-base"><Bot className="h-4 w-4 text-violet-700" /> {t("ai")}</CardTitle><CardDescription>{t("aiDesc")}</CardDescription></CardHeader>
             <CardContent className="space-y-5">
@@ -428,14 +446,33 @@ function AiTab({ t }: { t: T }) {
                 <div><Label htmlFor="ai-enabled" className="text-sm font-medium">{t("aiEnabled")}</Label><p className="text-xs text-slate-500">{t("aiEnabledHelp")}</p></div>
                 <Switch id="ai-enabled" checked={form.aiEnabled} onCheckedChange={(v) => setForm({ ...form, aiEnabled: v })} data-testid="ai-enabled-switch" aria-label={t("aiEnabled")} />
               </div>
-              <Field id="ai-provider" label={t("provider")}>
-                <Select id="ai-provider" aria-label={t("provider")} value={form.aiProvider} onValueChange={(v) => setForm({ ...form, aiProvider: v })} disabled={!form.aiEnabled} data-testid="ai-provider">
-                  {PROVIDERS.map((p) => <SelectItem key={p.v} value={p.v}>{p.l}</SelectItem>)}
+              <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="ai-in-use">
+                <span className="font-medium text-slate-700">{t("inUse")}:</span>
+                {ai.provider
+                  ? <Badge className={ai.provider === "mock" ? "border-amber-300 bg-amber-50 text-amber-900" : "border-violet-200 bg-violet-50 text-violet-800"}>{ai.providerLabel}</Badge>
+                  : <Badge className="border-rose-200 bg-rose-50 text-rose-800">{t("noneInUse")}</Badge>}
+              </div>
+              {ai.problem && form.aiEnabled && <Alert variant="warning" data-testid="ai-problem"><AlertDescription>{ai.problem}</AlertDescription></Alert>}
+              {ai.provider === "mock" && <Alert variant="warning" data-testid="ai-test-reader"><AlertDescription>{t("testReaderWarn")}</AlertDescription></Alert>}
+              <Field id="ai-provider" label={t("provider")} help={picked?.note}>
+                <Select id="ai-provider" aria-label={t("provider")} value={pick} onValueChange={setPick} disabled={!form.aiEnabled} data-testid="ai-provider">
+                  <SelectItem value="" disabled>{t("notChosen")}</SelectItem>
+                  {ai.choices.map((c) => <SelectItem key={c.code} value={c.code} disabled={!c.ready}>{c.ready ? c.label : t("notReady", { label: c.label })}</SelectItem>)}
                 </Select>
               </Field>
+              {ai.chosenAt && <p className="text-xs text-slate-500">{t("chosenOn", { when: fmtDateTime(ai.chosenAt) })}</p>}
+              <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]" data-testid="ai-setup">
+                <dt className="text-slate-500">{t("model")}</dt><dd className="font-mono text-xs leading-5 text-slate-900">{ai.model}</dd>
+                <dt className="text-slate-500">{t("fastModel")}</dt><dd className="font-mono text-xs leading-5 text-slate-900">{ai.fastModel}</dd>
+                <dt className="text-slate-500">{t("key")}</dt>
+                <dd data-testid="ai-key-status" className={ai.keyStatus === "missing" ? "text-rose-800" : "text-slate-900"}>
+                  {ai.keyStatus === "set" ? t("keySet", { hint: ai.keyHint ?? "" }) : ai.keyStatus === "recorded" ? t("keyRecorded") : t("keyMissing")}
+                  <span className="block text-xs text-slate-500">{t("keyNote")}</span>
+                </dd>
+              </dl>
               <ActionError error={act.error} />
               {saved && <Alert variant="success" data-testid="settings-saved"><CheckCircle2 /><AlertDescription>{t("saved")}</AlertDescription></Alert>}
-              <Button onClick={() => save(["aiEnabled", "aiProvider"])} disabled={!!act.busy} data-testid="ai-save">{act.busy ? <Spinner /> : <Save className="h-4 w-4" />} {t("save")}</Button>
+              <Button onClick={saveAi} disabled={!!act.busy} data-testid="ai-save">{act.busy ? <Spinner /> : <Save className="h-4 w-4" />} {t("save")}</Button>
             </CardContent>
           </Card>
         )}

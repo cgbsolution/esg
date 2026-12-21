@@ -5,7 +5,7 @@
 // last month and live variance, comment, submit. Read-only once submitted.
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle, ArrowLeft, Bot, Camera, CheckCircle2, ChevronRight, FileText, Lock, MessageSquareWarning, Paperclip, Pencil, Upload,
@@ -118,10 +118,14 @@ function EntryForm({ d, i18n, aiOn, builtIn, onReload, onDone }: {
   const [comment, setComment] = useState("");
   const [formErr, setFormErr] = useState<string | null>(null);
   const act = useAction();
+  const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const camRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => setEvidence(d.evidence), [d.evidence]);
+  // the server refused to post a value read from a bill nobody has confirmed: say which bills, with links
+  const unconfirmed = (act.error as EsgApiError | null)?.detail as { code?: string; message?: string; documents?: { id: string; name: string; href: string }[] } | null | undefined;
+  const confirmBill = unconfirmed?.code === "CONFIRM_BILL" ? unconfirmed : null;
 
   const num = value.trim() === "" ? null : Number(value);
   const canon = num === null || Number.isNaN(num) ? null : toCanonical(num, unit, task.unit);
@@ -152,11 +156,12 @@ function EntryForm({ d, i18n, aiOn, builtIn, onReload, onDone }: {
     if (camRef.current) camRef.current.value = "";
   }
 
+  // The bill is read on its own page, by the same reader and with the same checks and confirmation as bills sent in from Bills.
   async function extract() {
-    const target = [...evidence].reverse().find((e) => e.mimeType === "application/pdf") ?? evidence[evidence.length - 1];
+    const target = (builtIn ? [...evidence].reverse().find((e) => e.mimeType === "application/pdf") : null) ?? evidence[evidence.length - 1];
     if (!target) return;
-    const r = await act.run("extract", () => esgApi<any>(`/tasks/${task.id}/extract`, { method: "POST", json: { evidenceId: target.id } }));
-    if (r) setFields(r.fields);
+    const r = await act.run("extract", () => esgApi<{ documentId: string; href: string }>(`/tasks/${task.id}/extract`, { method: "POST", json: { evidenceId: target.id } }));
+    if (r) router.push(r.href);
   }
 
   function setField(k: string, v: string) {
@@ -214,7 +219,7 @@ function EntryForm({ d, i18n, aiOn, builtIn, onReload, onDone }: {
               <Button variant="outline" onClick={() => camRef.current?.click()} disabled={!!act.busy} data-testid="camera-btn" className="sm:flex-1">
                 <Camera className="h-4 w-4" /> {builtIn ? t("attachPhoto") : t("takePhoto")}
               </Button>
-              <Input ref={fileRef} type="file" accept="application/pdf,image/*" className="hidden" data-testid="evidence-file"
+              <Input ref={fileRef} type="file" accept="application/pdf,image/*,.heic,.heif" className="hidden" data-testid="evidence-file"
                 onChange={(e) => upload(e.target.files?.[0], "UPLOAD")} aria-label={t("uploadBill")} />
               <Input ref={camRef} type="file" accept="image/*" capture="environment" className="hidden" data-testid="evidence-camera"
                 onChange={(e) => upload(e.target.files?.[0], "CAMERA")} aria-label={t("takePhoto")} />
@@ -291,7 +296,7 @@ function EntryForm({ d, i18n, aiOn, builtIn, onReload, onDone }: {
           <Card className="border-violet-200" data-testid="ai-panel">
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-base"><Bot className="h-4 w-4 text-violet-700" /> {builtIn ? t("readBill") : t("extract")}</CardTitle>
-              <CardDescription>{builtIn ? t("readerNote") : t("aiNote")}</CardDescription>
+              <CardDescription>{builtIn ? t("readerNote") : t("aiNote")} {t("readOpens")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <Button variant="outline" className="border-violet-300 text-violet-800" onClick={extract} disabled={!!act.busy} data-testid="ai-extract">
@@ -405,7 +410,18 @@ function EntryForm({ d, i18n, aiOn, builtIn, onReload, onDone }: {
               <Textarea id="esg-comment" rows={3} value={comment} onChange={(e) => setComment(e.target.value)} data-testid="comment-input" />
             </div>
             {formErr && <p className="text-sm font-medium text-rose-700" data-testid="form-error">{formErr}</p>}
-            {act.error && <TError error={act.error} i18n={i18n} />}
+            {confirmBill ? (
+              <Alert variant="warning" size="lg" data-testid="confirm-bill">
+                <AlertTriangle />
+                <div>
+                  <AlertTitle>{t("confirmBill")}</AlertTitle>
+                  <AlertDescription className="mt-1">{confirmBill.message}</AlertDescription>
+                  <ul className="mt-2 space-y-1 text-sm">
+                    {(confirmBill.documents ?? []).map((x) => <li key={x.id}><Link href={x.href} className="text-river-700 underline underline-offset-4">{x.name}</Link></li>)}
+                  </ul>
+                </div>
+              </Alert>
+            ) : act.error && <TError error={act.error} i18n={i18n} />}
             <Button className="w-full" size="lg" onClick={submit} disabled={!!act.busy} data-testid="submit-btn">
               {act.busy === "submit" ? <Spinner /> : null} {act.busy === "submit" ? t("submitting") : t("submit")}
             </Button>

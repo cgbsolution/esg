@@ -182,7 +182,8 @@ export function actionLabel(code: string): string {
 }
 
 /** Who wrote an answer or a draft, as a reader should see it: never the code name of the provider. */
-export const providerLabel = (p: string | null | undefined): string => ({ mock: "Built-in, offline", anthropic: "Claude" })[p ?? "mock"] ?? p ?? "";
+export const providerLabel = (p: string | null | undefined): string =>
+  ({ mock: "Test reader (not for production)", anthropic: "Claude", azure_openai: "Azure OpenAI" })[p ?? "mock"] ?? p ?? "";
 
 export const SOURCE_LABEL: Record<string, string> = { METER: "Meter", BILL: "Bill", MODULE: "Safety return", IMPORT: "Import", MANUAL: "Manual", API: "API" };
 

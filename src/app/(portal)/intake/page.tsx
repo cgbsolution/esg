@@ -34,7 +34,7 @@ type DocBrief = {
 type Config = {
   pageCap: number; pagesUsed: number; capReached: boolean; capMessage: string | null; inboundAddress: string; emailReady: boolean; maxMb: number;
   aiEnabled: boolean; sites: { id: string; code: string; name: string }[]; homeSite: string | null;
-  /** "mock" is the built-in reader: PDFs with a text layer only, so no photo is offered. */
+  /** "mock" is the Test reader (not for production): PDFs with a text layer only, so no photo is offered. */
   provider?: string | null;
 };
 type Upload = { key: string; name: string; state: "uploading" | "done" | "duplicate" | "error"; message?: string; href?: string | null; docId?: string };
@@ -238,7 +238,7 @@ function UploadCard({ cfg, t, docs, onUploaded }: { cfg: Config; t: ReturnType<t
             <Button onClick={() => fileRef.current?.click()} disabled={blocked} data-testid="intake-choose"><Upload className="h-4 w-4" /> {t("choose")}</Button>
             {!pdfOnly && <Button variant="outline" onClick={() => camRef.current?.click()} disabled={blocked} data-testid="intake-camera"><Camera className="h-4 w-4" /> {t("camera")}</Button>}
           </div>
-          <input ref={fileRef} type="file" multiple accept={pdfOnly ? "application/pdf" : "application/pdf,image/jpeg,image/png,image/webp"} className="hidden" data-testid="intake-file"
+          <input ref={fileRef} type="file" multiple accept={pdfOnly ? "application/pdf" : "application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"} className="hidden" data-testid="intake-file"
             aria-label={t("choose")} onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ""; send(f, "WEB"); }} />
           <input ref={camRef} type="file" accept="image/*" capture="environment" className="hidden" aria-label={t("camera")} data-testid="intake-camera-input"
             onChange={(e) => onPhoto(e.target.files?.[0])} />
