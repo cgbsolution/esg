@@ -10,10 +10,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/components/ui/toast";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { AiBadge, CoverageBadge, LineageValue, SourceBadge, Spinner, StatusBadge } from "@/components/esg/ui";
 import { useEsgMe } from "@/components/esg/esg-provider";
+import { RestatedMark, type Restated } from "@/components/esg/restated";
 import { esgApi } from "@/lib/esg/api";
 import { fmtDateTime } from "@/lib/esg/format";
 
@@ -30,7 +31,9 @@ export type DisclosureRow = {
 };
 export type FrameworkView = {
   framework: string; label: string; fys: string[]; runId: string | null; runIds?: Record<string, string>;
-  coverage: Record<string, number>; rows: DisclosureRow[]; flags: Record<string, { reason: string; before: number | null; after: number | null; at: string }[]>;
+  coverage: Record<string, number>; rows: DisclosureRow[]; restated?: Restated;
+  /** Months locked with something still open, printed on the report as a note. */
+  lockNotes?: { month: string; label: string; fy: string; reason: string; by: string; at: string; said: string }[];
 };
 export type NarrativeMeta = { slotKey: string; id: string | null; text: string; status: string; aiAssisted: boolean; author: string | null; approvedBy: string | null; approvedAt: string | null };
 
@@ -64,22 +67,8 @@ export function CoreBadge({ n }: { n: number | null }) {
   return <Badge className="border-emerald-300 bg-emerald-100 text-emerald-900" data-testid="core-badge">Core attribute {n}</Badge>;
 }
 
-export function RecalcBadge({ flags }: { flags: { reason: string; before: number | null; after: number | null }[] }) {
-  if (!flags?.length) return null;
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Badge className="cursor-help border-orange-300 bg-orange-50 text-orange-800" data-testid="recalculated-badge">
-          <RotateCcw className="h-3 w-3" /> Recalculated
-        </Badge>
-      </TooltipTrigger>
-      <TooltipContent className="max-w-xs">{flags[0].reason}</TooltipContent>
-    </Tooltip>
-  );
-}
-
 /** Metric figures of one disclosure: one row per figure, one column per FY. */
-export function FiguresTable({ figures, fys, flags }: { figures: Figure[]; fys: string[]; flags?: FrameworkView["flags"] }) {
+export function FiguresTable({ figures, fys, restated }: { figures: Figure[]; fys: string[]; restated?: Restated }) {
   const metrics = figures.filter((f): f is Extract<Figure, { kind: "METRIC" }> => f.kind === "METRIC");
   if (!metrics.length) return null;
   const latest = fys[fys.length - 1];
@@ -104,7 +93,6 @@ export function FiguresTable({ figures, fys, flags }: { figures: Figure[]; fys: 
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span>{f.label}</span>
                     {f.coverage === "PARTIAL" && <Badge className="border-amber-200 bg-amber-50 text-amber-900">Partial</Badge>}
-                    {flags && <RecalcBadge flags={flags[f.resultCode] ?? []} />}
                   </div>
                 </TableCell>
                 {fys.map((fy) => {
@@ -116,6 +104,7 @@ export function FiguresTable({ figures, fys, flags }: { figures: Figure[]; fys: 
                       ) : (
                         <span className="text-xs italic text-slate-400" data-testid="cannot-be-computed">Cannot be computed</span>
                       )}
+                      <RestatedMark cell={restated?.figures[f.resultCode]?.[fy]} />
                     </TableCell>
                   );
                 })}
@@ -236,8 +225,8 @@ export function NarrativeBlock({ slotKey, fy, cell, meta, editable, onChanged }:
   );
 }
 
-export function DisclosureHeader({ row, flags }: { row: DisclosureRow; flags?: FrameworkView["flags"] }) {
-  const recalc = row.figures.flatMap((f) => (flags?.[f.resultCode] ?? []));
+export function DisclosureHeader({ row, restated }: { row: DisclosureRow; restated?: Restated }) {
+  const changed = row.figures.some((f) => restated?.figures[f.resultCode]);
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Badge className="border-slate-300 bg-white font-mono text-slate-700">{row.code}</Badge>
@@ -245,7 +234,7 @@ export function DisclosureHeader({ row, flags }: { row: DisclosureRow; flags?: F
       <ClassBadge cls={row.indicatorClass} />
       <CoreBadge n={row.coreAttribute} />
       <CoverageBadge coverage={row.coverage} />
-      <RecalcBadge flags={recalc} />
+      {changed && <Badge className="border-orange-300 bg-orange-50 text-orange-800" data-testid="restated-badge"><RotateCcw className="h-3 w-3" /> Restated</Badge>}
     </div>
   );
 }

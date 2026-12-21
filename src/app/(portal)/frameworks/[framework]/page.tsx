@@ -57,10 +57,10 @@ function FrameworkDetail() {
                   {d.rows.map((r) => (
                     <Card key={r.id} data-testid={`disclosure-${r.code}`}>
                       <CardHeader className="pb-3">
-                        <DisclosureHeader row={r} flags={d.flags} />
+                        <DisclosureHeader row={r} restated={d.restated} />
                       </CardHeader>
                       <CardContent className="space-y-3">
-                        <FiguresTable figures={r.figures} fys={d.fys} flags={d.flags} />
+                        <FiguresTable figures={r.figures} fys={d.fys} restated={d.restated} />
                         {r.figures.filter((f) => f.kind === "NARRATIVE").map((f) => (
                           <NarrativeBlock key={f.resultCode} slotKey={f.resultCode} fy={latest} cell={(f.byFy as any)[latest]} meta={narrBySlot[f.resultCode]} editable={false} />
                         ))}

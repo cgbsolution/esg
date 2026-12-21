@@ -44,7 +44,7 @@ export const openBlocks = (flags: Flag[]) => flags.filter((f) => f.severity === 
 // ── strings ─────────────────────────────────────────────────────────────────
 export const REVIEW_M = defineCompleteMessages({
   en: {
-    flags: "Flags", vsLastMonth: "vs last month", vsLastYear: "vs same month last year", evidence: "Evidence",
+    onlyMonth: "Showing {month} only.", allMonths: "Show every month", flags: "Flags", vsLastMonth: "vs last month", vsLastYear: "vs same month last year", evidence: "Evidence",
     all: "All", blocked: "Blocked", warnings: "Warnings", clean: "Clean", ocr: "Read from a bill", supplier: "From a supplier", connector: "From a connector", viaConnector: "From {name}", connectorRun: "{rows} source rows · template version {v} · run started {at}", openRun: "Open the run",
     nBlock: "{n} blocking", nWarn: "{n} to check", noFlags: "No flags", noValue: "No value",
     found: "What the checks found", foundNone: "The checks found nothing unusual.", suggestion: "Suggested fix",
@@ -69,7 +69,7 @@ export const REVIEW_M = defineCompleteMessages({
     EVIDENCE_VALUE_MISMATCH: "Differs from the bill",
   },
   hi: {
-    flags: "चेतावनियाँ", vsLastMonth: "पिछले महीने से", vsLastYear: "पिछले साल के इसी महीने से", evidence: "साक्ष्य",
+    onlyMonth: "केवल {month} दिख रहा है।", allMonths: "सभी महीने दिखाएँ", flags: "चेतावनियाँ", vsLastMonth: "पिछले महीने से", vsLastYear: "पिछले साल के इसी महीने से", evidence: "साक्ष्य",
     all: "सभी", blocked: "रोके गए", warnings: "चेतावनी", clean: "ठीक", ocr: "बिल से पढ़ा गया", supplier: "आपूर्तिकर्ता से", connector: "कनेक्टर से", viaConnector: "{name} से", connectorRun: "{rows} स्रोत पंक्तियाँ · टेम्पलेट संस्करण {v} · रन शुरू {at}", openRun: "रन खोलें",
     nBlock: "{n} रोकने वाली", nWarn: "{n} जाँचें", noFlags: "कोई चेतावनी नहीं", noValue: "कोई मान नहीं",
     found: "जाँच में क्या मिला", foundNone: "जाँच में कुछ असामान्य नहीं मिला।", suggestion: "सुझाया गया सुधार",
@@ -94,7 +94,7 @@ export const REVIEW_M = defineCompleteMessages({
     EVIDENCE_VALUE_MISMATCH: "बिल से अलग",
   },
   kn: {
-    flags: "ಎಚ್ಚರಿಕೆಗಳು", vsLastMonth: "ಕಳೆದ ತಿಂಗಳಿಗೆ ಹೋಲಿಸಿ", vsLastYear: "ಕಳೆದ ವರ್ಷದ ಇದೇ ತಿಂಗಳಿಗೆ ಹೋಲಿಸಿ", evidence: "ಸಾಕ್ಷ್ಯ",
+    onlyMonth: "{month} ಮಾತ್ರ ತೋರಿಸಲಾಗುತ್ತಿದೆ.", allMonths: "ಎಲ್ಲಾ ತಿಂಗಳುಗಳನ್ನು ತೋರಿಸಿ", flags: "ಎಚ್ಚರಿಕೆಗಳು", vsLastMonth: "ಕಳೆದ ತಿಂಗಳಿಗೆ ಹೋಲಿಸಿ", vsLastYear: "ಕಳೆದ ವರ್ಷದ ಇದೇ ತಿಂಗಳಿಗೆ ಹೋಲಿಸಿ", evidence: "ಸಾಕ್ಷ್ಯ",
     all: "ಎಲ್ಲಾ", blocked: "ತಡೆಹಿಡಿದವು", warnings: "ಎಚ್ಚರಿಕೆಗಳು", clean: "ಸರಿ", ocr: "ಬಿಲ್‌ನಿಂದ ಓದಿದ್ದು", supplier: "ಪೂರೈಕೆದಾರರಿಂದ", connector: "ಕನೆಕ್ಟರ್‌ನಿಂದ", viaConnector: "{name} ನಿಂದ", connectorRun: "{rows} ಮೂಲ ಸಾಲುಗಳು · ಟೆಂಪ್ಲೇಟ್ ಆವೃತ್ತಿ {v} · ರನ್ ಆರಂಭ {at}", openRun: "ರನ್ ತೆರೆಯಿರಿ",
     nBlock: "{n} ತಡೆಯುವವು", nWarn: "{n} ಪರಿಶೀಲಿಸಿ", noFlags: "ಎಚ್ಚರಿಕೆ ಇಲ್ಲ", noValue: "ಮೌಲ್ಯ ಇಲ್ಲ",
     found: "ಪರಿಶೀಲನೆಯಲ್ಲಿ ಕಂಡದ್ದು", foundNone: "ಪರಿಶೀಲನೆಯಲ್ಲಿ ಅಸಾಮಾನ್ಯವಾದುದೇನೂ ಕಾಣಲಿಲ್ಲ.", suggestion: "ಸೂಚಿಸಿದ ತಿದ್ದುಪಡಿ",
@@ -119,7 +119,7 @@ export const REVIEW_M = defineCompleteMessages({
     EVIDENCE_VALUE_MISMATCH: "ಬಿಲ್‌ಗಿಂತ ಭಿನ್ನ",
   },
   ta: {
-    flags: "எச்சரிக்கைகள்", vsLastMonth: "கடந்த மாதத்துடன்", vsLastYear: "கடந்த ஆண்டின் இதே மாதத்துடன்", evidence: "சான்று",
+    onlyMonth: "{month} மட்டும் காட்டப்படுகிறது.", allMonths: "அனைத்து மாதங்களையும் காட்டு", flags: "எச்சரிக்கைகள்", vsLastMonth: "கடந்த மாதத்துடன்", vsLastYear: "கடந்த ஆண்டின் இதே மாதத்துடன்", evidence: "சான்று",
     all: "அனைத்தும்", blocked: "தடுக்கப்பட்டவை", warnings: "எச்சரிக்கைகள்", clean: "சரியானவை", ocr: "பில்லிலிருந்து படித்தது", supplier: "சப்ளையரிடமிருந்து", connector: "இணைப்பியிலிருந்து", viaConnector: "{name} இலிருந்து", connectorRun: "{rows} மூல வரிசைகள் · வார்ப்புரு பதிப்பு {v} · ஓட்டம் தொடங்கியது {at}", openRun: "ஓட்டத்தைத் திற",
     nBlock: "{n} தடுப்பவை", nWarn: "{n} சரிபார்க்க", noFlags: "எச்சரிக்கை இல்லை", noValue: "மதிப்பு இல்லை",
     found: "சரிபார்ப்பில் கண்டவை", foundNone: "சரிபார்ப்பில் அசாதாரணமாக எதுவும் இல்லை.", suggestion: "பரிந்துரைக்கப்பட்ட திருத்தம்",

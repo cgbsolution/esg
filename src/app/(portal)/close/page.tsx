@@ -1,23 +1,57 @@
 "use client";
 
 // F3 — close-readiness board: per-site completeness and open data-quality
-// issues for one month, "Move to review" and "Lock period". The lock is
-// refused server-side (409) while any BLOCKER issue is open.
+// issues for one month, "Move to review" and "Lock period". The list of what must be done
+// first is the one the server locks on; the Sustainability Lead may lock with something open, giving the reason.
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRightCircle, Lock, PlayCircle, ShieldAlert } from "lucide-react";
+import { ArrowRightCircle, CheckCircle2, CircleAlert, Lock, PlayCircle, ShieldAlert } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
 import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
 import { DataState, Spinner, StatusBadge } from "@/components/esg/ui";
-import { defineMessages, useMessages } from "@/lib/esg/messages";
+import { defineCompleteMessages, defineMessages, useMessages } from "@/lib/esg/messages";
 
+type GateKey = "NO_ENTRIES" | "DATA_QUALITY" | "FLAGGED" | "EVIDENCE" | "NOT_SENT" | "NOT_APPROVED" | "FEED";
+const GATE_M = defineCompleteMessages({
+  en: { title: "Before {month} can be locked", ready: "Nothing is open. This month can be locked.", todo: "{n} of {m} checks still have something open.", open: "Open", which: "Show which",
+        more: "and {n} more", elsewhere: "{n} at sites you do not cover", refused: "Lock refused",
+        g_NO_ENTRIES: "The month has entries to collect", g_DATA_QUALITY: "Blocking data-quality issues", g_FLAGGED: "Flagged values, waiting or returned", g_EVIDENCE: "Values without the bill they need",
+        g_NOT_SENT: "Entries not sent, or returned", g_NOT_APPROVED: "Entries sent but not approved", g_FEED: "Figures expected from another system that have not come",
+        override: "Lock with something open", overrideAsk: "Lock {month} with something still open?", overrideDesc: "The month closes as it is. Entries that are not approved are not counted, and later changes need a restatement. Your name, the reason and what was open go into the audit trail and are printed on the BRSR.",
+        reason: "Why the month is locked now", reasonHint: "At least 20 characters.", cancel: "Cancel", overrideGo: "Lock the month",
+        overrideTitle: "This month was locked with something still open", overrideNote: "Open at the time: {said}. Allowed by {by} on {at}. Reason: {reason}" },
+  hi: { title: "{month} को लॉक करने से पहले", ready: "कुछ भी बाकी नहीं है। यह महीना लॉक किया जा सकता है।", todo: "{m} में से {n} जाँच में अभी कुछ बाकी है।", open: "खोलें", which: "कौन से, दिखाएँ",
+        more: "और {n}", elsewhere: "{n} ऐसी साइटों पर जो आपके दायरे में नहीं हैं", refused: "लॉक नहीं हुआ",
+        g_NO_ENTRIES: "महीने में भरने योग्य प्रविष्टियाँ हैं", g_DATA_QUALITY: "लॉक रोकने वाली डेटा गुणवत्ता समस्याएँ", g_FLAGGED: "चेतावनी वाले मान, प्रतीक्षा में या लौटाए गए", g_EVIDENCE: "ज़रूरी बिल के बिना मान",
+        g_NOT_SENT: "नहीं भेजी गई या लौटाई गई प्रविष्टियाँ", g_NOT_APPROVED: "भेजी गई पर मंज़ूर नहीं हुई प्रविष्टियाँ", g_FEED: "दूसरे सिस्टम से अपेक्षित आँकड़े जो नहीं आए",
+        override: "कुछ बाकी रहते लॉक करें", overrideAsk: "कुछ बाकी रहते {month} को लॉक करें?", overrideDesc: "महीना जैसा है वैसा बंद होगा। जो प्रविष्टियाँ मंज़ूर नहीं हैं वे गिनी नहीं जाएँगी, और बाद के बदलाव के लिए पुनर्कथन चाहिए। आपका नाम, कारण और जो बाकी था, ऑडिट ट्रेल में दर्ज होगा और BRSR पर छपेगा।",
+        reason: "महीना अभी क्यों लॉक किया जा रहा है", reasonHint: "कम से कम 20 अक्षर।", cancel: "रद्द करें", overrideGo: "महीना लॉक करें",
+        overrideTitle: "यह महीना कुछ बाकी रहते लॉक किया गया", overrideNote: "उस समय बाकी: {said}। {by} ने {at} को अनुमति दी। कारण: {reason}" },
+  kn: { title: "{month} ಲಾಕ್ ಮಾಡುವ ಮೊದಲು", ready: "ಯಾವುದೂ ಬಾಕಿ ಇಲ್ಲ. ಈ ತಿಂಗಳನ್ನು ಲಾಕ್ ಮಾಡಬಹುದು.", todo: "{m} ಪರಿಶೀಲನೆಗಳಲ್ಲಿ {n} ರಲ್ಲಿ ಇನ್ನೂ ಬಾಕಿ ಇದೆ.", open: "ತೆರೆಯಿರಿ", which: "ಯಾವುವು ಎಂದು ತೋರಿಸಿ",
+        more: "ಮತ್ತು ಇನ್ನೂ {n}", elsewhere: "ನಿಮ್ಮ ವ್ಯಾಪ್ತಿಯಲ್ಲಿಲ್ಲದ ಘಟಕಗಳಲ್ಲಿ {n}", refused: "ಲಾಕ್ ಆಗಲಿಲ್ಲ",
+        g_NO_ENTRIES: "ತಿಂಗಳಲ್ಲಿ ಸಂಗ್ರಹಿಸಬೇಕಾದ ನಮೂದುಗಳಿವೆ", g_DATA_QUALITY: "ಲಾಕ್ ತಡೆಯುವ ದತ್ತಾಂಶ ಗುಣಮಟ್ಟದ ಸಮಸ್ಯೆಗಳು", g_FLAGGED: "ಎಚ್ಚರಿಕೆ ಇರುವ ಮೌಲ್ಯಗಳು, ಕಾಯುತ್ತಿರುವ ಅಥವಾ ಹಿಂತಿರುಗಿಸಿದ", g_EVIDENCE: "ಅಗತ್ಯ ಬಿಲ್ ಇಲ್ಲದ ಮೌಲ್ಯಗಳು",
+        g_NOT_SENT: "ಕಳುಹಿಸದ ಅಥವಾ ಹಿಂತಿರುಗಿಸಿದ ನಮೂದುಗಳು", g_NOT_APPROVED: "ಕಳುಹಿಸಿದರೂ ಅನುಮೋದನೆಯಾಗದ ನಮೂದುಗಳು", g_FEED: "ಬೇರೆ ವ್ಯವಸ್ಥೆಯಿಂದ ಬರಬೇಕಾದ, ಇನ್ನೂ ಬಾರದ ಅಂಕಿಗಳು",
+        override: "ಬಾಕಿ ಇದ್ದರೂ ಲಾಕ್ ಮಾಡಿ", overrideAsk: "ಬಾಕಿ ಇರುವಾಗಲೇ {month} ಲಾಕ್ ಮಾಡಬೇಕೆ?", overrideDesc: "ತಿಂಗಳು ಇರುವಂತೆಯೇ ಮುಚ್ಚುತ್ತದೆ. ಅನುಮೋದನೆಯಾಗದ ನಮೂದುಗಳನ್ನು ಎಣಿಸುವುದಿಲ್ಲ, ನಂತರದ ಬದಲಾವಣೆಗೆ ಮರುಹೇಳಿಕೆ ಬೇಕು. ನಿಮ್ಮ ಹೆಸರು, ಕಾರಣ ಮತ್ತು ಬಾಕಿ ಇದ್ದದ್ದು ಬದಲಾವಣೆಗಳ ದಾಖಲೆಯಲ್ಲಿ ಸೇರುತ್ತದೆ ಮತ್ತು BRSR ನಲ್ಲಿ ಮುದ್ರಿಸಲಾಗುತ್ತದೆ.",
+        reason: "ತಿಂಗಳನ್ನು ಈಗ ಏಕೆ ಲಾಕ್ ಮಾಡಲಾಗುತ್ತಿದೆ", reasonHint: "ಕನಿಷ್ಠ 20 ಅಕ್ಷರಗಳು.", cancel: "ರದ್ದುಮಾಡಿ", overrideGo: "ತಿಂಗಳನ್ನು ಲಾಕ್ ಮಾಡಿ",
+        overrideTitle: "ಈ ತಿಂಗಳನ್ನು ಬಾಕಿ ಇರುವಾಗಲೇ ಲಾಕ್ ಮಾಡಲಾಗಿದೆ", overrideNote: "ಆಗ ಬಾಕಿ ಇದ್ದದ್ದು: {said}. {by} ಅವರು {at} ರಂದು ಅನುಮತಿಸಿದರು. ಕಾರಣ: {reason}" },
+  ta: { title: "{month} பூட்டுவதற்கு முன்", ready: "எதுவும் நிலுவையில் இல்லை. இந்த மாதத்தைப் பூட்டலாம்.", todo: "{m} சரிபார்ப்புகளில் {n} இல் இன்னும் நிலுவை உள்ளது.", open: "திற", which: "எவை எனக் காட்டு",
+        more: "மேலும் {n}", elsewhere: "உங்கள் பொறுப்பில் இல்லாத தளங்களில் {n}", refused: "பூட்ட முடியவில்லை",
+        g_NO_ENTRIES: "இந்த மாதத்தில் சேகரிக்க வேண்டிய பதிவுகள் உள்ளன", g_DATA_QUALITY: "பூட்டுவதைத் தடுக்கும் தரவுத் தரச் சிக்கல்கள்", g_FLAGGED: "எச்சரிக்கை உள்ள மதிப்புகள், காத்திருப்பவை அல்லது திருப்பப்பட்டவை", g_EVIDENCE: "தேவையான பில் இல்லாத மதிப்புகள்",
+        g_NOT_SENT: "அனுப்பப்படாத அல்லது திருப்பப்பட்ட பதிவுகள்", g_NOT_APPROVED: "அனுப்பப்பட்டும் ஒப்புதல் பெறாத பதிவுகள்", g_FEED: "வேறு அமைப்பிலிருந்து வர வேண்டிய, இன்னும் வராத எண்கள்",
+        override: "நிலுவையுடன் பூட்டு", overrideAsk: "நிலுவை உள்ள நிலையில் {month} பூட்டவா?", overrideDesc: "மாதம் இருக்கும் நிலையிலேயே மூடப்படும். ஒப்புதல் பெறாத பதிவுகள் கணக்கில் சேராது, பின்னர் மாற்ற மறுவெளியீடு தேவை. உங்கள் பெயர், காரணம், நிலுவையில் இருந்தவை மாற்றங்களின் பதிவில் சேர்ந்து BRSR-இல் அச்சிடப்படும்.",
+        reason: "மாதம் இப்போது ஏன் பூட்டப்படுகிறது", reasonHint: "குறைந்தது 20 எழுத்துகள்.", cancel: "ரத்து செய்", overrideGo: "மாதத்தைப் பூட்டு",
+        overrideTitle: "இந்த மாதம் நிலுவை உள்ள நிலையில் பூட்டப்பட்டது", overrideNote: "அப்போது நிலுவை: {said}. {by} {at} அன்று அனுமதித்தார். காரணம்: {reason}" },
+});
 const CLOSE_M = defineMessages({
   en: { dqBlockers: "{n} in data quality", flagged: "{n} flagged values (waiting or returned)", flaggedOne: "1 flagged value (waiting or returned)",
         siteFlagged: "{n} flagged", clean: "Clean",
@@ -35,9 +69,10 @@ import { usePeriod } from "@/lib/esg/period";
 import { count, fmtDateTime } from "@/lib/esg/format";
 import { cn } from "@/lib/utils";
 
+type Gate = { key: GateKey; count: number; href: string; elsewhere: number; items: { id: string; kind: string; siteCode: string | null; what: string; href: string }[] };
 type Period = { id: string; month: string; label: string; fy: string; status: string; version: number; lockedAt: string | null; lockedBy: string | null; openBlockers: number };
 type SiteRow = { plantId: string; siteCode: string; siteName: string; siteType: string; tasks: number; approved: number; submitted: number; returned: number; open: number; completenessPct: number; blockers: number; anomalyBlocks?: number; evidenceMissing?: number; missingFeeds?: string[]; warnings: number; info: number; state?: string };
-type Readiness = { month: string; label: string; fy: string; periodStatus: string; completenessPct: number; openBlockers: number; anomalyBlocks?: number; evidenceMissing?: number; openWarnings: number; canLock: boolean; sites: SiteRow[] };
+type Readiness = { month: string; label: string; fy: string; periodStatus: string; completenessPct: number; openBlockers: number; anomalyBlocks?: number; evidenceMissing?: number; openWarnings: number; canLock: boolean; sites: SiteRow[]; gates: Gate[]; override: { reason: string; by: string; at: string; said: string } | null };
 
 export default function ClosePage() {
   return (
@@ -54,7 +89,10 @@ function CloseBoard() {
   const { month } = usePeriod();
   const st = useEsg<Readiness>(month ? `/close-readiness?month=${month.slice(0, 7)}` : "/close-readiness");
   const act = useAction();
-  const [lockBlock, setLockBlock] = useState<{ message: string; issueIds?: string[]; recordIds?: string[]; flagged?: number; restatementRequired?: boolean } | null>(null);
+  const [lockBlock, setLockBlock] = useState<{ message: string; restatementRequired?: boolean } | null>(null);
+  const [force, setForce] = useState(false);
+  const [reason, setReason] = useState("");
+  const gm = useMessages(GATE_M);
   const [okMsg, setOkMsg] = useState<string | null>(null);
   const d = st.data;
   const locked = d && (d.periodStatus === "LOCKED" || d.periodStatus === "RESTATED");
@@ -71,19 +109,21 @@ function CloseBoard() {
     const r = await act.run("dq", () => esgApi<any>("/dq/run", { method: "POST", json: { months: [d.month.slice(0, 7)] } }));
     if (r) { setOkMsg(`Checks re-run for ${d.label}: ${count(r.evaluated, "finding")}, ${r.created} new, ${r.autoCleared} cleared.`); st.reload(); }
   }
-  async function lock() {
+  async function lock(why?: string) {
     if (!d) return;
     setLockBlock(null);
     setOkMsg(null);
+    setForce(false);
     try {
       act.setError(null);
       const r = await act.run("lock", async () => {
         try {
-          return await esgApi<any>(`/periods/${d.month.slice(0, 7)}/lock`, { method: "POST" });
+          return await esgApi<any>(`/periods/${d.month.slice(0, 7)}/lock`, { method: "POST", ...(why ? { json: { override: true, reason: why } } : {}) });
         } catch (e) {
           if (e instanceof EsgApiError && e.status === 409) {
             const det = e.detail as any;
-            setLockBlock({ message: e.message, issueIds: det?.issueIds, recordIds: det?.recordIds, flagged: det?.flagged, restatementRequired: !!det?.restatementRequired });
+            setLockBlock({ message: e.message, restatementRequired: !!det?.restatementRequired });
+            st.reload();  // the checks ran again: the list shows what they found
             return null;
           }
           throw e;
@@ -129,12 +169,20 @@ function CloseBoard() {
               </Card>
             </div>
 
+            {r.override && (
+              <Alert variant="warning" size="lg" data-testid="lock-override-note">
+                <ShieldAlert />
+                <div><AlertTitle>{gm("overrideTitle")}</AlertTitle><AlertDescription className="mt-1">{gm("overrideNote", { said: r.override.said, by: r.override.by, at: fmtDateTime(r.override.at), reason: r.override.reason })}</AlertDescription></div>
+              </Alert>
+            )}
             {!locked && (
-              <Card>
-                <CardContent className="flex flex-col gap-3 pt-6 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-sm text-slate-600">
-                    {r.canLock ? "Every item is approved and no blocker is open — this month can be locked." : "Resolve every blocker and get every item approved before locking."}
-                  </p>
+              <Card data-testid="gates">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base">{gm("title", { month: r.label })}</CardTitle>
+                  <CardDescription>{r.canLock ? gm("ready") : gm("todo", { n: r.gates.filter((g) => g.count).length, m: r.gates.length })}</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <ul className="divide-y divide-slate-100">{r.gates.map((g) => <GateRow key={g.key} g={g} t={gm} />)}</ul>
                   <div className="flex flex-wrap gap-2">
                     {has("ESG.CLOSE") && (
                       <Button variant="outline" onClick={runChecks} disabled={!!act.busy} data-testid="run-checks">
@@ -147,9 +195,12 @@ function CloseBoard() {
                       </Button>
                     )}
                     {has("ESG.LOCK") && (
-                      <Button onClick={lock} disabled={!!act.busy} data-testid="lock-period">
+                      <Button onClick={() => lock()} disabled={!!act.busy || !r.canLock} data-testid="lock-period">
                         {act.busy === "lock" ? <Spinner /> : <Lock className="h-4 w-4" />} {act.busy === "lock" ? "Locking and calculating…" : "Lock period"}
                       </Button>
+                    )}
+                    {has("ESG.LOCK_OVERRIDE") && !r.canLock && (
+                      <Button variant="outline" onClick={() => { setReason(""); setForce(true); }} disabled={!!act.busy} data-testid="lock-override"><ShieldAlert className="h-4 w-4" /> {gm("override")}</Button>
                     )}
                   </div>
                 </CardContent>
@@ -159,29 +210,10 @@ function CloseBoard() {
               <Alert variant="destructive" size="lg" data-testid="lock-refused">
                 <ShieldAlert />
                 <div>
-                  <AlertTitle>Lock refused</AlertTitle>
+                  <AlertTitle>{gm("refused")}</AlertTitle>
                   <AlertDescription className="mt-1 space-y-2">
                     <p>{lockBlock.message}</p>
                     {lockBlock.restatementRequired && <Link href="/calculations" className="inline-block font-medium underline" data-testid="go-restate">Go to calculations to run the restatement</Link>}
-                    {((lockBlock.issueIds?.length ?? 0) > 0 || (lockBlock.flagged ?? 0) > 0 || (lockBlock.recordIds?.length ?? 0) > 0) && (
-                      <div className="flex flex-wrap gap-2">
-                        {(lockBlock.issueIds ?? []).map((id, i) => (
-                          <Link key={id} href={`/quality/${id}`} className="rounded border border-rose-300 bg-white px-2 py-0.5 text-xs font-medium text-rose-800 hover:bg-rose-100" data-testid="blocking-issue-link">
-                            Data-quality issue {i + 1}
-                          </Link>
-                        ))}
-                        {(lockBlock.flagged ?? 0) > 0 && (
-                          <Link href="/review?chip=blocked" className="rounded border border-rose-300 bg-white px-2 py-0.5 text-xs font-medium text-rose-800 hover:bg-rose-100" data-testid="blocking-flagged-link">
-                            {lockBlock.flagged === 1 ? "The flagged value" : `The ${lockBlock.flagged} flagged values`}
-                          </Link>
-                        )}
-                        {(lockBlock.recordIds ?? []).map((id, i, all) => (
-                          <Link key={id} href={`/records/${id}`} className="rounded border border-rose-300 bg-white px-2 py-0.5 text-xs font-medium text-rose-800 hover:bg-rose-100" data-testid="blocking-record-link">
-                            {all.length === 1 ? "The value without its bill" : `Value without its bill ${i + 1}`}
-                          </Link>
-                        ))}
-                      </div>
-                    )}
                   </AlertDescription>
                 </div>
               </Alert>
@@ -249,6 +281,48 @@ function CloseBoard() {
           </>
         )}
       </DataState>
+      <Dialog open={force} onOpenChange={setForce}>
+        <DialogContent data-testid="override-dialog">
+          <DialogHeader>
+            <DialogTitle>{gm("overrideAsk", { month: d?.label ?? "" })}</DialogTitle>
+            <DialogDescription>{gm("overrideDesc")}</DialogDescription>
+          </DialogHeader>
+          <ul className="list-disc space-y-1 pl-5 text-sm text-slate-700">{(d?.gates ?? []).filter((g) => g.count).map((g) => <li key={g.key}>{gm(`g_${g.key}`)}: {g.count}</li>)}</ul>
+          <div className="space-y-1.5">
+            <Label htmlFor="override-reason">{gm("reason")}</Label>
+            <Textarea id="override-reason" rows={3} value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} data-testid="override-reason" />
+            <p className="text-xs text-slate-500">{gm("reasonHint")}</p>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setForce(false)}>{gm("cancel")}</Button>
+            <Button variant="destructive" onClick={() => lock(reason.trim())} disabled={!!act.busy || reason.trim().length < 20} data-testid="override-confirm"><Lock className="h-4 w-4" /> {gm("overrideGo")}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
+  );
+}
+
+/** One thing that must be done before the lock: how many are open, where to work on them, and each one by name. */
+function GateRow({ g, t }: { g: Gate; t: (key: keyof typeof GATE_M.en, vars?: Record<string, string | number>) => string }) {
+  return (
+    <li className="py-2.5" data-testid={`gate-${g.key}`} data-count={g.count}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {g.count ? <CircleAlert className="h-4 w-4 shrink-0 text-rose-700" aria-hidden /> : <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden />}
+        <span className="min-w-0 flex-1 text-sm text-slate-800">{t(`g_${g.key}`)}</span>
+        <span className={cn("text-sm font-semibold tabular-nums", g.count ? "text-rose-700" : "text-emerald-700")}>{g.count}</span>
+        <Link href={g.href} className="text-sm text-river-700 hover:underline" data-testid={`gate-link-${g.key}`} aria-label={`${t("open")}: ${t(`g_${g.key}`)}`}>{t("open")}</Link>
+      </div>
+      {g.items.length > 0 && g.key !== "NO_ENTRIES" && (
+        <details className="ml-7 mt-1">
+          <summary className="cursor-pointer text-sm text-slate-600">{t("which")}</summary>
+          <ul className="mt-1.5 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+            {g.items.map((x) => <li key={x.id} className="min-w-0"><Link href={x.href} className="break-words text-river-700 hover:underline" data-testid="gate-item">{x.siteCode ? `${x.siteCode} · ` : ""}{x.what}</Link></li>)}
+          </ul>
+          {g.count - g.elsewhere > g.items.length && <p className="mt-1 text-xs text-slate-500">{t("more", { n: g.count - g.elsewhere - g.items.length })}</p>}
+        </details>
+      )}
+      {g.elsewhere > 0 && <p className="ml-7 mt-1 text-xs text-slate-500">{t("elsewhere", { n: g.elsewhere })}</p>}
+    </li>
   );
 }

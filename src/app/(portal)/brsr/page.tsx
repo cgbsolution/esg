@@ -14,9 +14,11 @@ import { useToast } from "@/components/ui/toast";
 import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
 import { DataState, EmptyState, LineageValue, Spinner } from "@/components/esg/ui";
 import { esgDownload, useEsg } from "@/lib/esg/api";
+import { fmtDate } from "@/lib/esg/format";
 import { usePeriod } from "@/lib/esg/period";
 import { BrsrTable, PolicyMatrixTable, type PolicyMatrix } from "@/components/esg/social";
-import { DisclosureHeader, FiguresTable, NarrativeBlock, RecalcBadge, type DisclosureRow, type FrameworkView, type NarrativeMeta } from "../_reporting/figures";
+import { RestatedList, RestatedMark, type RestatedCell } from "@/components/esg/restated";
+import { DisclosureHeader, FiguresTable, NarrativeBlock, type DisclosureRow, type FrameworkView, type NarrativeMeta } from "../_reporting/figures";
 
 /** GET /brsr/filing-readiness (reporting lead, admins): what stands between the report and a filing. */
 type Readiness = {
@@ -25,7 +27,7 @@ type Readiness = {
   checks: { key: string; ok: boolean; label: string; detail: string; unmapped?: string[]; items?: (string | number)[] }[];
 };
 
-type CoreFigure = { resultCode: string; label: string; unit: string; resultId: string | null; value: number | null; computable: boolean; note: string | null; basis?: string | null; recalculated: boolean };
+type CoreFigure = { resultCode: string; label: string; unit: string; resultId: string | null; value: number | null; computable: boolean; note: string | null; basis?: string | null; restated?: RestatedCell | null };
 type CoreAttr = { attribute: number; title: string; figures: CoreFigure[]; checks?: string[]; status: "COMPLETE" | "PARTIAL" | "CANNOT_BE_COMPUTED" };
 type Brsr = FrameworkView & {
   sections: Record<string, DisclosureRow[]>; core: { fy: string; runId: string | null; attributes: CoreAttr[] }; fyLocked: boolean;
@@ -143,11 +145,11 @@ function BrsrWorkspace() {
         {rows.map((r) => (
           <Card key={r.id} data-testid={`disclosure-${r.code}`}>
             <CardHeader className="pb-3">
-              <DisclosureHeader row={r} flags={d.flags} />
+              <DisclosureHeader row={r} restated={d.restated} />
             </CardHeader>
             <CardContent className="space-y-3">
-              {r.table && <BrsrTable table={r.table} figures={r.figures} fys={d.fys} />}
-              <FiguresTable figures={outsideTable(r)} fys={d.fys} flags={d.flags} />
+              {r.table && <BrsrTable table={r.table} figures={r.figures} fys={d.fys} restated={d.restated} />}
+              <FiguresTable figures={outsideTable(r)} fys={d.fys} restated={d.restated} />
               {r.figures.filter((f) => f.kind === "NARRATIVE").map((f) => (
                 <NarrativeBlock key={f.resultCode} slotKey={f.resultCode} fy={fyLatest} cell={(f.byFy as any)[fyLatest]}
                   meta={narrBySlot[f.resultCode]} editable onChanged={reloadAll} />
@@ -178,6 +180,19 @@ function BrsrWorkspace() {
                 <div>
                   <AlertTitle>PROVISIONAL — {d.fys[d.fys.length - 1]} is not fully locked</AlertTitle>
                   <AlertDescription className="mt-1">Some months are still open or in review. Figures can change until every month is locked; items without data show “Cannot be computed”.</AlertDescription>
+                </div>
+              </Alert>
+            )}
+
+            {!!d.lockNotes?.length && (
+              <Alert variant="warning" size="lg" data-testid="lock-notes">
+                <AlertTriangle />
+                <div>
+                  <AlertTitle>{d.lockNotes.length === 1 ? "One month was locked with something still open" : `${d.lockNotes.length} months were locked with something still open`}</AlertTitle>
+                  <AlertDescription className="mt-1 space-y-1">
+                    {d.lockNotes.map((n) => <p key={n.month}>{n.label}: {n.said}. Allowed by {n.by} on {fmtDate(n.at)}. Reason: {n.reason}</p>)}
+                    <p>Entries that were not approved are not counted. The exports carry this note.</p>
+                  </AlertDescription>
                 </div>
               </Alert>
             )}
@@ -271,6 +286,7 @@ function BrsrWorkspace() {
                 </Tabs>
               </TabsContent>
             </Tabs>
+            <RestatedList r={d.restated} />
           </div>
         )}
       </DataState>
@@ -308,10 +324,10 @@ function CorePanel({ attrs, fy }: { attrs: CoreAttr[]; fy: string }) {
                   <li key={f.resultCode} className="flex flex-col gap-0.5 py-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4" data-testid={`core-figure-${f.resultCode}`}>
                     <span className="flex flex-wrap items-center gap-1.5 text-sm text-slate-700">
                       {f.label}
-                      {f.recalculated && <RecalcBadge flags={[{ reason: "Recalculated after a factor or restatement change", before: null, after: null }]} />}
                     </span>
                     <span className="text-right">
                       <LineageValue resultId={f.resultId} value={f.value} unit={f.unit} computable={f.computable} note={f.note} />
+                      <RestatedMark cell={f.restated} />
                       {!f.computable && f.note && <span className="block max-w-xs text-xs text-slate-500" data-testid="cannot-be-computed-note">{f.note}</span>}
                       {f.computable && f.basis && <span className="block max-w-xs text-xs text-slate-500" data-testid="core-ppp-basis">{f.basis}</span>}
                     </span>

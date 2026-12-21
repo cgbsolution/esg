@@ -78,7 +78,8 @@ function ReviewInbox() {
   const [busy, setBusy] = useState<string | null>(null);
   const [bulkErr, setBulkErr] = useState<EsgApiError | null>(null);
   const [done, setDone] = useState<string | null>(null);
-  const st = useEsg<Queue>(`/review?state=${state}`);
+  const month = /^\d{4}-\d{2}$/.test(sp.get("month") ?? "") ? sp.get("month") : null;  // a link from Close readiness opens on its month
+  const st = useEsg<Queue>(`/review?state=${state}${month ? `&month=${month}` : ""}`);
   const items = useMemo(() => st.data?.items ?? [], [st.data]);
   const shown = useMemo(() => items.filter(CHIP_TEST[chip]), [items, chip]);
   const selectable = state === "SUBMITTED";
@@ -153,6 +154,9 @@ function ReviewInbox() {
           <TabsTrigger value="APPROVED" data-testid="review-tab-approved">{t("tabApproved")}</TabsTrigger>
         </TabsList>
       </Tabs>
+      {month && (
+        <p className="text-sm text-slate-600" data-testid="review-month">{m("onlyMonth", { month: monthLabel(`${month}-01`) })} <Link href="/review" className="text-river-700 hover:underline">{m("allMonths")}</Link></p>
+      )}
       {st.data && st.data.flagsOn && items.length > 0 && (
         <div className="flex flex-wrap gap-2" role="group" aria-label={m("flags")} data-testid="review-chips">
           {chips.map((c) => (

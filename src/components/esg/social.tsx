@@ -12,6 +12,7 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { RestatedMark, type Restated } from "@/components/esg/restated";
 import { LineageValue } from "@/components/esg/ui";
 import { fmtValue } from "@/lib/esg/format";
 import { defineCompleteMessages, useMessages } from "@/lib/esg/messages";
@@ -206,11 +207,11 @@ export function cellText(value: number | null | undefined, unit: string, t?: ST)
 // ── the BRSR workspace ──────────────────────────────────────────────────────
 /** A BRSR table as the BRSR lays it out, the reporting year first and then each comparative year;
  *  each cell is a figure of the disclosure, one click from its lineage. */
-export function BrsrTable({ table, figures, fys }: { table: Layout; figures: Figure[]; fys: string[] }) {
+export function BrsrTable({ table, figures, fys, restated }: { table: Layout; figures: Figure[]; fys: string[]; restated?: Restated }) {
   const latest = fys[fys.length - 1];
   return (
     <div className="space-y-3" data-testid={`brsr-table-${table.key}`}>
-      {[...fys].reverse().map((fy) => <YearTable key={fy} table={table} figures={figures} fy={fy} reporting={fy === latest} />)}
+      {[...fys].reverse().map((fy) => <YearTable key={fy} table={table} figures={figures} fy={fy} reporting={fy === latest} restated={restated} />)}
       {table.note && <p className="text-xs text-slate-500">{table.note}</p>}
       <p className="text-xs text-slate-500">
         GRI {table.gri.join(", ") || "—"}{table.feed ? " · filled from SafeOps360, monthly" : ""}
@@ -219,7 +220,7 @@ export function BrsrTable({ table, figures, fys }: { table: Layout; figures: Fig
   );
 }
 
-function YearTable({ table, figures, fy, reporting }: { table: Layout; figures: Figure[]; fy: string; reporting: boolean }) {
+function YearTable({ table, figures, fy, reporting, restated }: { table: Layout; figures: Figure[]; fy: string; reporting: boolean; restated?: Restated }) {
   const byCode = new Map(figures.filter((f) => f.kind === "METRIC").map((f) => [f.resultCode, (f.byFy as Record<string, FyCell>)[fy] ?? null]));
   return (
       <div className="overflow-x-auto rounded-md border border-slate-200" data-fy={fy}>
@@ -247,6 +248,7 @@ function YearTable({ table, figures, fy, reporting }: { table: Layout; figures: 
                               {cellText(v.value, "flag")}</Link>
                           : <LineageValue resultId={v.resultId} value={v.value} unit={cell.unit === "count" ? null : cell.unit}
                               computable={v.computable} note={v.note} />}
+                      <RestatedMark cell={restated?.figures[cell.code]?.[fy]} />
                     </TableCell>
                   );
                 })}

@@ -19,13 +19,14 @@ import { Select, SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { RequirePerm } from "@/components/esg/esg-provider";
+import { RestatedMark, type RestatedCell } from "@/components/esg/restated";
 import { DataState, EmptyState, LineageValue, Section, Spinner } from "@/components/esg/ui";
 import { EsgApiError, esgApi, esgDownload, useEsg } from "@/lib/esg/api";
 import { fmtDate, fmtMonth, fmtValue } from "@/lib/esg/format";
 import { type AssuranceQuery, type Engagement, QueryStatusBadge, Thread, engagementTypeLabel, queryCountText } from "../_assurance/shared";
 
 type Figure = {
-  resultCode: string; label: string; unit: string; resultId: string | null; value: number | null; computable: boolean; note: string | null; recalculated: boolean;
+  resultCode: string; label: string; unit: string; resultId: string | null; value: number | null; computable: boolean; note: string | null; restated?: RestatedCell | null;
   openQueries: number; answeredQueries: number;
 };
 type Core = {
@@ -171,12 +172,11 @@ function CoreFigures({ engagement }: { engagement: Engagement }) {
                           <TableCell className="text-sm">
                             {f.label}
                             <div className="mt-0.5 flex flex-wrap gap-1">
-                              {f.recalculated && <Badge className="border-violet-200 bg-violet-50 text-violet-800">Recalculated</Badge>}
                               {f.openQueries > 0 && <Badge className="border-amber-200 bg-amber-50 text-amber-900" data-testid="figure-open-queries" title="Waiting for the company">{f.openQueries} open</Badge>}
                               {f.answeredQueries > 0 && <Badge className="border-blue-200 bg-blue-50 text-blue-800" data-testid="figure-answered-queries" title="Answered, waiting for you">{f.answeredQueries} answered</Badge>}
                             </div>
                           </TableCell>
-                          <TableCell className="text-right"><LineageValue resultId={f.resultId} value={f.value} unit={f.unit} computable={f.computable} note={f.note} /></TableCell>
+                          <TableCell className="text-right"><LineageValue resultId={f.resultId} value={f.value} unit={f.unit} computable={f.computable} note={f.note} /><RestatedMark cell={f.restated} /></TableCell>
                           <TableCell className="text-right">
                             <div className="flex justify-end gap-1">
                               {f.resultId && f.computable && (
