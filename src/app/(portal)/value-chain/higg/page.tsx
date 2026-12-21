@@ -21,7 +21,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { ActionError, useAction } from "@/components/esg/core";
-import { RequirePerm } from "@/components/esg/esg-provider";
+import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
 import { DataState, EmptyState, Section, Spinner } from "@/components/esg/ui";
 import { esgApi, esgDownload, esgUpload, type EsgState, useEsg } from "@/lib/esg/api";
 import { count, fmtDateTime, fmtNum, fmtShare, groupTrim } from "@/lib/esg/format";
@@ -231,8 +231,9 @@ function ReviewDialog({ a, reasons, onClose, onDone }: { a: Assessment; reasons:
   const [back, setBack] = useState("");
   const [done, setDone] = useState<string | null>(null);
   const { run, busy, error } = useAction();
+  const lead = useEsgMe().has("ESG.FLAG_OVERRIDE");
   const blocking = a.checks.some((c) => c.severity === "BLOCK");
-  const whyOk = !blocking || (!!reason && why.trim().length >= MIN_JUSTIFICATION);
+  const whyOk = !blocking || (lead && !!reason && why.trim().length >= MIN_JUSTIFICATION);
   const waiting = a.status === "SUBMITTED" && !done;
   const groups = Array.from(new Set(a.bySource.map((x) => x.group)));
   return (
@@ -275,7 +276,8 @@ function ReviewDialog({ a, reasons, onClose, onDone }: { a: Assessment; reasons:
               <div className="space-y-2">
                 <p className="text-sm font-medium text-slate-900">Accept</p>
                 <Input placeholder="Comment (optional)" value={comment} onChange={(e) => setComment(e.target.value)} />
-                {blocking && (
+                {blocking && !lead && <p className="text-sm text-slate-700" data-testid="lead-only">A check blocks this assessment. Only the Sustainability Lead can accept this as it is, giving the reason. Return it with a comment, or leave it for the lead.</p>}
+                {blocking && lead && (
                   <>
                     <Select value={reason} onValueChange={setReason} aria-label="Reason" data-testid="higg-reason">
                       <SelectItem value="" disabled>Reason for accepting despite the blocking check</SelectItem>

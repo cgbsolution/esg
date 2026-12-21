@@ -18,6 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Spinner } from "@/components/esg/ui";
 import { evidenceUrl } from "@/components/esg/core";
+import { useEsgMe } from "@/components/esg/esg-provider";
 import type { BillDoc } from "@/components/esg/bills";
 import { esgApi, type EsgApiError } from "@/lib/esg/api";
 import { fmtDateTime, fmtNum, fmtPct, fmtTick, groupIn } from "@/lib/esg/format";
@@ -28,7 +29,7 @@ import { cn } from "@/lib/utils";
 export type Severity = "BLOCK" | "WARN";
 export type Flag = {
   id: string; rule: string; title: string; severity: Severity; explanation: string; status: string;
-  observed: number | null; expectedLow: number | null; expectedHigh: number | null;
+  observed: number | null; expectedLow: number | null; expectedHigh: number | null; unit?: string | null;
   suggestion: { factor: number; value: number; unit: string; text: string } | null;
   reasonCode?: string | null; reasonLabel?: string | null; justification?: string | null; resolvedBy?: string | null; resolvedAt?: string | null;
 };
@@ -36,6 +37,12 @@ export type SeriesPoint = { month: string; label: string; value: number | null; 
 export type Peer = { plantId: string; siteCode: string; siteName: string; value: number; perThousand: number | null; self: boolean };
 export type ReturnItem = { version: number; value: number; unit: string; comment: string; by: string | null; at: string | null };
 export type ReasonCode = { code: string; label: string };
+/** Something wrong with a month, a site or a supplier: it has no waiting value to approve or return. */
+export type PeriodIssue = {
+  id: string; kind: "ISSUE" | "RESTATEMENT" | "WASTEWATER"; rule: string; title: string; severity: "BLOCK" | "WARN" | "INFO"; reason: string;
+  siteCode: string | null; siteName: string | null; periodMonth: string | null; value: number | null; unit: string | null;
+  expectedLow: number | null; expectedHigh: number | null; evidence: EvidenceRef; reference: string | null; href: string | null;
+};
 export type EvidenceRef = { id: string; name: string; mimeType: string } | null;
 
 export const MIN_JUSTIFICATION = 20;
@@ -44,6 +51,7 @@ export const openBlocks = (flags: Flag[]) => flags.filter((f) => f.severity === 
 // ── strings ─────────────────────────────────────────────────────────────────
 export const REVIEW_M = defineCompleteMessages({
   en: {
+    issuesTitle: "Also open for these months, sites and suppliers", issuesDesc: "These concern a month or a supplier, not one waiting value, so there is nothing to approve here. Open one to put it right.", alsoOpen: "Also open for this site and month", sevBlock: "Blocking", sevWarn: "To check", sevInfo: "For information", flagValue: "Value", usual: "Expected", upTo: "up to {v}", fromLow: "from {v}", confidenceUnit: "confidence", noFile: "No file attached", openIssue: "Open", allCompany: "Company", showAll: "Show all {n}", leadTitle: "Only the Sustainability Lead can approve this", leadDesc: "A value with a blocking flag is approved only by the Sustainability Lead, who gives the reason. Return it with a comment, or leave it here: the lead sees it in the same queue.", close: "Close",
     onlyMonth: "Showing {month} only.", allMonths: "Show every month", flags: "Flags", vsLastMonth: "vs last month", vsLastYear: "vs same month last year", evidence: "Evidence",
     all: "All", blocked: "Blocked", warnings: "Warnings", clean: "Clean", ocr: "Read from a bill", supplier: "From a supplier", connector: "From a connector", viaConnector: "From {name}", connectorRun: "{rows} source rows · template version {v} · run started {at}", openRun: "Open the run",
     nBlock: "{n} blocking", nWarn: "{n} to check", noFlags: "No flags", noValue: "No value",
@@ -69,6 +77,7 @@ export const REVIEW_M = defineCompleteMessages({
     EVIDENCE_VALUE_MISMATCH: "Differs from the bill",
   },
   hi: {
+    issuesTitle: "इन महीनों, साइटों और आपूर्तिकर्ताओं के लिए यह भी खुला है", issuesDesc: "ये किसी महीने या आपूर्तिकर्ता के बारे में हैं, किसी एक मान के बारे में नहीं, इसलिए यहाँ कुछ स्वीकृत नहीं करना है। ठीक करने के लिए खोलें।", alsoOpen: "इस साइट और महीने के लिए यह भी खुला है", sevBlock: "रोकने वाली", sevWarn: "जाँचें", sevInfo: "जानकारी के लिए", flagValue: "मान", usual: "अपेक्षित", upTo: "{v} तक", fromLow: "{v} से", confidenceUnit: "विश्वास", noFile: "कोई फ़ाइल संलग्न नहीं", openIssue: "खोलें", allCompany: "कंपनी", showAll: "सभी {n} दिखाएँ", leadTitle: "इसे केवल सस्टेनेबिलिटी लीड स्वीकृत कर सकते हैं", leadDesc: "रोकने वाली चेतावनी वाला मान केवल सस्टेनेबिलिटी लीड कारण देकर स्वीकृत करते हैं। टिप्पणी के साथ वापस भेजें, या यहीं रहने दें: लीड को यह इसी सूची में दिखता है।", close: "बंद करें",
     onlyMonth: "केवल {month} दिख रहा है।", allMonths: "सभी महीने दिखाएँ", flags: "चेतावनियाँ", vsLastMonth: "पिछले महीने से", vsLastYear: "पिछले साल के इसी महीने से", evidence: "साक्ष्य",
     all: "सभी", blocked: "रोके गए", warnings: "चेतावनी", clean: "ठीक", ocr: "बिल से पढ़ा गया", supplier: "आपूर्तिकर्ता से", connector: "कनेक्टर से", viaConnector: "{name} से", connectorRun: "{rows} स्रोत पंक्तियाँ · टेम्पलेट संस्करण {v} · रन शुरू {at}", openRun: "रन खोलें",
     nBlock: "{n} रोकने वाली", nWarn: "{n} जाँचें", noFlags: "कोई चेतावनी नहीं", noValue: "कोई मान नहीं",
@@ -94,6 +103,7 @@ export const REVIEW_M = defineCompleteMessages({
     EVIDENCE_VALUE_MISMATCH: "बिल से अलग",
   },
   kn: {
+    issuesTitle: "ಈ ತಿಂಗಳು, ಸ್ಥಳ ಮತ್ತು ಪೂರೈಕೆದಾರರಿಗೆ ಇವೂ ತೆರೆದಿವೆ", issuesDesc: "ಇವು ತಿಂಗಳು ಅಥವಾ ಪೂರೈಕೆದಾರರ ಬಗ್ಗೆ, ಒಂದು ಮೌಲ್ಯದ ಬಗ್ಗೆ ಅಲ್ಲ; ಇಲ್ಲಿ ಅನುಮೋದಿಸಲು ಏನೂ ಇಲ್ಲ. ಸರಿಪಡಿಸಲು ತೆರೆಯಿರಿ.", alsoOpen: "ಈ ಸ್ಥಳ ಮತ್ತು ತಿಂಗಳಿಗೆ ಇವೂ ತೆರೆದಿವೆ", sevBlock: "ತಡೆಯುವುದು", sevWarn: "ಪರಿಶೀಲಿಸಿ", sevInfo: "ಮಾಹಿತಿಗಾಗಿ", flagValue: "ಮೌಲ್ಯ", usual: "ನಿರೀಕ್ಷಿತ", upTo: "{v} ವರೆಗೆ", fromLow: "{v} ರಿಂದ", confidenceUnit: "ವಿಶ್ವಾಸ", noFile: "ಫೈಲ್ ಲಗತ್ತಿಸಿಲ್ಲ", openIssue: "ತೆರೆಯಿರಿ", allCompany: "ಕಂಪನಿ", showAll: "ಎಲ್ಲಾ {n} ತೋರಿಸಿ", leadTitle: "ಇದನ್ನು ಸಸ್ಟೈನಬಿಲಿಟಿ ಲೀಡ್ ಮಾತ್ರ ಅನುಮೋದಿಸಬಹುದು", leadDesc: "ತಡೆಯುವ ಎಚ್ಚರಿಕೆ ಇರುವ ಮೌಲ್ಯವನ್ನು ಸಸ್ಟೈನಬಿಲಿಟಿ ಲೀಡ್ ಮಾತ್ರ ಕಾರಣ ನೀಡಿ ಅನುಮೋದಿಸುತ್ತಾರೆ. ಟಿಪ್ಪಣಿಯೊಂದಿಗೆ ಹಿಂತಿರುಗಿಸಿ, ಅಥವಾ ಇಲ್ಲಿಯೇ ಬಿಡಿ: ಲೀಡ್‌ಗೆ ಇದು ಇದೇ ಪಟ್ಟಿಯಲ್ಲಿ ಕಾಣುತ್ತದೆ.", close: "ಮುಚ್ಚಿ",
     onlyMonth: "{month} ಮಾತ್ರ ತೋರಿಸಲಾಗುತ್ತಿದೆ.", allMonths: "ಎಲ್ಲಾ ತಿಂಗಳುಗಳನ್ನು ತೋರಿಸಿ", flags: "ಎಚ್ಚರಿಕೆಗಳು", vsLastMonth: "ಕಳೆದ ತಿಂಗಳಿಗೆ ಹೋಲಿಸಿ", vsLastYear: "ಕಳೆದ ವರ್ಷದ ಇದೇ ತಿಂಗಳಿಗೆ ಹೋಲಿಸಿ", evidence: "ಸಾಕ್ಷ್ಯ",
     all: "ಎಲ್ಲಾ", blocked: "ತಡೆಹಿಡಿದವು", warnings: "ಎಚ್ಚರಿಕೆಗಳು", clean: "ಸರಿ", ocr: "ಬಿಲ್‌ನಿಂದ ಓದಿದ್ದು", supplier: "ಪೂರೈಕೆದಾರರಿಂದ", connector: "ಕನೆಕ್ಟರ್‌ನಿಂದ", viaConnector: "{name} ನಿಂದ", connectorRun: "{rows} ಮೂಲ ಸಾಲುಗಳು · ಟೆಂಪ್ಲೇಟ್ ಆವೃತ್ತಿ {v} · ರನ್ ಆರಂಭ {at}", openRun: "ರನ್ ತೆರೆಯಿರಿ",
     nBlock: "{n} ತಡೆಯುವವು", nWarn: "{n} ಪರಿಶೀಲಿಸಿ", noFlags: "ಎಚ್ಚರಿಕೆ ಇಲ್ಲ", noValue: "ಮೌಲ್ಯ ಇಲ್ಲ",
@@ -119,6 +129,7 @@ export const REVIEW_M = defineCompleteMessages({
     EVIDENCE_VALUE_MISMATCH: "ಬಿಲ್‌ಗಿಂತ ಭಿನ್ನ",
   },
   ta: {
+    issuesTitle: "இந்த மாதங்கள், தளங்கள், விநியோகஸ்தர்களுக்கு இவையும் திறந்துள்ளன", issuesDesc: "இவை மாதம் அல்லது விநியோகஸ்தரைப் பற்றியவை, ஒரு மதிப்பைப் பற்றியவை அல்ல; இங்கு ஒப்புதல் அளிக்க எதுவும் இல்லை. சரிசெய்யத் திறக்கவும்.", alsoOpen: "இந்தத் தளம், மாதத்திற்கு இவையும் திறந்துள்ளன", sevBlock: "தடுப்பது", sevWarn: "சரிபார்க்கவும்", sevInfo: "தகவலுக்கு", flagValue: "மதிப்பு", usual: "எதிர்பார்ப்பது", upTo: "{v} வரை", fromLow: "{v} முதல்", confidenceUnit: "நம்பகத்தன்மை", noFile: "கோப்பு இணைக்கப்படவில்லை", openIssue: "திற", allCompany: "நிறுவனம்", showAll: "அனைத்து {n}ஐயும் காட்டு", leadTitle: "இதை நிலைத்தன்மைத் தலைவர் மட்டுமே ஒப்புதல் அளிக்க முடியும்", leadDesc: "தடுக்கும் எச்சரிக்கை உள்ள மதிப்பை நிலைத்தன்மைத் தலைவர் மட்டுமே காரணத்துடன் ஒப்புதல் அளிப்பார். குறிப்புடன் திருப்பி அனுப்பவும், அல்லது இங்கேயே விடவும்: தலைவர் இதை இதே வரிசையில் காண்பார்.", close: "மூடு",
     onlyMonth: "{month} மட்டும் காட்டப்படுகிறது.", allMonths: "அனைத்து மாதங்களையும் காட்டு", flags: "எச்சரிக்கைகள்", vsLastMonth: "கடந்த மாதத்துடன்", vsLastYear: "கடந்த ஆண்டின் இதே மாதத்துடன்", evidence: "சான்று",
     all: "அனைத்தும்", blocked: "தடுக்கப்பட்டவை", warnings: "எச்சரிக்கைகள்", clean: "சரியானவை", ocr: "பில்லிலிருந்து படித்தது", supplier: "சப்ளையரிடமிருந்து", connector: "இணைப்பியிலிருந்து", viaConnector: "{name} இலிருந்து", connectorRun: "{rows} மூல வரிசைகள் · வார்ப்புரு பதிப்பு {v} · ஓட்டம் தொடங்கியது {at}", openRun: "ஓட்டத்தைத் திற",
     nBlock: "{n} தடுப்பவை", nWarn: "{n} சரிபார்க்க", noFlags: "எச்சரிக்கை இல்லை", noValue: "மதிப்பு இல்லை",
@@ -214,7 +225,67 @@ export function EvidenceThumb({ ev, count, label }: { ev: EvidenceRef; count: nu
 }
 
 // ── explanations ────────────────────────────────────────────────────────────
-export function FlagList({ flags, t, flagsOn = true }: { flags: Flag[]; t: T; flagsOn?: boolean }) {
+const plain = (v: number, unit?: string | null) => (unit === "confidence" ? `${groupIn(v * 100)}%` : fmtNum(v, unit?.split(" ")[0]));
+const withUnit = (v: number, unit: string | null | undefined, t: T) =>
+  `${plain(v, unit)}${unit ? ` ${unit === "confidence" ? t("confidenceUnit") : unit}` : ""}`;
+
+/** The value a finding is about, what was expected, and the file behind it (``null``: none is attached). */
+function FlagFacts({ value, unit, low, high, evidence, t }: {
+  value: number | null; unit?: string | null; low: number | null; high: number | null; evidence?: EvidenceRef; t: T;
+}) {
+  const range = low !== null && low === high ? withUnit(low, unit, t) : low !== null && high !== null ? `${plain(low, unit)} – ${withUnit(high, unit, t)}` : high !== null ? t("upTo", { v: withUnit(high, unit, t) })
+    : low !== null ? t("fromLow", { v: withUnit(low, unit, t) }) : null;
+  if (value === null && !range && evidence === undefined) return null;
+  return (
+    <dl className="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-[13px] text-slate-700" data-testid="flag-facts">
+      {value !== null && <div className="flex gap-1"><dt className="text-slate-600">{t("flagValue")}</dt><dd className="font-medium tabular-nums" data-testid="flag-value">{withUnit(value, unit, t)}</dd></div>}
+      {range && <div className="flex gap-1"><dt className="text-slate-600">{t("usual")}</dt><dd className="tabular-nums" data-testid="flag-range">{range}</dd></div>}
+      {evidence !== undefined && (
+        <div className="flex min-w-0 gap-1"><dt className="text-slate-600">{t("evidence")}</dt>
+          <dd className="min-w-0">{evidence ? <a href={evidenceUrl(evidence.id)} target="_blank" rel="noreferrer" className="break-all text-primary-700 hover:underline" data-testid="flag-evidence">{evidence.name}</a> : t("noFile")}</dd></div>
+      )}
+    </dl>
+  );
+}
+
+const SEV_TONE = { BLOCK: "border-rose-200 bg-rose-50 text-rose-800", WARN: "border-amber-200 bg-amber-50 text-amber-900", INFO: "border-sky-200 bg-sky-50 text-sky-800" };
+function SevTag({ severity, t }: { severity: "BLOCK" | "WARN" | "INFO"; t: T }) {
+  return <Badge className={SEV_TONE[severity]} data-testid="sev">{t(severity === "BLOCK" ? "sevBlock" : severity === "WARN" ? "sevWarn" : "sevInfo")}</Badge>;
+}
+
+const FIRST = 6;
+
+/** Findings with no waiting value of their own: what each is, how much it matters, the value, what was expected and where the file is. */
+export function IssueList({ issues, t, month, compact = false }: { issues: PeriodIssue[]; t: T; month: (iso: string) => string; compact?: boolean }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? issues : issues.slice(0, FIRST);
+  return (
+    <div>
+      <ul className="divide-y divide-slate-200" data-testid="issue-list">
+        {shown.map((i) => (
+          <li key={i.id} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:gap-4" data-testid="period-issue" data-rule={i.rule} data-site={i.siteCode ?? ""} data-severity={i.severity}>
+            {!compact && (
+              <p className="shrink-0 text-sm text-slate-600 sm:w-32">
+                <span className="font-medium text-slate-800">{i.siteCode ?? t("allCompany")}</span>
+                {i.periodMonth && <span className="sm:block"> {month(i.periodMonth)}</span>}
+              </p>
+            )}
+            <div className="min-w-0 flex-1 text-sm">
+              <p className="flex flex-wrap items-center gap-2 font-medium text-slate-900">{i.title} <SevTag severity={i.severity} t={t} /></p>
+              <p className="mt-0.5 max-w-3xl text-slate-700">{i.reason}</p>
+              <FlagFacts value={i.value} unit={i.unit} low={i.expectedLow} high={i.expectedHigh} evidence={i.evidence ?? undefined} t={t} />
+              {!i.evidence && i.reference && <p className="mt-0.5 text-[13px] text-slate-600">{t("evidence")}: {i.reference}</p>}
+            </div>
+            {i.href && <Link href={i.href} className="shrink-0 self-start text-sm font-medium text-primary-700 hover:underline" data-testid="issue-link" aria-label={`${t("openIssue")}: ${i.title}, ${i.siteCode ?? t("allCompany")}`}>{t("openIssue")}</Link>}
+          </li>
+        ))}
+      </ul>
+      {issues.length > shown.length && <Button variant="ghost" size="sm" className="mt-2" onClick={() => setAll(true)} data-testid="issues-all">{t("showAll", { n: issues.length })}</Button>}
+    </div>
+  );
+}
+
+export function FlagList({ flags, t, flagsOn = true, evidence }: { flags: Flag[]; t: T; flagsOn?: boolean; evidence?: EvidenceRef }) {
   if (!flagsOn) return <p className="text-sm text-slate-500">{t("flagsOff")}</p>;
   if (!flags.length) return <p className="flex items-center gap-2 text-sm text-slate-600" data-testid="flags-clean"><ShieldCheck className="h-4 w-4 text-emerald-600" /> {t("foundNone")}</p>;
   return (
@@ -226,9 +297,10 @@ export function FlagList({ flags, t, flagsOn = true }: { flags: Flag[]; t: T; fl
           <li key={f.id} className={cn("rounded-md border p-3 text-sm", block ? "border-rose-200 bg-rose-50/60" : "border-amber-200 bg-amber-50/50")}
             data-testid={`flag-${f.rule}`} data-severity={f.severity}>
             <p className={cn("flex items-center gap-1.5 font-medium", block ? "text-rose-900" : "text-amber-900")}>
-              {block ? <AlertOctagon className="h-4 w-4 shrink-0" /> : <AlertTriangle className="h-4 w-4 shrink-0" />} {ruleTitle(t, f)}
+              {block ? <AlertOctagon className="h-4 w-4 shrink-0" /> : <AlertTriangle className="h-4 w-4 shrink-0" />} {ruleTitle(t, f)} <SevTag severity={f.severity} t={t} />
             </p>
             <p className="mt-1 text-slate-700">{text}</p>
+            <FlagFacts value={f.observed} unit={f.unit} low={f.expectedLow} high={f.expectedHigh} evidence={evidence} t={t} />
             {f.suggestion && (
               <p className="mt-2 flex items-start gap-1.5 rounded border border-river-200 bg-white p-2 text-slate-800" data-testid="flag-suggestion">
                 <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-river-600" /> <span><span className="font-medium">{t("suggestion")}:</span> {f.suggestion.text}</span>
@@ -374,6 +446,7 @@ export function ApproveDialog({ open, onOpenChange, blocks, reasons, busy, error
   open: boolean; onOpenChange: (v: boolean) => void; blocks: Flag[]; reasons: ReasonCode[]; busy: boolean; error: EsgApiError | null;
   onConfirm: (reasonCode: string, justification: string) => void; t: T; errorView?: React.ReactNode;
 }) {
+  const { has } = useEsgMe();
   const [reason, setReason] = useState("");
   const [text, setText] = useState("");
   const [tried, setTried] = useState(false);
@@ -383,6 +456,23 @@ export function ApproveDialog({ open, onOpenChange, blocks, reasons, busy, error
     setTried(true);
     if (!problem) onConfirm(reason, text.trim());
   }
+  const why = (
+    <ul className="space-y-1 text-sm">
+      {blocks.map((f) => (
+        <li key={f.id} className="flex gap-1.5 text-rose-900"><AlertOctagon className="mt-0.5 h-4 w-4 shrink-0" /> <span><span className="font-medium">{ruleTitle(t, f)}.</span> {f.explanation}</span></li>
+      ))}
+    </ul>
+  );
+  // The server refuses anyone else too, whatever this dialog shows.
+  if (!has("ESG.FLAG_OVERRIDE")) return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-xl" data-testid="lead-only-dialog">
+        <DialogHeader><DialogTitle>{t("leadTitle")}</DialogTitle><DialogDescription>{t("leadDesc")}</DialogDescription></DialogHeader>
+        {why}
+        <DialogFooter><Button variant="outline" onClick={() => onOpenChange(false)}>{t("close")}</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) { setTried(false); } onOpenChange(v); }}>
       <DialogContent className="max-w-xl" data-testid="approve-dialog">
@@ -390,11 +480,7 @@ export function ApproveDialog({ open, onOpenChange, blocks, reasons, busy, error
           <DialogTitle>{t("approveTitle")}</DialogTitle>
           <DialogDescription>{t("approveDesc")}</DialogDescription>
         </DialogHeader>
-        <ul className="space-y-1 text-sm">
-          {blocks.map((f) => (
-            <li key={f.id} className="flex gap-1.5 text-rose-900"><AlertOctagon className="mt-0.5 h-4 w-4 shrink-0" /> <span><span className="font-medium">{ruleTitle(t, f)}.</span> {f.explanation}</span></li>
-          ))}
-        </ul>
+        {why}
         <fieldset className="space-y-2">
           <legend className="mb-1 text-sm font-medium text-slate-800">{t("reason")}</legend>
           <RadioGroup value={reason} onValueChange={setReason} className="grid-cols-1 sm:grid-cols-2" aria-label={t("reason")}>
@@ -429,7 +515,7 @@ export function ApproveDialog({ open, onOpenChange, blocks, reasons, busy, error
 // ── what the panel and the full page share ──────────────────────────────────
 export type ReviewDetailData = {
   anomalies: Flag[]; series: SeriesPoint[]; peers: Peer[]; peerBasis: "perThousand" | "absolute"; returns: ReturnItem[];
-  reasonCodes: ReasonCode[]; flagsOn: boolean; siteType: string | null; documents?: BillDoc[]; connector?: ConnectorSource | null;
+  reasonCodes: ReasonCode[]; flagsOn: boolean; siteType: string | null; dqIssues?: PeriodIssue[]; evidence?: { id: string; name: string; mimeType: string }[]; documents?: BillDoc[]; connector?: ConnectorSource | null;
 };
 export type ConnectorSource = {
   connectorId: string; connectorName: string; kind: string; runId: string; trigger: string; sourceName: string | null;
@@ -458,8 +544,14 @@ export function ReviewInsights({ d, unit, t }: { d: ReviewDetailData; unit: stri
     <div className="space-y-5">
       <section className="space-y-2" aria-labelledby="rv-found">
         <h3 id="rv-found" className="text-sm font-semibold text-slate-800">{t("found")}</h3>
-        <FlagList flags={shown} t={t} flagsOn={d.flagsOn} />
+        <FlagList flags={shown} t={t} flagsOn={d.flagsOn} evidence={d.evidence?.[0] ?? null} />
       </section>
+      {!!d.dqIssues?.length && (
+        <section className="space-y-2" aria-labelledby="rv-also" data-testid="also-open">
+          <h3 id="rv-also" className="text-sm font-semibold text-slate-800">{t("alsoOpen")}</h3>
+          <IssueList issues={d.dqIssues} t={t} month={(iso) => iso} compact />
+        </section>
+      )}
       {d.series.some((p) => p.value !== null) && (
         <section className="space-y-1" aria-labelledby="rv-hist">
           <h3 id="rv-hist" className="text-sm font-semibold text-slate-800">{t("history13")}</h3>

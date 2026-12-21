@@ -312,6 +312,7 @@ function Editor({ d, reload, t }: { d: FormOut; reload: () => void; t: ST }) {
             <Label htmlFor="approve-comment">{t("comment")}</Label>
             <Textarea id="approve-comment" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} data-testid="approve-comment" />
           </div>
+          {/* over a blocking flag only the Sustainability Lead approves: the server says so in act.error */}
           {act.error && !(needReason && act.error.status === 422) && <TError error={act.error} i18n={i18n} />}
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setApproveOpen(false)}>{t("cancel")}</Button>

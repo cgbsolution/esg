@@ -171,6 +171,9 @@ function ResolveDialog({ open, onOpenChange, d, onDone }: { open: boolean; onOpe
   // default to the metric's canonical unit (e.g. kL for water) — never the first conversion option
   const [unit, setUnit] = useState(target?.unit ?? d.canonicalUnit ?? d.allowedUnits[0] ?? "");
   const [note, setNote] = useState("");
+  const { has } = useEsgMe();
+  const blocks = d.issue.severity === "BLOCKER", locked = blocks && type !== "CORRECTED" && !has("ESG.FLAG_OVERRIDE");
+  const min = blocks && type !== "CORRECTED" ? 20 : 3;
   const [err, setErr] = useState<string | null>(null);
   const act = useAction();
   const selRec = d.records.find((r) => r.id === recordId);
@@ -182,7 +185,7 @@ function ResolveDialog({ open, onOpenChange, d, onDone }: { open: boolean; onOpe
 
   async function submit() {
     setErr(null);
-    if (note.trim().length < 3) return setErr(type === "CORRECTED" ? "Add a short note on what was wrong." : "A reason is required (at least 3 characters).");
+    if (note.trim().length < min) return setErr(type === "CORRECTED" ? "Add a short note on what was wrong." : `Give the reason in at least ${min} characters.`);
     const body: any = { resolutionType: type, note: note.trim() };
     if (type === "CORRECTED") {
       if (isDup) {
@@ -259,10 +262,11 @@ function ResolveDialog({ open, onOpenChange, d, onDone }: { open: boolean; onOpe
           <Textarea id="resolve-note" rows={3} value={note} onChange={(e) => setNote(e.target.value)} data-testid="resolve-note" />
         </div>
         {err && <p className="text-sm text-rose-700" data-testid="resolve-error">{err}</p>}
+        {locked && <Alert variant="warning" data-testid="lead-only"><AlertDescription>This issue blocks the month. Only the Sustainability Lead can close it without a correction, giving the reason.</AlertDescription></Alert>}
         <ActionError error={act.error} />
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button onClick={submit} disabled={!!act.busy} data-testid="resolve-confirm">{act.busy ? <Spinner /> : <CheckCircle2 className="h-4 w-4" />} Resolve</Button>
+          <Button onClick={submit} disabled={!!act.busy || locked} data-testid="resolve-confirm">{act.busy ? <Spinner /> : <CheckCircle2 className="h-4 w-4" />} Resolve</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

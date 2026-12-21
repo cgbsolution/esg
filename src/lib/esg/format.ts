@@ -162,7 +162,7 @@ export function shortHash(h: string | null | undefined): string {
 
 const ACTION: Record<string, string> = {
   RECORD_SUBMIT: "Submitted", RECORD_CREATE: "Entered", RECORD_APPROVE: "Approved", RECORD_AUTO_APPROVE: "Approved by rule", RECORD_RETURN: "Returned",
-  RECORD_REVIEWED: "Reviewed", RECORD_IMPORT: "Imported", ANOMALY_SIGN_OFF: "Flag signed off", DQ_CORRECTION: "Corrected", DQ_RESOLVE: "Issue closed", DQ_RUN: "Checks run",
+  RECORD_REVIEWED: "Reviewed", RECORD_IMPORT: "Imported", ANOMALY_SIGN_OFF: "Flag signed off", FLAG_OVERRIDE: "Accepted over a blocking flag", DQ_CORRECTION: "Corrected", DQ_RESOLVE: "Issue closed", DQ_RUN: "Checks run",
   EVIDENCE_UPLOAD: "File attached", EVIDENCE_REATTACH: "File attached again", EVIDENCE_VIEW: "File opened", EVIDENCE_DOWNLOAD: "File downloaded",
   PERIOD_LOCK: "Month locked", PERIOD_LOCK_OVERRIDE: "Month locked with something open", PERIOD_STATUS: "Month status changed", RESTATEMENT_REQUEST: "Restatement asked for", RESTATEMENT_APPROVE: "Restatement approved",
   RESTATEMENT_REJECT: "Restatement rejected", DOCUMENT_UPLOAD: "Bill uploaded", DOCUMENT_DRAFTED: "Bill read", DOCUMENT_CONFIRM: "Bill figures confirmed",

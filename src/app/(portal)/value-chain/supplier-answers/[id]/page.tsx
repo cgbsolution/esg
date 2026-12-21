@@ -20,7 +20,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectItem } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { ActionError, evidenceUrl, useAction } from "@/components/esg/core";
-import { RequirePerm } from "@/components/esg/esg-provider";
+import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
 import { DataState, Section, Spinner } from "@/components/esg/ui";
 import { EntryHistory } from "@/components/esg/history";
 import { esgApi, useEsg } from "@/lib/esg/api";
@@ -59,6 +59,7 @@ export default function SupplierAnswerPage() {
 }
 
 function Review({ id }: { id: string }) {
+  const lead = useEsgMe().has("ESG.FLAG_OVERRIDE");
   const st = useEsg<Detail>(`/suppliers/review/${id}`);
   const { run, busy, error } = useAction();
   const [back, setBack] = useState<Record<string, string>>({});
@@ -76,7 +77,7 @@ function Review({ id }: { id: string }) {
           const picked = Object.entries(back).filter(([, v]) => v !== undefined);
           const ready = picked.length > 0 && picked.every(([, v]) => v.trim().length > 0);
           const needWhy = d.flags.blocking > 0;
-          const whyOk = !needWhy || (!!reason && why.trim().length >= d.minJustification);
+          const whyOk = !needWhy || (lead && !!reason && why.trim().length >= d.minJustification);
           const ncs = (d.audit?.findings ?? []).filter((f) => String(f.result).toUpperCase() === "NC");
           return (
             <>
@@ -215,7 +216,8 @@ function Review({ id }: { id: string }) {
                     <div className="space-y-2">
                       <p className="text-sm font-medium text-slate-900">Accept</p>
                       <Input placeholder="Comment (optional)" value={comment} onChange={(e) => setComment(e.target.value)} />
-                      {needWhy && (
+                      {needWhy && !lead && <p className="text-sm text-slate-700" data-testid="lead-only">A check blocks these answers. Only the Sustainability Lead can accept this as it is, giving the reason. Return it with a comment, or leave it for the lead.</p>}
+                      {needWhy && lead && (
                         <>
                           <Label>Reason for accepting despite the blocking check</Label>
                           <Select value={reason} onValueChange={setReason} aria-label="Reason" data-testid="rv-reason">

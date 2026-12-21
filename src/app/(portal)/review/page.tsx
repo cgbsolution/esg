@@ -15,7 +15,7 @@ import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
@@ -27,8 +27,8 @@ import { LoadingState, Spinner, StatusBadge } from "@/components/esg/ui";
 import { EvidenceViewer, LangSwitch, TDataState, TError, type EvidenceItem } from "@/components/esg/core";
 import { BillDocuments } from "@/components/esg/bills";
 import {
-  ApproveDialog, ChangeCell, ConnectorSourceNote, EvidenceThumb, FlagChips, ReviewInsights, openBlocks, useReviewActions, useReviewMessages,
-  type EvidenceRef, type Flag, type ReasonCode, type ReviewDetailData, type Severity,
+  ApproveDialog, ChangeCell, ConnectorSourceNote, EvidenceThumb, FlagChips, IssueList, ReviewInsights, openBlocks, useReviewActions, useReviewMessages,
+  type EvidenceRef, type Flag, type PeriodIssue, type ReasonCode, type ReviewDetailData, type Severity,
 } from "@/components/esg/review";
 import { EsgApiError, esgApi, useEsg } from "@/lib/esg/api";
 import { fmtNum, fmtValue } from "@/lib/esg/format";
@@ -42,7 +42,7 @@ export type ReviewItem = TaskItem & {
   lastMonth: number | null; lastYear: number | null; momPct: number | null; yoyPct: number | null;
   flags: Flag[]; worst: Severity | null; origin: string; ocr: boolean; supplier: boolean; connector: boolean; evidence: EvidenceRef; eligibleForBulk: boolean;
 };
-type Queue = { items: ReviewItem[]; count: number; flagsOn: boolean; reasonCodes: ReasonCode[] };
+type Queue = { items: ReviewItem[]; issues: PeriodIssue[]; count: number; flagsOn: boolean; reasonCodes: ReasonCode[] };
 type Chip = "all" | "blocked" | "warnings" | "clean" | "ocr" | "supplier" | "connector";
 
 const CHIP_TEST: Record<Chip, (i: ReviewItem) => boolean> = {
@@ -181,6 +181,12 @@ function ReviewInbox() {
           </div>
         </Alert>
       )}
+      {state === "SUBMITTED" && !!st.data?.issues.length && (
+        <Card data-testid="period-issues">
+          <CardHeader className="pb-3"><CardTitle className="text-base">{m("issuesTitle")}</CardTitle><CardDescription>{m("issuesDesc")}</CardDescription></CardHeader>
+          <CardContent><IssueList issues={st.data.issues} t={m} month={monthLabel} /></CardContent>
+        </Card>
+      )}
       <TDataState state={st} i18n={i18n} empty={(d) => d.items.length === 0} emptyTitle={t("nothingToReview")} emptyDesc={t("nothingToReviewDesc")}>
         {() => (
           <>
@@ -242,7 +248,7 @@ function ReviewInbox() {
                             {it.ownSubmission && <Badge className="border-amber-200 bg-amber-50 text-amber-900"><UserCheck className="h-3 w-3" /> {t("ownSubmission")}</Badge>}
                           </div>
                         </TableCell>
-                        <TableCell className="text-slate-600">{it.siteCode}</TableCell>
+                        <TableCell className="whitespace-nowrap text-slate-600">{it.siteCode}</TableCell>
                         <TableCell className="whitespace-nowrap text-slate-600">{monthLabel(it.periodMonth)}</TableCell>
                         <TableCell className="whitespace-nowrap text-right tabular-nums" data-testid="row-value">{fmtNum(it.value, it.valueUnit)} {it.valueUnit}</TableCell>
                         <TableCell><ChangeCell pct={it.momPct} base={it.lastMonth} unit={it.unit} /></TableCell>
