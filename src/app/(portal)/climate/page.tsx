@@ -17,6 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 import { RequirePerm } from "@/components/esg/esg-provider";
+import { StatusBadge, type TargetStatus } from "@/components/esg/missions";
 import { DataState, EmptyState, LineageValue, SampleBadge, Section, Spinner } from "@/components/esg/ui";
 import { esgApi, useEsg } from "@/lib/esg/api";
 import { fmtInrCompact, fmtNum, fmtTick } from "@/lib/esg/format";
@@ -42,6 +43,8 @@ type TargetOut = {
   lastActualYear: number | null;
   nearTerm: { year: number; target: number; pathway: number | null; gap: number | null; onTrack: boolean; pathwayReductionPct: number | null };
   netZero: { year: number; target: number; pathway: number | null; gap: number | null; onTrack: boolean };
+  /** The near-term target's status from the latest calculated figure against the trajectory (not from the levers). */
+  status: { status: TargetStatus; statusLabel: string; statusRule: string; progressPct: number | null; expectedPct: number | null };
 };
 
 const BAND_TONE: Record<Band, string> = {
@@ -259,6 +262,10 @@ function TargetCard({ d, onEdit }: { d: TargetOut; onEdit: () => void }) {
         <div><p className="text-xs text-slate-500">Near-term target</p><p className="font-medium" data-testid="near-term-pct">−{t.nearTermReductionPct}% by {t.nearTermYear}</p></div>
         <div><p className="text-xs text-slate-500">Net zero</p><p className="font-medium" data-testid="net-zero-year">{t.netZeroYear}</p></div>
         <div className="col-span-2"><p className="text-xs text-slate-500">BAU growth (historical CAGR)</p><p className="font-medium">{d.bauCagrPct}% a year</p></div>
+        <div className="col-span-2 flex items-center gap-2" data-testid="target-status-row">
+          <p className="text-xs text-slate-500">Status of the near-term target</p>
+          <StatusBadge status={d.status.status} rule={d.status.statusRule} />
+        </div>
       </CardContent>
     </Card>
   );

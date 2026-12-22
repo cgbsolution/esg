@@ -27,14 +27,16 @@ type PartnerRow = {
   hasContradiction: boolean; auditRef: string | null; auditNcCount: number; supplierScope3Tco2e: number | null; hasGreenCredit: boolean;
 };
 type PartnerList = {
-  fy: string | null; fys: string[]; categories: string[]; items: PartnerRow[];
+  fy: string | null; fys: string[]; side: Side; sides: Record<"UPSTREAM" | "DOWNSTREAM", number>; categories: string[]; items: PartnerRow[];
   summary: { total: number; twoPct: number; topTen: number; flagged: number; responded: number; flaggedResponded: number; sent: number;
     contradictions: number; msme: number; totalSpendInr: number; totalSalesInr: number };
 };
 
-const FLAGS = [
-  ["", "All partners"], ["FLAGGED", "≥ 2% or top 10"], ["TWO_PCT", "≥ 2% of purchases"], ["TOP_TEN", "Top 10"], ["MSME", "MSME"],
-  ["CONTRADICTION", "Audit contradiction"], ["RESPONDED", "Responded"], ["NOT_SENT", "Not sent"],
+type Side = "UPSTREAM" | "DOWNSTREAM";
+const BASIS: Record<Side, string> = { UPSTREAM: "purchases", DOWNSTREAM: "sales" };
+const flags = (side: Side) => [
+  ["", side === "UPSTREAM" ? "All suppliers" : "All customers"], ["FLAGGED", "≥ 2% or top 10"], ["TWO_PCT", `≥ 2% of ${BASIS[side]}`], ["TOP_TEN", "Top 10"],
+  ["MSME", "MSME"], ["CONTRADICTION", "Audit contradiction"], ["RESPONDED", "Responded"], ["NOT_SENT", "Not sent"],
 ];
 
 export default function ValueChainPage() {
@@ -47,12 +49,14 @@ export default function ValueChainPage() {
 
 function ValueChain() {
   const { fy } = usePeriod();
+  const [side, setSide] = useState<Side>("UPSTREAM");
   const [category, setCategory] = useState("");
   const [flag, setFlag] = useState("");
   const [q, setQ] = useState("");
   const [target, setTarget] = useState<PartnerRow | null>(null);
   const qs = new URLSearchParams();
   if (fy) qs.set("fy", fy);
+  qs.set("side", side);
   if (category) qs.set("category", category);
   if (flag) qs.set("flag", flag);
   const st = useEsg<PartnerList>(`/value-chain/partners${qs.toString() ? `?${qs}` : ""}`);
@@ -67,7 +71,7 @@ function ValueChain() {
     <div className="space-y-6">
       <PageHeader
         title="Value-chain partners"
-        description="Partners ranked by their share of purchases or sales. Partners at 2% or more are flagged for BRSR Core value-chain disclosure and receive the supplier questionnaire; answers are cross-checked against supplier audit findings."
+        description="Suppliers ranked by their share of purchases and customers by their share of sales, each side on its own. Partners at 2% or more are flagged for BRSR Core value-chain disclosure and receive the questionnaire; answers are cross-checked against audit findings."
         breadcrumbs={[{ label: "Value-chain partners" }]}
         action={
           <div className="flex flex-wrap items-center justify-end gap-2">
@@ -81,8 +85,9 @@ function ValueChain() {
 
       {d && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5" data-testid="vc-summary">
-          <CountCard label={`Partners · ${d.fy}`} value={d.summary.total} unit="partners" sub={`${fmtInrCompact(d.summary.totalSpendInr)} purchases`} />
-          <CountCard label="≥ 2% of purchases / sales" value={d.summary.twoPct} unit="partners" sub="Auto-flagged for BRSR Core value-chain disclosure" />
+          <CountCard label={`${side === "UPSTREAM" ? "Suppliers" : "Customers"} · ${d.fy}`} value={d.summary.total} unit="partners"
+            sub={side === "UPSTREAM" ? `${fmtInrCompact(d.summary.totalSpendInr)} purchases` : `${fmtInrCompact(d.summary.totalSalesInr)} sales`} />
+          <CountCard label={`≥ 2% of ${BASIS[side]}`} value={d.summary.twoPct} unit="partners" sub="Auto-flagged for BRSR Core value-chain disclosure" />
           <CountCard label="Top 10 partners" value={d.summary.topTen} unit="partners" sub="Green-credit disclosure scope" />
           <CountCard label="Flagged partners responded" value={d.summary.flaggedResponded} unit={`of ${d.summary.flagged}`} testId="kpi-flagged-responded" sub={`${count(d.summary.responded, "response")} in total`} />
           <CountCard label="Audit contradictions" value={d.summary.contradictions} unit="partners" tone={d.summary.contradictions ? "bad" : "good"}
@@ -90,8 +95,13 @@ function ValueChain() {
         </div>
       )}
 
-      <Section title="Ranked partners" description="Share of total purchases (upstream) or sales (downstream) for the financial year.">
+      <Section title={side === "UPSTREAM" ? "Ranked suppliers" : "Ranked customers"}
+        description={side === "UPSTREAM" ? "Share of total purchases for the financial year." : "Share of total sales for the financial year."}>
         <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <Select value={side} onValueChange={(v) => { setSide(v as Side); setFlag(""); setCategory(""); }} className="sm:w-56" aria-label="Suppliers or customers" id="vc-side">
+            <SelectItem value="UPSTREAM">{`Suppliers (purchases)${d ? ` · ${d.sides.UPSTREAM}` : ""}`}</SelectItem>
+            <SelectItem value="DOWNSTREAM">{`Customers (sales)${d ? ` · ${d.sides.DOWNSTREAM}` : ""}`}</SelectItem>
+          </Select>
           <div className="relative sm:w-72">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search partner or code" className="pl-9" aria-label="Search partners" />
@@ -101,7 +111,7 @@ function ValueChain() {
             {(d?.categories ?? []).map((c) => <SelectItem key={c} value={c}>{catLabel(c)}</SelectItem>)}
           </Select>
           <Select value={flag} onValueChange={setFlag} className="sm:w-56" aria-label="Flag filter" id="vc-flag">
-            {FLAGS.map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}
+            {flags(side).map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}
           </Select>
         </div>
         <DataState state={st} rows={8}>

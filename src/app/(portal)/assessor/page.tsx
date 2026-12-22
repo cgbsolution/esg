@@ -8,7 +8,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { AlertOctagon, AlertTriangle, ArrowLeft, Download, Eye, FileText, Lock, MessageSquarePlus, Reply, Scale } from "lucide-react";
+import { AlertOctagon, AlertTriangle, ArrowLeft, BadgeCheck, Download, Eye, FileText, Lock, MessageSquarePlus, Reply, Scale } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -28,6 +28,8 @@ import { type AssuranceQuery, type Engagement, QueryStatusBadge, Thread, engagem
 type Figure = {
   resultCode: string; label: string; unit: string; resultId: string | null; value: number | null; computable: boolean; note: string | null; restated?: RestatedCell | null;
   openQueries: number; answeredQueries: number;
+  assurance: string; assuranceLabel: string; assuranceWhy: string; evidence: { records: number; documented: number; documents: number };
+  signoff?: { decision: "ACCEPTED" | "EXCEPTION"; note: string | null; value: number; by: string | null; at: string; current: boolean };
 };
 type Core = {
   engagement: { id: string; name: string; firmName: string; fy: string; assuranceLevel: string; assuranceLevelLabel?: string };
@@ -141,6 +143,7 @@ function CoreFigures({ engagement }: { engagement: Engagement }) {
   const core = useEsg<Core>(`/assessor/core?engagementId=${engagement.id}`);
   const [evFor, setEvFor] = useState<Figure | null>(null);
   const [askFor, setAskFor] = useState<Figure | null>(null);
+  const [signFor, setSignFor] = useState<Figure | null>(null);
   const reloadCore = core.reload;
   useEffect(() => {
     const h = () => reloadCore();
@@ -174,6 +177,9 @@ function CoreFigures({ engagement }: { engagement: Engagement }) {
                             <div className="mt-0.5 flex flex-wrap gap-1">
                               {f.openQueries > 0 && <Badge className="border-amber-200 bg-amber-50 text-amber-900" data-testid="figure-open-queries" title="Waiting for the company">{f.openQueries} open</Badge>}
                               {f.answeredQueries > 0 && <Badge className="border-blue-200 bg-blue-50 text-blue-800" data-testid="figure-answered-queries" title="Answered, waiting for you">{f.answeredQueries} answered</Badge>}
+                              <Badge className={f.assurance === "ASSURED" || f.assurance === "ASSESSED" ? "border-emerald-300 bg-emerald-50 text-emerald-900" : f.assurance === "EXCEPTION" ? "border-rose-200 bg-rose-50 text-rose-800" : "border-slate-200 bg-slate-50 text-slate-700"}
+                                     title={f.assuranceWhy} data-testid="figure-assurance" data-assurance={f.assurance}>{f.assuranceLabel}</Badge>
+                              {f.evidence.records > 0 && <span className="text-xs text-slate-500" title={f.assuranceWhy}>{f.evidence.documented}/{f.evidence.records} documented</span>}
                             </div>
                           </TableCell>
                           <TableCell className="text-right"><LineageValue resultId={f.resultId} value={f.value} unit={f.unit} computable={f.computable} note={f.note} /><RestatedMark cell={f.restated} /></TableCell>
@@ -187,6 +193,11 @@ function CoreFigures({ engagement }: { engagement: Engagement }) {
                               <Button size="sm" variant="outline" onClick={() => setAskFor(f)} data-testid="raise-query-btn">
                                 <MessageSquarePlus className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Raise query</span>
                               </Button>
+                              {f.computable && f.resultId && (
+                                <Button size="sm" variant="outline" onClick={() => setSignFor(f)} data-testid="signoff-btn" title="Sign off this figure">
+                                  <BadgeCheck className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Sign off</span>
+                                </Button>
+                              )}
                             </div>
                           </TableCell>
                         </TableRow>
@@ -201,7 +212,59 @@ function CoreFigures({ engagement }: { engagement: Engagement }) {
       </DataState>
       <EvidenceDialog engagementId={engagement.id} figure={evFor} onClose={() => setEvFor(null)} />
       <RaiseQueryDialog engagement={engagement} figure={askFor} onClose={() => setAskFor(null)} />
+      <SignoffDialog engagement={engagement} figure={signFor} onClose={() => setSignFor(null)} onDone={reloadCore} />
     </>
+  );
+}
+
+/** Sign off one Core figure at the value it has now; a finding makes it an exception, with the note saying what. */
+function SignoffDialog({ engagement, figure, onClose, onDone }: { engagement: Engagement; figure: Figure | null; onClose: () => void; onDone: () => void }) {
+  const [decision, setDecision] = useState<"ACCEPTED" | "EXCEPTION">("ACCEPTED");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { setDecision(figure?.signoff?.decision ?? "ACCEPTED"); setNote(figure?.signoff?.note ?? ""); setErr(null); }, [figure]);
+  async function save() {
+    if (!figure) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      await esgApi("/assessor/core/signoff", { method: "POST", json: { engagementId: engagement.id, resultCode: figure.resultCode, decision, note: note.trim() || null } });
+      onDone();
+      onClose();
+    } catch (e) {
+      setErr(e instanceof EsgApiError ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Dialog open={!!figure} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-lg" data-testid="signoff-dialog">
+        <DialogHeader>
+          <DialogTitle>Sign off {figure?.label}</DialogTitle>
+          <DialogDescription>
+            At {figure ? fmtValue(figure.value, figure.unit) : ""}. If the figure is restated later, the sign-off no longer applies and the
+            report says so until it is signed off again.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <Select value={decision} onValueChange={(v) => setDecision(v as "ACCEPTED" | "EXCEPTION")} aria-label="Decision">
+            <SelectItem value="ACCEPTED">Accepted</SelectItem>
+            <SelectItem value="EXCEPTION">Accepted with a finding (exception)</SelectItem>
+          </Select>
+          <Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} aria-label="Note" data-testid="signoff-note"
+                    placeholder={decision === "EXCEPTION" ? "What the finding is (required)" : "What was checked (optional)"} />
+          {err && <Alert variant="destructive"><AlertDescription>{err}</AlertDescription></Alert>}
+        </div>
+        <DialogFooter className="gap-2">
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={save} disabled={busy || (decision === "EXCEPTION" && !note.trim())} data-testid="signoff-save">
+            {busy ? <Spinner /> : <BadgeCheck className="h-4 w-4" />} Sign off
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

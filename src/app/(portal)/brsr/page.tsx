@@ -14,7 +14,7 @@ import { useToast } from "@/components/ui/toast";
 import { RequirePerm, useEsgMe } from "@/components/esg/esg-provider";
 import { DataState, EmptyState, LineageValue, Spinner } from "@/components/esg/ui";
 import { esgDownload, useEsg } from "@/lib/esg/api";
-import { fmtDate } from "@/lib/esg/format";
+import { fmtDate, fmtInrCompact } from "@/lib/esg/format";
 import { usePeriod } from "@/lib/esg/period";
 import { BrsrTable, PolicyMatrixTable, type PolicyMatrix } from "@/components/esg/social";
 import { RestatedList, RestatedMark, type RestatedCell } from "@/components/esg/restated";
@@ -25,12 +25,38 @@ type Readiness = {
   fy: string; ready: boolean; contentReady: boolean; official: boolean; entryPoint: string | null; lastVersion: string | null;
   lastExportAt: string | null; nextVersion: string;
   checks: { key: string; ok: boolean; label: string; detail: string; unmapped?: string[]; items?: (string | number)[] }[];
+  assuranceReady: boolean;
+  coreAssurance: { readyAttributes: number; attributes: number; rule: string; byAttribute: { attribute: number; title: string; assurance: string; assuranceLabel: string; reasons: string[] }[] };
+  sectionA: { complete: boolean; missing: string[] };
 };
 
-type CoreFigure = { resultCode: string; label: string; unit: string; resultId: string | null; value: number | null; computable: boolean; note: string | null; basis?: string | null; restated?: RestatedCell | null };
-type CoreAttr = { attribute: number; title: string; figures: CoreFigure[]; checks?: string[]; status: "COMPLETE" | "PARTIAL" | "CANNOT_BE_COMPUTED" };
+type Assurance = "CANNOT_BE_COMPUTED" | "ASSURED" | "ASSESSED" | "EXCEPTION" | "PERIOD_OPEN" | "EVIDENCE_MISSING" | "READY_FOR_ASSURANCE" | "NOT_READY";
+/** Section A items 1 to 19, 23 and 24 (GET /brsr profile). */
+type SectionA = {
+  items: { no: number; label: string; value: string | null; source: string }[];
+  activities: { mainActivity: string; businessActivity: string; turnoverPct: number }[];
+  products: { name: string; nicCode: string; turnoverPct: number }[];
+  locations: { national: { plants: number; offices: number }; international: { plants: number; offices: number }; states: string[] };
+  markets: { statesServed: number | null; countriesServed: number | null; exportSharePct: number | null; customerTypes: string | null };
+  related: { name: string; relationLabel: string; sharesHeldPct: number | null; joinsBrInitiatives: boolean }[];
+  csr: { applicable: boolean | null; turnoverInr: number | null; netWorthInr: number | null };
+  missing: string[];
+  complete: boolean;
+};
+
+type CoreFigure = {
+  resultCode: string; label: string; unit: string; resultId: string | null; value: number | null; computable: boolean; note: string | null;
+  basis?: string | null; restated?: RestatedCell | null;
+  assurance: Assurance; assuranceLabel: string; assuranceWhy: string; evidence: { records: number; documented: number; documents: number };
+  signoff?: { decision: string; note: string | null; value: number; by: string | null; at: string; current: boolean };
+};
+type CoreAttr = {
+  attribute: number; title: string; figures: CoreFigure[]; checks?: string[]; status: "COMPLETE" | "PARTIAL" | "CANNOT_BE_COMPUTED";
+  assurance: Assurance; assuranceLabel: string; assuranceReady: boolean; assuranceReasons: string[];
+};
 type Brsr = FrameworkView & {
-  sections: Record<string, DisclosureRow[]>; core: { fy: string; runId: string | null; attributes: CoreAttr[] }; fyLocked: boolean;
+  sections: Record<string, DisclosureRow[]>; fyLocked: boolean; profile: SectionA;
+  core: { fy: string; runId: string | null; attributes: CoreAttr[]; assurance: { assuranceReady: boolean; readyAttributes: number; attributes: number; rule: string } };
   /** Section B's policy and management process matrix, from the policy register (WS6). */
   policyMatrix?: PolicyMatrix;
 };
@@ -61,6 +87,16 @@ function FilingReadiness({ r }: { r: Readiness }) {
           : <Badge className="border-amber-300 bg-amber-50 text-amber-900" data-testid="readiness-state">{open} to resolve</Badge>}
       </summary>
       <div className="mt-3 space-y-3 text-sm">
+        <p className="flex flex-wrap items-center gap-2 text-slate-700" data-testid="assurance-ready" data-ready={r.assuranceReady}>
+          <span className="font-medium">BRSR Core:</span>
+          {r.assuranceReady
+            ? <Badge className="border-emerald-200 bg-emerald-50 text-emerald-800">Ready for assurance</Badge>
+            : <Badge className="border-amber-300 bg-amber-50 text-amber-900">{r.coreAssurance.readyAttributes} of {r.coreAssurance.attributes} attributes ready for assurance</Badge>}
+          <span className="text-xs text-slate-500">{r.coreAssurance.rule}</span>
+        </p>
+        {!r.sectionA.complete && (
+          <p className="text-slate-600" data-testid="section-a-missing">Section A, not given yet: {r.sectionA.missing.join("; ")}. Fill them in <Link href="/settings" className="text-primary-700 underline underline-offset-2">Settings</Link>.</p>
+        )}
         <p className="measure text-slate-600">
           {r.official
             ? `XBRL exports for ${r.fy} use the SEBI BRSR taxonomy set below.`
@@ -248,10 +284,11 @@ function BrsrWorkspace() {
               </div>
 
               <TabsContent value="core" className="mt-4">
-                <CorePanel attrs={d.core.attributes} fy={d.core.fy} />
+                <CorePanel attrs={d.core.attributes} fy={d.core.fy} rule={d.core.assurance.rule} />
               </TabsContent>
               <TabsContent value="A" className="mt-4" data-testid="section-A">
                 <p className="mb-3 text-sm text-slate-600">Section A — General disclosures</p>
+                <SectionAPanel a={d.profile} />
                 {renderRows(filterRows(d.sections.A), d)}
               </TabsContent>
               <TabsContent value="B" className="mt-4" data-testid="section-B">
@@ -302,11 +339,90 @@ const CORE_TONE: Record<string, string> = {
   CANNOT_BE_COMPUTED: "border-slate-200 bg-slate-100 text-slate-600",
 };
 
-function CorePanel({ attrs, fy }: { attrs: CoreAttr[]; fy: string }) {
+const ASSURANCE_TONE: Record<Assurance, string> = {
+  ASSURED: "border-emerald-300 bg-emerald-100 text-emerald-900",
+  ASSESSED: "border-emerald-300 bg-emerald-100 text-emerald-900",
+  READY_FOR_ASSURANCE: "border-emerald-200 bg-emerald-50 text-emerald-800",
+  EXCEPTION: "border-rose-200 bg-rose-50 text-rose-800",
+  EVIDENCE_MISSING: "border-amber-300 bg-amber-50 text-amber-900",
+  PERIOD_OPEN: "border-slate-200 bg-slate-50 text-slate-700",
+  NOT_READY: "border-amber-300 bg-amber-50 text-amber-900",
+  CANNOT_BE_COMPUTED: "border-slate-200 bg-slate-100 text-slate-600",
+};
+
+function AssuranceBadge({ status, label, why, testId }: { status: Assurance; label: string; why: string; testId: string }) {
+  return (
+    <Badge className={ASSURANCE_TONE[status]} title={why} data-testid={testId} data-assurance={status}>{label}</Badge>
+  );
+}
+
+function SectionAPanel({ a }: { a: SectionA }) {
+  const cell = "border-b border-slate-100 px-2 py-1.5 align-top";
+  return (
+    <Card className="mb-4" data-testid="section-a-details">
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base">I–VI. Details of the listed entity</CardTitle>
+        <CardDescription>
+          Items 1 to 19, 23 and 24. The name, CIN, plants and offices, turnover and assurance come from the portal; the rest is kept in Settings.
+          {!a.complete && <> Not given yet: {a.missing.join("; ")}.</>}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4 text-sm">
+        <dl className="grid gap-x-6 gap-y-1.5 sm:grid-cols-[minmax(0,18rem)_1fr]">
+          {a.items.map((i) => (
+            <div key={`${i.no}-${i.label}`} className="contents">
+              <dt className="text-slate-500">{i.no}. {i.label}</dt>
+              <dd className={i.value ? "text-slate-900" : "italic text-slate-500"} data-testid={`section-a-item-${i.no}`}>{i.value ?? "Not given yet"}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <table className="w-full text-left text-xs" data-testid="section-a-products">
+            <caption className="mb-1 text-left text-xs font-medium text-slate-600">17. Products and services (NIC code, % of turnover)</caption>
+            <tbody>
+              {a.products.length ? a.products.map((x) => (
+                <tr key={x.name}><td className={cell}>{x.name}</td><td className={cell}>{x.nicCode}</td><td className={`${cell} text-right tabular-nums`}>{x.turnoverPct}%</td></tr>
+              )) : <tr><td className={`${cell} italic text-slate-500`}>Not given yet</td></tr>}
+            </tbody>
+          </table>
+          <table className="w-full text-left text-xs" data-testid="section-a-locations">
+            <caption className="mb-1 text-left text-xs font-medium text-slate-600">18. Number of locations (plants, offices)</caption>
+            <tbody>
+              <tr><td className={cell}>National</td><td className={`${cell} tabular-nums`}>{a.locations.national.plants} plants</td><td className={`${cell} tabular-nums`}>{a.locations.national.offices} offices</td></tr>
+              <tr><td className={cell}>International</td><td className={`${cell} tabular-nums`}>{a.locations.international.plants} plants</td><td className={`${cell} tabular-nums`}>{a.locations.international.offices} offices</td></tr>
+              <tr><td className={cell}>19. Markets served</td><td className={cell} colSpan={2}>
+                {a.markets.statesServed ?? "–"} states, {a.markets.countriesServed ?? "–"} countries; exports {a.markets.exportSharePct ?? "–"}% of turnover
+              </td></tr>
+            </tbody>
+          </table>
+          <table className="w-full text-left text-xs" data-testid="section-a-related">
+            <caption className="mb-1 text-left text-xs font-medium text-slate-600">23. Holding, subsidiary and associate companies</caption>
+            <tbody>
+              {a.related.length ? a.related.map((r) => (
+                <tr key={r.name}><td className={cell}>{r.name}</td><td className={cell}>{r.relationLabel}</td><td className={`${cell} text-right tabular-nums`}>{r.sharesHeldPct ?? "–"}%</td></tr>
+              )) : <tr><td className={`${cell} italic text-slate-500`}>None given</td></tr>}
+            </tbody>
+          </table>
+          <table className="w-full text-left text-xs" data-testid="section-a-csr">
+            <caption className="mb-1 text-left text-xs font-medium text-slate-600">24. CSR details</caption>
+            <tbody>
+              <tr><td className={cell}>CSR applicable (section 135)</td><td className={cell}>{a.csr.applicable === null ? "Not given yet" : a.csr.applicable ? "Yes" : "No"}</td></tr>
+              <tr><td className={cell}>Turnover</td><td className={`${cell} tabular-nums`}>{a.csr.turnoverInr === null ? "Cannot be computed" : fmtInrCompact(a.csr.turnoverInr)}</td></tr>
+              <tr><td className={cell}>Net worth</td><td className={`${cell} tabular-nums`}>{a.csr.netWorthInr === null ? "Not given yet" : fmtInrCompact(a.csr.netWorthInr)}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function CorePanel({ attrs, fy, rule }: { attrs: CoreAttr[]; fy: string; rule: string }) {
   return (
     <div className="space-y-3">
       <p className="text-sm text-slate-600">
-        BRSR Core — the nine assurance attributes for {fy}. Each figure is a value with its lineage, or an explicit “Cannot be computed” with the reason.
+        BRSR Core — the nine assurance attributes for {fy}. Each figure is a value with its lineage, or an explicit “Cannot be computed” with the reason,
+        with its assurance status and the documents behind it. <span className="text-slate-500">{rule}</span>
       </p>
       <div className="grid gap-4 lg:grid-cols-2" data-testid="core-panel">
         {attrs.map((a) => (
@@ -316,6 +432,7 @@ function CorePanel({ attrs, fy }: { attrs: CoreAttr[]; fy: string }) {
                 <Badge className="border-emerald-300 bg-emerald-100 text-emerald-900">Attribute {a.attribute}</Badge>
                 <CardTitle className="text-sm">{a.title}</CardTitle>
                 <Badge className={CORE_TONE[a.status]}>{a.status === "COMPLETE" ? "Complete" : a.status === "PARTIAL" ? (a.checks?.length && a.figures.every((f) => f.computable) ? "Needs attention" : "Partly computable") : "Cannot be computed"}</Badge>
+                <AssuranceBadge status={a.assurance} label={a.assuranceLabel} why={a.assuranceReasons.join(" ") || a.assuranceLabel} testId={`core-assurance-${a.attribute}`} />
               </div>
             </CardHeader>
             <CardContent>
@@ -330,6 +447,12 @@ function CorePanel({ attrs, fy }: { attrs: CoreAttr[]; fy: string }) {
                       <RestatedMark cell={f.restated} />
                       {!f.computable && f.note && <span className="block max-w-xs text-xs text-slate-500" data-testid="cannot-be-computed-note">{f.note}</span>}
                       {f.computable && f.basis && <span className="block max-w-xs text-xs text-slate-500" data-testid="core-ppp-basis">{f.basis}</span>}
+                      <span className="mt-1 flex flex-wrap items-center justify-end gap-1.5 text-xs text-slate-500">
+                        <AssuranceBadge status={f.assurance} label={f.assuranceLabel} why={f.assuranceWhy} testId="core-figure-assurance" />
+                        {f.evidence.records > 0 && (
+                          <span data-testid="core-figure-evidence" title={f.assuranceWhy}>{f.evidence.documented} of {f.evidence.records} entries documented · {f.evidence.documents} {f.evidence.documents === 1 ? "document" : "documents"}</span>
+                        )}
+                      </span>
                     </span>
                   </li>
                 ))}

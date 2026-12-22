@@ -33,6 +33,7 @@ type Target = {
   objectiveCode: string; objectiveName: string; missionCode: string; metricCode: string; metricLabel: string; unit: string; direction: string;
   baselineYear: string; baselineValue: number; targetYear: string; targetValue: number; glideFy: string; glideValue: number;
   expectedPct: number; progressPct: number | null; status: "GREEN" | "AMBER" | "RED" | "NOT_TRACKED"; statusLabel: string;
+  targetStatus?: string; statusRule?: string;
 } | null;
 type Intensity = { key: "REV" | "PPP" | "PIECE"; label: string; short: string; current: Fig; prior: Fig; yoyPct: number | null;
   factor?: { value: number; unit: string; citation: string; setCode: string; setVersion: number } | null };
@@ -76,7 +77,12 @@ export function StatusPill({ target }: { target: Target }) {
   const tone = { GREEN: "border-emerald-300 bg-emerald-50 text-emerald-800", AMBER: "border-amber-300 bg-amber-50 text-amber-900",
     RED: "border-rose-300 bg-rose-50 text-rose-800", NOT_TRACKED: "border-slate-300 bg-slate-50 text-slate-700" }[target.status];
   const Icon = { GREEN: CheckCircle2, AMBER: AlertTriangle, RED: XCircle, NOT_TRACKED: MinusCircle }[target.status];
-  return <Badge className={tone} data-status={target.status}><Icon className="h-3 w-3" aria-hidden />{target.statusLabel}</Badge>;
+  return (
+    <span title={target.statusRule} aria-label={target.statusRule ? `${target.statusLabel}. ${target.statusRule}` : target.statusLabel}
+          className="inline-flex cursor-help" data-testid="target-status" data-target-status={target.targetStatus}>
+      <Badge className={tone} data-status={target.status}><Icon className="h-3 w-3" aria-hidden />{target.statusLabel}</Badge>
+    </span>
+  );
 }
 
 function TargetLine({ t }: { t: Target }) {

@@ -19,7 +19,8 @@ import { RequirePerm } from "@/components/esg/esg-provider";
 import { DataState, EmptyState, LineageValue, Section, Spinner } from "@/components/esg/ui";
 import { esgApi, useEsg } from "@/lib/esg/api";
 import { fmtDate, fmtNum, fmtTick, fmtValue } from "@/lib/esg/format";
-import { BASIS_LABEL, type ObjectiveSummary, ProgressLine, RagBadge } from "@/components/esg/missions";
+import { BASIS_LABEL, type ObjectiveSummary, ProgressLine, StatusBadge } from "@/components/esg/missions";
+import { ObjectiveDialog } from "../objective-dialog";
 
 type Benefit = {
   benefitId: string;
@@ -50,6 +51,8 @@ type ObjectiveOut = ObjectiveSummary & {
   rejected: Benefit[];
   hiddenOutOfScope: number;
   canValidate: boolean;
+  canEdit: boolean;
+  completeFys: string[];
 };
 
 const chartConfig = {
@@ -81,6 +84,7 @@ export default function ObjectivePage({ params }: { params: Promise<{ objectiveI
 function ObjectiveInner({ id }: { id: string }) {
   const st = useEsg<ObjectiveOut>(`/missions/objectives/${id}`);
   const [validating, setValidating] = useState<Benefit | null>(null);
+  const [editing, setEditing] = useState(false);
   const title = st.data ? `${st.data.code} · ${st.data.name}` : "Objective";
   return (
     <div className="space-y-6">
@@ -88,8 +92,20 @@ function ObjectiveInner({ id }: { id: string }) {
         title={title}
         description={st.data?.mission ? `Mission ${st.data.mission.code} — ${st.data.mission.name}` : undefined}
         breadcrumbs={[{ label: "Missions and reductions", href: "/missions" }, { label: st.data?.code ?? "Objective" }]}
-        action={st.data ? <RagBadge rag={st.data.rag} /> : undefined}
+        action={st.data ? (
+          <div className="flex items-center gap-2">
+            <StatusBadge status={st.data.status} rule={st.data.statusRule} />
+            {st.data.canEdit && st.data.metricCode && (
+              <Button variant="outline" size="sm" onClick={() => setEditing(true)} data-testid="edit-objective">Change</Button>
+            )}
+          </div>
+        ) : undefined}
       />
+      {st.data?.canEdit && (
+        <ObjectiveDialog open={editing} onOpenChange={setEditing} completeFys={st.data.completeFys} onSaved={st.reload}
+                         initial={{ id: st.data.id, name: st.data.name, metricCode: st.data.metricCode, baselineYear: st.data.baselineYear,
+                                    targetYear: st.data.targetYear, targetValue: st.data.targetValue, ownerName: st.data.ownerName, unit: st.data.unit }} />
+      )}
       <DataState state={st} rows={6}>
         {(d) => (
           <>

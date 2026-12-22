@@ -25,6 +25,7 @@ import { EsgApiError, esgApi, useEsg } from "@/lib/esg/api";
 import { fmtDateTime, groupIn } from "@/lib/esg/format";
 import { LOCALES } from "@/lib/esg/i18n";
 import { defineMessages, useMessages } from "@/lib/esg/messages";
+import { type BrsrProfile, BrsrProfileCard } from "./brsr-profile";
 
 type Display = { tile: number; intensity: number; ltifr: number; percent: number; count: number; currency: number };
 type Settings = {
@@ -33,6 +34,7 @@ type Settings = {
   xbrlMap?: XbrlMap | null;
   assessorDownloads: boolean;
   ai?: AiSetup;
+  brsrProfile: BrsrProfile;
 };
 /** What the server says of the AI set-up. The key itself never reaches the browser: only whether it is set and its last four characters. */
 type AiSetup = {
@@ -112,6 +114,7 @@ function SettingsView() {
       <Tabs defaultValue="company">
         <TabsList className="flex-wrap">
           <TabsTrigger value="company" data-testid="tab-company">{t("tabCompany")}</TabsTrigger>
+          <TabsTrigger value="brsr" data-testid="tab-brsr">BRSR Section A</TabsTrigger>
           <TabsTrigger value="sites" data-testid="tab-sites">{t("tabSites")}</TabsTrigger>
           <TabsTrigger value="features" data-testid="tab-features">{t("tabFeatures")}</TabsTrigger>
           <TabsTrigger value="params" data-testid="tab-params">{t("tabParams")}</TabsTrigger>
@@ -119,6 +122,7 @@ function SettingsView() {
           <TabsTrigger value="jobs" data-testid="tab-jobs">{t("tabJobs")}</TabsTrigger>
         </TabsList>
         <TabsContent value="company" className="space-y-5"><CompanyTab t={t} /></TabsContent>
+        <TabsContent value="brsr"><BrsrTab /></TabsContent>
         <TabsContent value="sites"><SitesTab t={t} /></TabsContent>
         <TabsContent value="features"><FeaturesTab t={t} /></TabsContent>
         <TabsContent value="params"><ParamsTab t={t} /></TabsContent>
@@ -274,6 +278,15 @@ function CompanyTab({ t }: { t: T }) {
           </Button>
         </>
       )}
+    </DataState>
+  );
+}
+
+function BrsrTab() {
+  const st = useEsg<Settings>("/settings");
+  return (
+    <DataState state={st} rows={4}>
+      {(d) => <BrsrProfileCard initial={d.brsrProfile} onSaved={st.reload} />}
     </DataState>
   );
 }

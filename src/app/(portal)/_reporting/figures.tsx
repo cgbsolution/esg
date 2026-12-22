@@ -18,7 +18,7 @@ import { RestatedMark, type Restated } from "@/components/esg/restated";
 import { esgApi } from "@/lib/esg/api";
 import { fmtDateTime } from "@/lib/esg/format";
 
-export type FyCell = { resultId: string; value: number | null; unit: string; computable: boolean; note: string | null; sources: string[] } | null;
+export type FyCell = { resultId: string; value: number | null; unit: string; computable: boolean; note: string | null; sources: string[]; detail?: string } | null;
 export type NarrCell = { text: string | null; status: string; aiAssisted: boolean; narrativeId: string | null };
 export type Figure =
   | { resultCode: string; label: string; kind: "METRIC"; coverage: string; byFy: Record<string, FyCell> }
@@ -94,6 +94,7 @@ export function FiguresTable({ figures, fys, restated }: { figures: Figure[]; fy
                     <span>{f.label}</span>
                     {f.coverage === "PARTIAL" && <Badge className="border-amber-200 bg-amber-50 text-amber-900">Partial</Badge>}
                   </div>
+                  {cur?.detail && <div className="mt-0.5 text-xs text-slate-500" data-testid="figure-detail">{cur.detail} ({latest})</div>}
                 </TableCell>
                 {fys.map((fy) => {
                   const c = f.byFy[fy];

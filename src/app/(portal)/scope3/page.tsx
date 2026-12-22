@@ -72,7 +72,7 @@ function Scope3Categories() {
     <div className="space-y-6">
       <PageHeader
         title="Scope 3 emissions"
-        description="Eight upstream and downstream categories, each with its calculation method, a data-quality score and the method disclosure text. Supplier-specific totals from the supplier portal replace spend-based estimates."
+        description="The upstream and downstream categories calculated, each with its calculation method, a data-quality score and the method disclosure text. Supplier-specific totals from the supplier portal replace spend-based estimates."
         breadcrumbs={[{ label: "Scope 3" }]}
       />
       <DataState state={fys} rows={6} empty={(l) => l.length === 0}>

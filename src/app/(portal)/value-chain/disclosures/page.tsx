@@ -1,12 +1,14 @@
 "use client";
 
-// F10 — value-chain BRSR disclosures (BRSR Core, partners ≥ 2% of purchases /
-// sales) and the green-credit section for the top ten partners.
+// F10 — value-chain BRSR disclosures (BRSR Core: the partners of 2% or more of purchases / sales, or the largest partners up to
+// 75% of them, as SEBI allows) and the green-credit section for the top ten partners.
 
+import { useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, Leaf } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RequirePerm } from "@/components/esg/esg-provider";
 import { DataState, EmptyState, LineageValue, Section } from "@/components/esg/ui";
@@ -17,9 +19,12 @@ import { count, fmtInrCompact } from "@/lib/esg/format";
 import { CountCard, QuestionnaireBadge } from "../parts";
 
 type Metric = { code: string; label: string; unit: string; value: number | null; basis?: string; computable: boolean; note?: string };
+type Selection = "TWO_PCT" | "TOP_75";
 type Block = {
   side: string; basis: string; partnersTotal: number; partnersTwoPct: number; respondents: number; totalValueInr: number; twoPctValueInr: number;
   twoPctSharePct: number | null; metrics: Metric[]; contradictions: number;
+  selection: Selection; selectionLabel: string; partnersSelected: number; selectedValueInr: number; selectedSharePct: number | null;
+  selections: Record<Selection, { label: string; partners: number; sharePct: number | null }>;
   partners: { id: string; code: string; name: string; rank: number; sharePct: number; responded: boolean; status: string; contradiction: boolean }[];
 };
 type Brsr = {
@@ -37,20 +42,25 @@ export default function DisclosuresPage() {
 
 function Disclosures() {
   const { fy } = usePeriod();
-  const st = useEsg<Brsr>(fy ? `/value-chain/brsr?fy=${encodeURIComponent(fy)}` : null);
+  const [selection, setSelection] = useState<Selection>("TWO_PCT");
+  const st = useEsg<Brsr>(fy ? `/value-chain/brsr?fy=${encodeURIComponent(fy)}&selection=${selection}` : null);
   return (
     <div className="space-y-6">
       <PageHeader
         title="Value-chain disclosures"
-        description="BRSR Core value-chain disclosures for partners at 2% or more of purchases or sales, built from their questionnaire responses, with the green-credit section for the top ten partners."
+        description="BRSR Core value-chain disclosures, built from the partners' questionnaire responses: for the partners of 2% or more of purchases or sales, or for the largest partners up to 75% of them. The green-credit section covers the top ten partners."
         breadcrumbs={[{ label: "Value-chain partners", href: "/value-chain" }, { label: "Value-chain disclosures" }]}
       />
+      <RadioGroup value={selection} onValueChange={(v) => setSelection(v as Selection)} className="flex flex-wrap gap-6 text-sm" aria-label="Partners to report" data-testid="vc-selection">
+        <label className="flex items-center gap-2"><RadioGroupItem value="TWO_PCT" data-testid="vc-selection-two" /> Partners of 2% or more</label>
+        <label className="flex items-center gap-2"><RadioGroupItem value="TOP_75" data-testid="vc-selection-75" /> Largest partners up to 75% of the value</label>
+      </RadioGroup>
       {st.data && <YearsWithData years={st.data.fys} what="value-chain partners" />}
       <DataState state={st} rows={8}>
         {(d) => (
           <>
-            <SideBlock title="Upstream — suppliers ≥ 2% of purchases" b={d.upstream} fy={d.fy} code={d.disclosureCode} />
-            <SideBlock title="Downstream — customers ≥ 2% of sales" b={d.downstream} fy={d.fy} code={d.disclosureCode} />
+            <SideBlock title={selection === "TOP_75" ? "Upstream — the largest suppliers up to 75% of purchases" : "Upstream — suppliers ≥ 2% of purchases"} b={d.upstream} fy={d.fy} code={d.disclosureCode} />
+            <SideBlock title={selection === "TOP_75" ? "Downstream — the largest customers up to 75% of sales" : "Downstream — customers ≥ 2% of sales"} b={d.downstream} fy={d.fy} code={d.disclosureCode} />
             <Section title="Green credits — top 10 value-chain partners" description={d.greenCredit.note}
               action={<Badge className="border-emerald-200 bg-emerald-50 text-emerald-800">{d.greenCredit.reported} of {d.greenCredit.total} reported</Badge>}>
               {d.greenCredit.partners.length === 0 ? <EmptyState title="No top-10 partners for this year" /> : (
@@ -81,7 +91,7 @@ function Disclosures() {
 }
 
 function SideBlock({ title, b, fy, code }: { title: string; b: Block; fy: string | null; code: string }) {
-  if (b.partnersTotal === 0 || b.partnersTwoPct === 0) {
+  if (b.partnersTotal === 0 || b.partnersSelected === 0) {
     return (
       <Section title={title} description={`BRSR ${code} · ${fy ?? ""}`}>
         <EmptyState title={b.partnersTotal === 0 ? `No ${b.side === "UPSTREAM" ? "suppliers" : "customers"} recorded for this year` : `No partner at 2% or more of ${b.basis}`}
@@ -90,11 +100,11 @@ function SideBlock({ title, b, fy, code }: { title: string; b: Block; fy: string
     );
   }
   return (
-    <Section title={title} description={`BRSR ${code} · ${fy ?? ""} · ${count(b.partnersTwoPct, "partner")} covering ${b.twoPctSharePct ?? "—"}% of ${b.basis} (${fmtInrCompact(b.twoPctValueInr)})`}>
-      <div className="space-y-5" data-testid={`vc-block-${b.side.toLowerCase()}`}>
+    <Section title={title} description={`BRSR ${code} · ${fy ?? ""} · ${count(b.partnersSelected, "partner")} covering ${b.selectedSharePct ?? "—"}% of ${b.basis} (${fmtInrCompact(b.selectedValueInr)}). The other choice: ${b.selections[b.selection === "TOP_75" ? "TWO_PCT" : "TOP_75"].partners} partners, ${b.selections[b.selection === "TOP_75" ? "TWO_PCT" : "TOP_75"].sharePct ?? "—"}%.`}>
+      <div className="space-y-5" data-testid={`vc-block-${b.side.toLowerCase()}`} data-selection={b.selection}>
         <div className="grid gap-4 sm:grid-cols-3">
-          <CountCard label={`Partners ≥ 2% of ${b.basis}`} value={b.partnersTwoPct} unit="partners" sub={`of ${count(b.partnersTotal, "partner")}`} />
-          <CountCard label="Responded" value={b.respondents} unit={`of ${b.partnersTwoPct}`} />
+          <CountCard label={b.selection === "TOP_75" ? `Largest partners up to 75% of ${b.basis}` : `Partners ≥ 2% of ${b.basis}`} value={b.partnersSelected} unit="partners" sub={`of ${count(b.partnersTotal, "partner")}`} />
+          <CountCard label="Responded" value={b.respondents} unit={`of ${b.partnersSelected}`} />
           <CountCard label="Audit contradictions" value={b.contradictions} unit="answers" tone={b.contradictions ? "bad" : "good"} sub={b.contradictions ? "Excluded from conformance counts" : "None"} />
         </div>
         <Table data-testid="vc-metrics">
