@@ -31,7 +31,7 @@ export type LibFactor = {
   kind: string; co2ePerUnit: number | null; gases: Record<string, number>; facilityTco2e: number | null; sharePct: number | null; co2eAr5: number | null; co2eAr6: number | null;
   gwpNote: string | null; validFrom: string; validTo: string | null; publishedDate: string | null; citation: string; citationUrl: string | null; licenceNote: string | null;
   verified: boolean; status: string; partnerId: string | null; partnerName: string | null; partnerCode: string | null; plantId: string | null; siteName: string | null;
-  maker: string | null; makerId: string | null; checker: string | null; submittedAt: string | null; decidedAt: string | null; decisionNote: string | null;
+  maker: string | null; makerId: string | null; checker: string | null; submittedAt: string | null; decidedAt: string | null; decisionNote: string | null; recalcRunId?: string | null;
   impact: Impact | null; supersedesId: string | null; needsSourceCheck: boolean; usedByScope3: boolean;
 };
 export type LibMeta = {

@@ -158,7 +158,8 @@ function FactorDetail() {
             {imp && (
               <Card data-testid="factor-impact-card">
                 <CardHeader className="pb-2"><CardTitle className="text-base">Impact</CardTitle><CardDescription>{impact ? "Worked out now, against the current data." : "Worked out when it was last sent or decided."} Nothing changes in a final run until a restatement run is made.</CardDescription></CardHeader>
-                <CardContent><ImpactView impact={imp} /></CardContent>
+                <CardContent className="space-y-2"><ImpactView impact={imp} />
+                  {f.recalcRunId && <p className="text-xs text-slate-600" data-testid="factor-recalc-run">When it was decided, a recalculation run was made for the years it touches (run {f.recalcRunId.slice(0, 8)}, listed on Calculations; not reported). Reported figures change with a restatement.</p>}</CardContent>
               </Card>
             )}
 

@@ -29,8 +29,8 @@ import { usePeriod } from "@/lib/esg/period";
 import { count, fmtDateTime, groupIn, shortHash } from "@/lib/esg/format";
 
 type Run = { id: string; kind: string; createdAt: string; createdBy: string | null; inputsHash: string; outputsHash: string; recordCount: number; resultCount: number; title: string | null; reason: string | null; engineVersion: number | null; fys: string[] | null };
-const KIND_LABEL: Record<string, string> = { FINAL: "Final", RESTATEMENT: "Restatement", PREVIEW: "Preview", DRAFT: "Draft" };
-type Result = { id: string; code: string; label: string; group: string; fy: string; plantId: string | null; siteName: string | null; value: number | null; unit: string; computable: boolean; note: string | null; inputCount: number };
+const KIND_LABEL: Record<string, string> = { FINAL: "Final", RESTATEMENT: "Restatement", PREVIEW: "Preview", DRAFT: "Draft", RECALC: "Recalculation, not reported" };
+type Result = { id: string; code: string; label: string; group: string; fy: string; plantId: string | null; siteName: string | null; value: number | null; unit: string; computable: boolean; note: string | null; inputCount: number; sources?: string[] };
 type Verify = { runId: string; stored: { inputsHash: string; outputsHash: string }; recomputed: { inputsHash: string; outputsHash: string }; inputsMatch: boolean; outputsMatch: boolean; reproducible: boolean; note: string | null };
 
 /** Per-category Scope 3 method shares and DQI are shown on the Scope 3 page; the totals stay here. */
@@ -189,7 +189,8 @@ function Calculations() {
                         <TableBody>
                           {items.map((i) => (
                             <TableRow key={i.id} data-testid={`calc-result-${i.code}`}>
-                              <TableCell className="text-sm text-slate-700" title={i.code}>{i.label}</TableCell>
+                              <TableCell className="text-sm text-slate-700" title={i.code}>{i.label}
+                                {i.sources && i.sources.length > 0 && <span className="block text-[11px] leading-snug text-slate-500" data-testid="calc-result-sources">Factors: {i.sources.join("; ")}</span>}</TableCell>
                               <TableCell className="text-right"><LineageValue resultId={i.id} value={i.value} unit={i.unit} computable={i.computable} note={i.note} /></TableCell>
                             </TableRow>
                           ))}
