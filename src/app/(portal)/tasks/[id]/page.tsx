@@ -85,6 +85,14 @@ function TaskEntry() {
         <TError error={st.error} onRetry={st.reload} i18n={i18n} />
       ) : !d ? null : done ? (
         <SubmittedState d={d} res={done} i18n={i18n} />
+      ) : d.task.href ? (
+        <Alert size="lg" data-testid="safety-task">
+          <AlertTitle>Filed with the month&apos;s safety return</AlertTitle>
+          <AlertDescription>
+            {d.task.siteCode}&apos;s safety figures for {d.task.periodLabel} come from {d.task.safety?.label.toLowerCase() ?? "the Safety page"}: the hours and the people trained are entered there, the injuries are counted from the incident register, and every figure goes for review together.
+            <span className="mt-2 block"><Button asChild size="sm"><Link href={d.task.href} data-testid="safety-task-link">Open the safety return</Link></Button></span>
+          </AlertDescription>
+        </Alert>
       ) : d.canEdit ? (
         <EntryForm d={d} i18n={i18n} aiOn={me.aiEnabled && d.aiEnabled} builtIn={me.aiProvider === "mock"} onReload={st.reload} onDone={setDone} />
       ) : (

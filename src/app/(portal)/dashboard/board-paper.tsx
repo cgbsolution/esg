@@ -25,7 +25,14 @@ import { fmtDateTime, fmtPct, fmtShare, fmtTick, fmtValue, groupTrim, shortHash 
 import { cn } from "@/lib/utils";
 
 // ── types ────────────────────────────────────────────────────────────────────
-export type Fig = {
+export type Src = { origin: string; label: string; n: number };
+/** "180 records: 120 from SafeOps360, 60 from the monthly safety return". */
+function sourcesText(records: number, sources: Src[] | undefined, fromSafeOps: number): string {
+  if (!sources) return `${fromSafeOps} of ${records} records from SafeOps360`;
+  const parts = sources.filter((x) => x.n > 0).map((x) => `${x.n} from ${x.label}`);
+  return `${records} record${records === 1 ? "" : "s"}${parts.length ? `: ${parts.join(", ")}` : ""}`;
+}
+type Fig = {
   value: number | null; unit: string; fy: string; resultId: string | null; resultCode: string | null; runId: string; runHash: string | null;
   computable: boolean; note: string | null; derived?: boolean; formula?: string;
 } | null;
@@ -50,8 +57,8 @@ type Tile = {
   bySource?: { key: string; label: string; kl: number; sharePct: number | null }[]; sourceNote?: string;
   waterStress?: { flag: boolean; sitesFlagged: number; sitesAssessed: number; withdrawalKl: number; sharePct: number | null; basis: string };
   recovered?: Fig; disposed?: Fig; recoveredPct?: number | null; notSplit?: number | null;
-  feed?: { linked: boolean; records: number; fromSafeOps: number; lastSyncAt: string | null; lastSyncStatus: string | null;
-    yearToDate: { fy: string; figure: Fig; records: number; fromSafeOps: number } | null };
+  feed?: { linked: boolean; records: number; fromSafeOps: number; sources?: Src[]; lastSyncAt: string | null; lastSyncStatus: string | null;
+    yearToDate: { fy: string; figure: Fig; records: number; fromSafeOps: number; sources?: Src[] } | null };
   byGroup?: { group: string; label: string; pct: number | null }[];
 };
 type Narrative = {
@@ -448,10 +455,10 @@ function MoreTiles({ tiles }: { tiles: Tile[] }) {
         <MiniTile t={lt}>
           {lt.feed && (
             <p className="mt-1.5 text-[11.5px] text-slate-500" data-testid="ltifr-feed">
-              {lt.feed.fromSafeOps} of {lt.feed.records} records from SafeOps360
-              {lt.feed.lastSyncAt ? ` · last sync ${fmtDateTime(lt.feed.lastSyncAt)} (${lt.feed.lastSyncStatus?.toLowerCase()})` : lt.feed.linked ? "" : " · SafeOps360 not linked"}
+              {sourcesText(lt.feed.records, lt.feed.sources, lt.feed.fromSafeOps)}
+              {lt.feed.lastSyncAt ? ` · last sync ${fmtDateTime(lt.feed.lastSyncAt)} (${lt.feed.lastSyncStatus?.toLowerCase()})` : lt.feed.linked || !lt.feed.fromSafeOps ? "" : " · SafeOps360 not linked"}
               {lt.feed.yearToDate && (
-                <span className="block">{lt.feed.yearToDate.fy} so far: {lt.feed.yearToDate.figure?.value != null ? fmtValue(lt.feed.yearToDate.figure.value, lt.feed.yearToDate.figure.unit, true, "LTIFR") : "not yet computable"} · {lt.feed.yearToDate.fromSafeOps} of {lt.feed.yearToDate.records} records from SafeOps360</span>
+                <span className="block">{lt.feed.yearToDate.fy} so far: {lt.feed.yearToDate.figure?.value != null ? fmtValue(lt.feed.yearToDate.figure.value, lt.feed.yearToDate.figure.unit, true, "LTIFR") : "not yet computable"} · {sourcesText(lt.feed.yearToDate.records, lt.feed.yearToDate.sources, lt.feed.yearToDate.fromSafeOps)}</span>
               )}
             </p>
           )}

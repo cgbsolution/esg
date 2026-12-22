@@ -186,7 +186,7 @@ function Editor({ d, reload, t }: { d: FormOut; reload: () => void; t: ST }) {
           <ExternalLink />
           <div>
             <AlertDescription>{t("feedNote")}</AlertDescription>
-            <Button asChild variant="outline" size="sm" className="mt-2"><Link href="/safeops360">{t("openFeed")}</Link></Button>
+            <Button asChild variant="outline" size="sm" className="mt-2"><Link href="/safety?tab=ledger">{t("openFeed")}</Link></Button>
           </div>
         </Alert>
       )}

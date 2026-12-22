@@ -41,6 +41,7 @@ export type ReviewItem = TaskItem & {
   ownSubmission: boolean; aiAssisted: boolean; evidenceCount: number;
   lastMonth: number | null; lastYear: number | null; momPct: number | null; yoyPct: number | null;
   flags: Flag[]; worst: Severity | null; origin: string; ocr: boolean; supplier: boolean; connector: boolean; evidence: EvidenceRef; eligibleForBulk: boolean;
+  canReturn?: boolean; fromSafeOps360?: boolean;
 };
 type Queue = { items: ReviewItem[]; issues: PeriodIssue[]; count: number; flagsOn: boolean; reasonCodes: ReasonCode[] };
 type Chip = "all" | "blocked" | "warnings" | "clean" | "ocr" | "supplier" | "connector";
@@ -85,6 +86,7 @@ function ReviewInbox() {
   const selectable = state === "SUBMITTED";
   const chosen = items.filter((i) => sel.has(i.id));
   const allEligible = chosen.length > 0 && chosen.every((i) => i.eligibleForBulk);
+  const feedChosen = chosen.filter((i) => i.canReturn === false).length;  // SafeOps360 figures are corrected there, never returned
   const label = (id: string) => {
     const i = items.find((x) => x.id === id);
     return i ? `${metricName(i, locale)} · ${i.siteCode} · ${monthLabel(i.periodMonth)}` : id;
@@ -275,9 +277,10 @@ function ReviewInbox() {
             <Button variant="success" size="sm" disabled={!allEligible || !!busy} onClick={() => bulk("approve")} data-testid="bulk-approve">
               {busy === "approve" ? <Spinner /> : <CheckCircle2 className="h-4 w-4" />} {m("approveN", { n: sel.size })}
             </Button>
-            <Button variant="outline" size="sm" disabled={!!busy} onClick={() => { setComment(""); setReturnOpen(true); }} data-testid="bulk-return">
+            <Button variant="outline" size="sm" disabled={!!busy || feedChosen > 0} onClick={() => { setComment(""); setReturnOpen(true); }} data-testid="bulk-return">
               <Undo2 className="h-4 w-4" /> {m("returnN", { n: sel.size })}
             </Button>
+            {feedChosen > 0 && <span className="text-xs text-slate-500" data-testid="bulk-feed-hint">{feedChosen} from SafeOps360: correct {feedChosen === 1 ? "it" : "them"} in SafeOps360, they cannot be returned</span>}
             <Button variant="ghost" size="sm" onClick={() => setSel(new Set())}><X className="h-4 w-4" /> {m("clear")}</Button>
             {!allEligible && <span className="text-xs text-slate-500" data-testid="bulk-hint">{m("bulkOnlyClean")}</span>}
           </div>
@@ -313,7 +316,7 @@ type PanelData = ReviewDetailData & {
   task: TaskItem & { lastMonthValue: number | null };
   record: { id: string; value: number; unit: string; normalisedValue: number; normalisedUnit: string; conversionNote: string | null; comment: string | null;
     makerName: string | null; submittedAt: string | null } | null;
-  evidence: EvidenceItem[]; ownSubmission?: boolean;
+  evidence: EvidenceItem[]; ownSubmission?: boolean; canReturn?: boolean; returnNote?: string | null;
 };
 
 function ReviewPanel({ taskId, reasons, onClose, onDone }: { taskId: string | null; reasons: ReasonCode[]; onClose: () => void; onDone: () => void }) {
@@ -351,11 +354,12 @@ function ReviewPanel({ taskId, reasons, onClose, onDone }: { taskId: string | nu
                 <Button variant="success" className="sm:flex-1" disabled={own || !!act.busy} onClick={() => act.approve(d.anomalies)} data-testid="panel-approve">
                   {act.busy === "approve" ? <Spinner /> : <CheckCircle2 className="h-4 w-4" />} {t("approve")}
                 </Button>
-                <Button variant="outline" className="sm:flex-1" disabled={own || !!act.busy} onClick={() => { setComment(""); setReturning(true); }} data-testid="panel-return">
+                {d.canReturn !== false && <Button variant="outline" className="sm:flex-1" disabled={own || !!act.busy} onClick={() => { setComment(""); setReturning(true); }} data-testid="panel-return">
                   <Undo2 className="h-4 w-4" /> {t("returnIt")}
-                </Button>
+                </Button>}
               </div>
             )}
+            {actionable && d.canReturn === false && d.returnNote && <p className="rounded-md border border-sky-200 bg-sky-50 p-2 text-sm text-sky-900" data-testid="feed-no-return">{d.returnNote}</p>}
             {returning && (
               <div className="space-y-2 rounded-md border p-3">
                 <Label htmlFor="panel-comment">{t("returnReason")}</Label>

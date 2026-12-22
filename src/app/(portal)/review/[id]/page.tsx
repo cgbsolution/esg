@@ -40,6 +40,7 @@ type Detail = ReviewDetailData & {
     submittedAt: string | null; version: number; sourceType: string; approvalReason?: string | null; approvalJustification?: string | null;
   } | null;
   evidence: EvidenceItem[]; periodStatus: string; ownSubmission?: boolean;
+  canReturn?: boolean; returnNote?: string | null;  // a SafeOps360 figure is approved or left waiting, never returned
   variance?: { lastMonth: number | null; variancePct: number | null; warning: boolean };
 };
 
@@ -169,11 +170,12 @@ function ReviewDetail() {
                     <Button variant="success" className="sm:flex-1" onClick={() => act.approve(d.anomalies)} disabled={own || !!act.busy} data-testid="approve-btn">
                       {act.busy === "approve" ? <Spinner /> : <CheckCircle2 className="h-4 w-4" />} {t("approve")}
                     </Button>
-                    <Button variant="outline" className="sm:flex-1" onClick={() => { setComment(""); setCommentErr(false); setReturnOpen(true); }} disabled={own || !!act.busy} data-testid="return-btn">
+                    {d.canReturn !== false && <Button variant="outline" className="sm:flex-1" onClick={() => { setComment(""); setCommentErr(false); setReturnOpen(true); }} disabled={own || !!act.busy} data-testid="return-btn">
                       <Undo2 className="h-4 w-4" /> {t("returnIt")}
-                    </Button>
+                    </Button>}
                   </div>
                 )}
+                {actionable && d.canReturn === false && d.returnNote && <p className="rounded-md border border-sky-200 bg-sky-50 p-2 text-sm text-sky-900" data-testid="feed-no-return">{d.returnNote}</p>}
               </CardContent>
             </Card>
             <Card>

@@ -24,6 +24,8 @@ export type TaskItem = {
   metricName: string; metricNameHi: string | null; metricNameKn: string | null; metricNameTa?: string | null; unit: string; category: string;
   evidenceRequired: boolean; sortOrder: number; dueDate: string; overdue?: boolean; status: string; lastComment: string | null;
   checkerName: string | null; draftEvidenceIds: string[]; draftValue: number | null; draftUnit: string | null;
+  // a safety task is done on the Safety page (the month's return from the incident register, or the import)
+  href?: string | null; safety?: { source: string; label: string; fromMonth: string };
 };
 type Summary = { month: string; label: string; total: number; done: number; returned: number; overdue?: number; pct: number; dueDate: string };
 type TasksResp = { items: TaskItem[]; summary: Summary[] };
@@ -97,7 +99,7 @@ function MyTasks() {
                 {/* phones: stacked cards */}
                 <div className="space-y-2 sm:hidden" data-testid="task-list-mobile">
                   {items.map((it) => (
-                    <Link key={it.id} href={`/tasks/${it.id}`} data-testid={`task-card-${it.metricCode}`}
+                    <Link key={it.id} href={it.href ?? `/tasks/${it.id}`} data-testid={`task-card-${it.metricCode}`}
                       className={cn("block rounded-lg border bg-white p-3 shadow-sm", it.status === "RETURNED" && "border-amber-300 bg-amber-50")}>
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
@@ -136,7 +138,7 @@ function MyTasks() {
                           <TableRow key={it.id} data-testid={`task-row-${it.metricCode}`} data-status={it.status}
                             className={cn(it.status === "RETURNED" && "bg-amber-50 hover:bg-amber-100")}>
                             <TableCell>
-                              <Link href={`/tasks/${it.id}`} className="font-medium text-primary-700 hover:underline" data-testid={`task-link-${it.metricCode}`}>
+                              <Link href={it.href ?? `/tasks/${it.id}`} className="font-medium text-primary-700 hover:underline" data-testid={`task-link-${it.metricCode}`}>
                                 {metricName(it, locale)}
                               </Link>
                               <div className="mt-0.5 flex flex-wrap items-center gap-2">
@@ -160,7 +162,7 @@ function MyTasks() {
                             </TableCell>
                             <TableCell><StatusBadge status={it.status} label={statusLabel(it.status)} /></TableCell>
                             <TableCell>
-                              <Link href={`/tasks/${it.id}`} aria-label={t("openItem")} className="text-slate-400 hover:text-primary-700">
+                              <Link href={it.href ?? `/tasks/${it.id}`} aria-label={t("openItem")} className="text-slate-400 hover:text-primary-700">
                                 <ChevronRight className="h-4 w-4" />
                               </Link>
                             </TableCell>
