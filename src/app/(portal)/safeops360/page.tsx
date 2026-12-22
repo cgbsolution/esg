@@ -26,7 +26,9 @@ import { esgApi, useEsg } from "@/lib/esg/api";
 import { fmtDateTime, fmtMonth, fmtNum } from "@/lib/esg/format";
 
 type Month = { month: string; status: string; periodStatus: string | null; lastAttemptAt: string; lastSuccessAt: string | null; error: string | null; approvedInSource: boolean; blocker: boolean };
-type Sync = { id: string; trigger: string; by: string; startedAt: string; finishedAt: string | null; status: string; from: string; to: string; error: string | null; counts: Record<string, number>; outcomes?: Outcome[] };
+type ReconRow = { site: string; month: string; metric: string | null; safeops360?: number | null; portal?: number | null; portalOrigin?: string | null; portalStatus?: string | null; source?: string; state: string };
+type Recon = { summary: Record<string, number>; siteMonths: number; matched?: number; rows?: ReconRow[] };
+type Sync = { id: string; trigger: string; by: string; startedAt: string; finishedAt: string | null; status: string; from: string; to: string; error: string | null; counts: Record<string, number>; outcomes?: Outcome[]; reconciliation?: Recon | null };
 type Outcome = { site: string; month: string; metric: string; value: number; outcome: string; code?: string; message?: string; recordId?: string; restatementId?: string; before?: number };
 type Group = { id: string; periodMonth: string; site: string | null; figures: { metricCode: string; metric: string; newValue: number; unit: string }[] };
 type Feed = {
@@ -42,8 +44,15 @@ const SYNC_TONE: Record<string, string> = {
 };
 const COUNT_LABEL: Record<string, string> = {
   submitted: "sent for review", updated: "changed, sent for review", "auto-approved": "approved by rule", restatement: "restatements requested",
-  rejected: "refused", skipped: "skipped",
+  rejected: "refused", skipped: "skipped", "other-source": "site-months another source supplies (not filed)", attempts: "attempts to reach SafeOps360",
 };
+// The reconciliation after each sync: SafeOps360's figures against the ledger.
+const RECON_LABEL: Record<string, string> = {
+  matches: "match the approved ledger", "waiting for review": "same figure, waiting for review", "restatement requested": "closed month: restatement waiting",
+  "other source": "site-months another source supplies", differs: "differ from the ledger", "not in the portal": "not in the portal",
+  "not in SafeOps360": "in the portal but no longer sent", "unknown site": "unknown site",
+};
+const RECON_BAD = new Set(["differs", "not in the portal", "not in SafeOps360", "unknown site"]);
 
 export default function SafeOps360Page() {
   return (
@@ -70,7 +79,7 @@ function SafeOps360() {
     <div className="space-y-5">
       <PageHeader
         title="SafeOps360 safety feed"
-        description="Man-hours, injuries and incidents come from SafeOps360 every month over a signed link. Each figure is checked in the review queue; LTIFR is worked out per million man-hours in the calculation."
+        description="Man-hours, injuries and incidents come from SafeOps360 every month over a signed link, for the sites and months that report through it (see Safety). Figures are read-only here: a wrong one is corrected in SafeOps360. LTIFR is worked out per million man-hours in the calculation."
         breadcrumbs={[{ label: "SafeOps360 safety feed" }]}
         action={st.data?.connected && st.data.canSync && (
           <Button onClick={syncNow} disabled={!!act.busy || !st.data.enabled} data-testid="sync-now">
@@ -81,7 +90,7 @@ function SafeOps360() {
       <ActionError error={act.error} title="The sync did not run" />
       <DataState state={st} rows={6}>
         {(d) => !d.connected ? (
-          <EmptyState title="SafeOps360 is not connected" description="An administrator links this company's SafeOps360 instance; until then safety figures are entered by hand." />
+          <EmptyState title="SafeOps360 is not connected" description="This company's safety figures come from each site's monthly return or the safety import: see the Safety page." action={<Button asChild variant="outline" size="sm"><Link href="/safety">Open Safety</Link></Button>} />
         ) : <FeedBody d={d} reload={st.reload} />}
       </DataState>
     </div>
@@ -245,7 +254,7 @@ function SyncList({ syncs }: { syncs: Sync[] }) {
                     <TableRow>
                       <TableCell colSpan={6} className="bg-slate-50">
                         <DataState state={detail} rows={3}>
-                          {(x) => !x.outcomes?.length ? <p className="text-sm text-slate-500">Every figure was unchanged.</p> : (
+                          {(x) => <>{x.reconciliation && <Reconciliation id={x.id} r={x.reconciliation} />}{!x.outcomes?.length ? <p className="text-sm text-slate-500">Every figure was unchanged.</p> : (
                             <ul className="space-y-1 text-sm" data-testid="sync-outcomes">
                               {x.outcomes.map((o, i) => (
                                 <li key={i} className="flex flex-wrap gap-x-2">
@@ -257,7 +266,7 @@ function SyncList({ syncs }: { syncs: Sync[] }) {
                                 </li>
                               ))}
                             </ul>
-                          )}
+                          )}</>}
                         </DataState>
                       </TableCell>
                     </TableRow>
@@ -269,6 +278,31 @@ function SyncList({ syncs }: { syncs: Sync[] }) {
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+function Reconciliation({ id, r }: { id: string; r: Recon }) {
+  const parts = Object.entries(r.summary).sort(([a], [b]) => (RECON_BAD.has(b) ? 1 : 0) - (RECON_BAD.has(a) ? 1 : 0));
+  const bad = (r.rows ?? []).filter((x) => RECON_BAD.has(x.state));
+  return (
+    <div className="mb-3 space-y-2 rounded-md border border-slate-200 bg-white p-3" data-testid="reconciliation">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-medium">Reconciliation: {r.siteMonths} site-month{r.siteMonths === 1 ? "" : "s"} compared with the ledger</p>
+        <a href={`/api/esg/social/safeops360/syncs/${id}/reconciliation.csv`} className="text-sm text-primary-700 hover:underline" data-testid="reconciliation-csv">Download the report (CSV)</a>
+      </div>
+      <ul className="flex flex-wrap gap-2 text-xs">
+        {parts.map(([k, n]) => (
+          <li key={k} data-state={k}><Badge className={RECON_BAD.has(k) ? "border-rose-200 bg-rose-50 text-rose-800" : "border-slate-200 bg-slate-50 text-slate-700"}>{n} {RECON_LABEL[k] ?? k}</Badge></li>
+        ))}
+      </ul>
+      {bad.length > 0 && (
+        <ul className="space-y-0.5 text-xs text-slate-700">
+          {bad.slice(0, 20).map((x, i) => (
+            <li key={i}>{x.site} · {x.month} · {x.metric ?? "—"}: SafeOps360 {x.safeops360 == null ? "—" : fmtNum(x.safeops360)}, portal {x.portal == null ? "—" : fmtNum(x.portal)} ({RECON_LABEL[x.state] ?? x.state})</li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

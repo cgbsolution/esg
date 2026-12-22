@@ -13,6 +13,7 @@ export const STAGES: Omit<NavStage, "home">[] = [
       { href: "/tasks", label: "My entries", perm: "ESG.ENTER", period: "month" },
       { href: "/intake", label: "Bills", perm: "ESG.ENTER", flag: "ff_ocr" },
       { href: "/social", label: "Social and governance forms", perm: "ESG.READ", flag: "ff_social", period: "year" },
+      { href: "/safety", label: "Safety", perm: "ESG.READ", flag: "ff_social" },
       { href: "/review", label: "Review queue", perm: "ESG.CHECK" },
       { href: "/close", label: "Close readiness", perm: "ESG.READ", period: "month" },
       { href: "/quality", label: "Data quality", perm: "ESG.READ", period: "any" },

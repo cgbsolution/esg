@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectItem } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { SafetySources } from "@/components/esg/safety-sources";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RequirePerm, useEsgMe, type EsgSite } from "@/components/esg/esg-provider";
 import { DataState, Spinner } from "@/components/esg/ui";
@@ -120,6 +121,7 @@ function SettingsView() {
           <TabsTrigger value="params" data-testid="tab-params">{t("tabParams")}</TabsTrigger>
           <TabsTrigger value="ai" data-testid="tab-ai">{t("tabAi")}</TabsTrigger>
           <TabsTrigger value="jobs" data-testid="tab-jobs">{t("tabJobs")}</TabsTrigger>
+          {me.flags?.ff_social && <TabsTrigger value="safety" data-testid="tab-safety">Safety source</TabsTrigger>}
         </TabsList>
         <TabsContent value="company" className="space-y-5"><CompanyTab t={t} /></TabsContent>
         <TabsContent value="brsr"><BrsrTab /></TabsContent>
@@ -128,6 +130,7 @@ function SettingsView() {
         <TabsContent value="params"><ParamsTab t={t} /></TabsContent>
         <TabsContent value="ai" className="space-y-5"><AiTab t={t} /></TabsContent>
         <TabsContent value="jobs" className="space-y-5"><JobsTab t={t} /></TabsContent>
+        {me.flags?.ff_social && <TabsContent value="safety" className="space-y-5"><SafetySources /></TabsContent>}
       </Tabs>
     </div>
   );
