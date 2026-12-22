@@ -427,7 +427,40 @@ function Mappings({ canManage, onChanged }: { canManage: boolean; onChanged: () 
 }
 
 // ── settings ────────────────────────────────────────────────────────────────
-type SettingsResp = { gwpSet: string; gwpSets: { code: string; citation: string | null; gases: Record<string, number> }[]; eol: Record<string, number> | null; eolRoutes: string[]; canEdit: boolean; gwpNote: string };
+export type Refrigerant = { name: string; metric: string; parts: Record<string, number>; kyoto: boolean; gwp: Record<string, number | null>; missing: Record<string, string> };
+export type SettingsResp = { gwpSet: string; gwpSets: { code: string; citation: string | null; gases: Record<string, number> }[]; eol: Record<string, number> | null; eolRoutes: string[]; canEdit: boolean; gwpNote: string; refrigerants?: Refrigerant[] };
+
+/** Each refrigerant's GWP, worked out from the GWP of its gases and their shares by mass, for both reports. */
+export function RefrigerantGwps({ d }: { d: SettingsResp }) {
+  const rows = d.refrigerants ?? [];
+  if (!rows.length) return null;
+  const sets = d.gwpSets.map((g) => g.code);
+  return (
+    <Card className="min-w-0" data-testid="refrigerant-gwps">
+      <CardHeader className="pb-2"><CardTitle className="text-base">Refrigerants</CardTitle>
+        <CardDescription>kgCO2e per kg, worked out from the gases in each refrigerant and their shares by mass, never stored. Calculations use {d.gwpSet}. A gas without a value in the chosen report leaves the figure not computed, never zero. R-22 (HCFC-22) is reported beside Scope 1, not in it.</CardDescription></CardHeader>
+      <CardContent className="overflow-x-auto">
+        <Table>
+          <TableHeader><TableRow><TableHead>Refrigerant</TableHead><TableHead>Gases by mass</TableHead>{sets.map((c) => <TableHead key={c} className="text-right">{c}{c === d.gwpSet ? " (in use)" : ""}</TableHead>)}</TableRow></TableHeader>
+          <TableBody>
+            {rows.map((r) => (
+              <TableRow key={r.name} data-testid="refrigerant-row" data-name={r.name}>
+                <TableCell className="text-sm font-medium">{r.name}{!r.kyoto && <span className="block text-xs font-normal text-slate-500">outside the scopes</span>}</TableCell>
+                <TableCell className="text-xs text-slate-600">{Object.entries(r.parts).map(([g, x]) => `${groupTrim(x * 100, 0)}% ${g}`).join(" + ")}</TableCell>
+                {sets.map((c) => (
+                  <TableCell key={c} className="text-right text-sm tabular-nums" data-testid={`refrigerant-${c}`}>
+                    {r.gwp[c] != null ? groupTrim(r.gwp[c] as number, 2) : <span className="text-amber-800" title={r.missing[c]}>missing</span>}
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        <p className="mt-2 text-xs text-slate-500">{d.gwpSets.map((g) => `${g.code}: ${g.citation}`).join(" · ")}</p>
+      </CardContent>
+    </Card>
+  );
+}
 const EOL_LABEL: Record<string, string> = { landfill: "Landfill", incineration: "Incineration", recycling: "Recycling" };
 
 function Settings({ onChanged }: { onChanged: () => void }) {
@@ -462,7 +495,7 @@ function SettingsForm({ d, onSaved }: { d: SettingsResp; onSaved: () => void }) 
           <RadioGroup value={gwp} onValueChange={(v) => { setGwp(v); setImpact(null); }} className="space-y-2">
             {d.gwpSets.map((g) => (
               <label key={g.code} className="flex items-start gap-2 text-sm"><RadioGroupItem value={g.code} className="mt-0.5" data-testid={`gwp-${g.code}`} disabled={!d.canEdit} />
-                <span><span className="font-medium">{g.code}</span>{g.code === d.gwpSet ? " (in use)" : ""}<span className="block text-xs text-slate-500">CH4 {g.gases.CH4 ?? "—"} · N2O {g.gases.N2O ?? "—"} · {g.citation}</span></span></label>
+                <span><span className="font-medium">{g.code}</span>{g.code === d.gwpSet ? " (in use)" : ""}<span className="block text-xs text-slate-500">CH4 {g.gases.CH4 ?? "—"} · N2O {g.gases.N2O ?? "—"} · R-410A {d.refrigerants?.find((r) => r.name === "R-410A")?.gwp[g.code] ?? "—"} · {g.citation}</span></span></label>
             ))}
           </RadioGroup>
           {gwp !== d.gwpSet && <Button variant="outline" onClick={preview} disabled={!!act.busy} data-testid="gwp-preview">{act.busy === "preview" ? <Spinner /> : null} Preview impact</Button>}
@@ -479,13 +512,14 @@ function SettingsForm({ d, onSaved }: { d: SettingsResp; onSaved: () => void }) 
           {eolBad && <p className="text-xs text-amber-800">The shares add up to {groupTrim(eolSum, 2)}%.</p>}
         </CardContent>
       </Card>
+      <div className="lg:col-span-2"><RefrigerantGwps d={d} /></div>
       {d.canEdit && (
         <Card className="min-w-0 lg:col-span-2">
           <CardContent className="space-y-3 pt-4">
             <div className="space-y-1.5"><Label htmlFor="s3-reason">Reason for the change</Label><Textarea id="s3-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} data-testid="s3-settings-reason" />
-              <p className="text-xs text-slate-500">Recorded in the audit log. Figures in every year that change then wait for a restatement run.</p></div>
+              <p className="text-xs text-slate-500">Recorded in the audit log. Figures in every year that change then wait for a restatement, asked for on Calculations and approved by a second person.</p></div>
             <ActionError error={act.error} />
-            {res && <Alert variant={res.flagged ? "warning" : "success"} data-testid="s3-settings-result"><AlertDescription>{res.changed ? `${res.changed} figures change; ${res.flagged} wait for a restatement run.` : "Saved. No figure changes."}</AlertDescription></Alert>}
+            {res && <Alert variant={res.flagged ? "warning" : "success"} data-testid="s3-settings-result"><AlertDescription>{res.changed ? `${res.changed} figures change; ${res.flagged} wait for a restatement.` : "Saved. No figure changes."}</AlertDescription></Alert>}
             <Button onClick={save} disabled={!!act.busy || reason.trim().length < 10 || eolBad} data-testid="s3-settings-save">{act.busy === "save" ? <Spinner /> : null} Save settings</Button>
           </CardContent>
         </Card>

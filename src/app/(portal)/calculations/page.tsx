@@ -3,9 +3,11 @@
 // F4 — deterministic calculation runs (inputs/outputs hashes, reproducibility
 // check) and the result table per FY and site. Every figure opens its lineage.
 // WS3: a factor, GWP or Scope 3 change to a year blocks final runs for it until
-// a restatement run, with its reason, is made here.
+// a restatement is made. WP06: one person asks for it here, with the reason and the
+// approver; the restatement run is made only when that second person approves.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { CheckCircle2, History, PlayCircle, ShieldCheck, XCircle } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -13,7 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { RestatementBanner, usePending } from "@/components/esg/scope3";
+import { RestatementBanner, usePending, type CalcRestatement, type RestatePreview } from "@/components/esg/scope3";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -66,9 +68,12 @@ function Calculations() {
     if (r) { setRan(r); runs.reload(); results.reload(); }
     else pending.reload();
   }
-  function restated(r: any) {
-    setRestate(false); setRan(r); act.setError(null); runs.reload(); results.reload(); pending.reload();
+  const [asked, setAsked] = useState<CalcRestatement | null>(null);
+  function restated(r: CalcRestatement) {
+    setRestate(false); setAsked(r); act.setError(null); pending.reload();
   }
+  const waiting = pending.data?.request ?? null;
+  const older = pending.data?.method?.olderMonths ?? 0;
   async function verify(id: string) {
     const r = await act.run(`verify-${id}`, () => esgApi<Verify>(`/calc/runs/${id}/verify`, { method: "POST" }));
     if (r) setVerified((v) => ({ ...v, [id]: r }));
@@ -80,19 +85,36 @@ function Calculations() {
         breadcrumbs={[{ label: "Calculations & lineage" }]}
         action={has("ESG.CALC") ? (
           <div className="flex flex-wrap gap-2">
-            <Button variant={blocked ? "default" : "outline"} onClick={() => setRestate(true)} disabled={!!act.busy} data-testid="calc-restate"><History className="h-4 w-4" /> Restatement run</Button>
+            {has("ESG.RESTATE_REQUEST") && <Button variant={blocked ? "default" : "outline"} onClick={() => setRestate(true)} disabled={!!act.busy || !!waiting} data-testid="calc-restate"
+              title={waiting ? "A restatement is already waiting for a decision" : undefined}><History className="h-4 w-4" /> Ask for a restatement</Button>}
             <Button variant={blocked ? "outline" : "default"} onClick={runCalc} disabled={!!act.busy} data-testid="calc-run">{act.busy === "run" ? <Spinner /> : <PlayCircle className="h-4 w-4" />} {act.busy === "run" ? "Calculating…" : "Run calculation"}</Button>
           </div>
         ) : undefined} />
       <RestatementBanner pending={pending.data} showLink={false} />
-      <ActionError error={act.error} title={act.error?.status === 409 ? "A restatement run comes first" : undefined} />
+      {!pending.data?.restatementRequired && waiting && (
+        <Alert variant="info" data-testid="restatement-waiting"><History /><AlertDescription>
+          A restatement waits for {waiting.approver ?? "its approver"} to decide: {waiting.title}. <Link className="font-medium underline" href={waiting.href}>Open the request</Link>
+        </AlertDescription></Alert>
+      )}
+      {older > 0 && !waiting && (
+        <Alert variant="info" data-testid="older-method"><History /><AlertDescription>
+          {count(older, "locked month")} ({pending.data?.method?.olderFys.join(", ")}) {older === 1 ? "is" : "are"} still worked out with an older calculation method.
+          They keep it, and their figures, until a restatement moves them to method {pending.data?.method?.current}: {pending.data?.method?.label}.
+        </AlertDescription></Alert>
+      )}
+      <ActionError error={act.error} title={act.error?.status === 409 ? "A restatement comes first" : undefined} />
+      {asked && (
+        <Alert variant="success" data-testid="restate-asked"><CheckCircle2 /><AlertDescription>
+          Restatement asked for. {asked.approver ?? "The approver"} decides; the restatement run is made when they approve. <Link className="font-medium underline" href={asked.href}>Open the request</Link>
+        </AlertDescription></Alert>
+      )}
       {ran && (
         <Alert variant="success" data-testid="calc-run-done">
           <CheckCircle2 />
           <AlertDescription>{ran.kind === "RESTATEMENT" ? "Restatement run finished" : "Calculation finished"}: {count(ran.records, "record")} in, {count(ran.results, "result")} out. Outputs hash {shortHash(ran.outputsHash)}{ran.resolved ? `. ${count(ran.resolved, "flagged figure")} restated.` : ""}</AlertDescription>
         </Alert>
       )}
-      {restate && <RestateDialog fys={pending.data?.fys ?? []} onClose={() => setRestate(false)} onDone={restated} />}
+      {restate && <RestateDialog older={older} onClose={() => setRestate(false)} onDone={restated} />}
 
       <Section2 title="Calculation runs" desc="Latest first. Verify re-runs the engine on the same inputs without saving and compares both hashes.">
         <DataState state={runs} rows={3} empty={(r) => r.length === 0}>
@@ -185,33 +207,81 @@ function Calculations() {
   );
 }
 
-function RestateDialog({ fys, onClose, onDone }: { fys: string[]; onClose: () => void; onDone: (r: any) => void }) {
+type Approver = { id: string; name: string; email: string };
+
+function RestateDialog({ older, onClose, onDone }: { older: number; onClose: () => void; onDone: (r: CalcRestatement) => void }) {
   const [title, setTitle] = useState("");
   const [reason, setReason] = useState("");
+  const [approver, setApprover] = useState("");
+  const [move, setMove] = useState(older > 0);
+  const approvers = useEsg<Approver[]>("/restatements/approvers");
+  const [preview, setPreview] = useState<RestatePreview | null>(null);
   const act = useAction();
+  useEffect(() => {
+    setPreview(null);
+    act.run("preview", () => esgApi<RestatePreview>(`/calc/restatements/preview${move ? "?methodTo=2" : ""}`)).then((p) => p && setPreview(p));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [move]);
   async function go() {
-    const r = await act.run("restate", () => esgApi<any>("/calc/run", { method: "POST", json: { kind: "RESTATEMENT", reason: reason.trim(), ...(title.trim().length >= 3 ? { title: title.trim() } : {}) } }));
+    const r = await act.run("restate", () => esgApi<CalcRestatement>("/calc/restatements", { method: "POST", json: {
+      reason: reason.trim(), approverId: approver, methodTo: move ? 2 : null, ...(title.trim().length >= 3 ? { title: title.trim() } : {}) } }));
     if (r) onDone(r);
   }
+  const rows = preview?.diff ?? [];
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent data-testid="restate-dialog">
+      <DialogContent className="max-w-2xl" data-testid="restate-dialog">
         <DialogHeader>
-          <DialogTitle>Restatement run</DialogTitle>
+          <DialogTitle>Ask for a restatement</DialogTitle>
           <DialogDescription>
-            Recalculates every year with the current approved data and factors and keeps the earlier runs, so both can be verified.
-            {fys.length ? ` It restates ${fys.join(", ")}, which wait on a factor, GWP or Scope 3 change.` : ""}
+            A restatement needs two people. You give the reason and choose who approves it; every year is recalculated in a restatement run
+            only when they approve. Earlier runs are kept, so both can be verified.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
+          {older > 0 && (
+            <label className="flex items-start gap-2 text-sm" data-testid="restate-move">
+              <input type="checkbox" className="mt-1" checked={move} onChange={(e) => setMove(e.target.checked)} />
+              <span>Also move {count(older, "locked month")} to the current calculation method{preview?.method ? `: ${preview.method.label}` : ""}.</span>
+            </label>
+          )}
+          <div className="rounded-md border border-slate-200" data-testid="restate-preview">
+            <p className="border-b border-slate-200 px-3 py-2 text-sm font-medium">
+              {!preview ? "Working out what would change…" : rows.length ? `${count(rows.length, "figure")} would change${preview.causeText.length ? `, for ${preview.causeText.join(" and ")}` : ""}.` : "No reported figure would change."}
+            </p>
+            {rows.length > 0 && (
+              <div className="max-h-56 overflow-y-auto">
+                <Table>
+                  <TableHeader><TableRow><TableHead>Year</TableHead><TableHead>Figure</TableHead><TableHead className="text-right">Reported</TableHead><TableHead className="text-right">Restated</TableHead></TableRow></TableHeader>
+                  <TableBody>
+                    {rows.slice(0, 40).map((d) => (
+                      <TableRow key={`${d.fy}-${d.resultCode}`} data-testid="restate-diff-row" data-code={d.resultCode}>
+                        <TableCell className="whitespace-nowrap text-xs">{d.fy}</TableCell>
+                        <TableCell className="text-xs" title={d.resultCode}>{d.label}</TableCell>
+                        <TableCell className="text-right text-xs tabular-nums">{d.before == null ? "not computed" : groupIn(d.before)}</TableCell>
+                        <TableCell className="text-right text-xs tabular-nums">{d.after == null ? "not computed" : groupIn(d.after)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                {rows.length > 40 && <p className="px-3 py-2 text-xs text-slate-500">{count(rows.length - 40, "more figure")} change.</p>}
+              </div>
+            )}
+          </div>
           <div className="space-y-1.5"><Label htmlFor="rs-title">Title (optional)</Label><Input id="rs-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Supplier-specific factors for Cat 1" data-testid="restate-title" /></div>
           <div className="space-y-1.5"><Label htmlFor="rs-reason">Reason</Label><Textarea id="rs-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} data-testid="restate-reason" />
-            <p className="text-xs text-slate-500">Required, at least 10 characters. It is kept with the run and shown to assurers.</p></div>
+            <p className="text-xs text-slate-500">Required, at least 10 characters. It is kept with the run, printed with every restated figure and shown to assurers.</p></div>
+          <div className="space-y-1.5"><Label htmlFor="rs-approver">Approved by</Label>
+            <Select id="rs-approver" aria-label="Approved by" value={approver} onValueChange={setApprover} data-testid="restate-approver">
+              <SelectItem value="">Choose who approves</SelectItem>
+              {(approvers.data ?? []).map((u) => <SelectItem key={u.id} value={u.id}>{u.name} · {u.email}</SelectItem>)}
+            </Select>
+            <p className="text-xs text-slate-500">Someone other than you who may approve restatements.</p></div>
         </div>
         <ActionError error={act.error} />
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={go} disabled={!!act.busy || reason.trim().length < 10} data-testid="restate-confirm">{act.busy ? <Spinner /> : <History className="h-4 w-4" />} {act.busy ? "Calculating…" : "Run restatement"}</Button>
+          <Button onClick={go} disabled={!!act.busy || reason.trim().length < 10 || !approver || !preview} data-testid="restate-confirm">{act.busy === "restate" ? <Spinner /> : <History className="h-4 w-4" />} Ask for approval</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

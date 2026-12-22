@@ -24,7 +24,18 @@ export const METHOD_COLOR: Record<Method, string> = { SUPPLIER_SPECIFIC: "#0b4f7
 
 export type DiffRow = { fy: string; resultCode: string; label: string; unit: string; before: number | null; after: number | null; delta: number | null; deltaPct: number | null };
 export type Impact = { fys: string[]; diff: DiffRow[]; changed: number; summary: string; scope3Before?: number | null; scope3After?: number | null; scope3Pct?: number | null };
-export type Pending = { restatementRequired: boolean; fys: string[]; results: number; changes: { reason: string; refId: string; fys: string[]; results: number; since: string }[] };
+export type CalcRestatement = {
+  id: string; kind: "CALCULATION"; title: string; reason: string; fys: string[]; methodTo: number | null; status: string;
+  requestedBy: string | null; requestedById: string; approver: string | null; approverId: string; createdAt: string; decidedAt: string | null;
+  decisionNote: string | null; runId: string | null; href: string;
+  preview: RestatePreview | null; diff: { diff: Diff[]; resolvedFlags: number; movedMonths: string[]; restatedMonths: string[]; runId: string } | null;
+};
+export type Diff = { fy: string; resultCode: string; label: string; unit: string | null; before: number | null; after: number | null; delta: number | null; deltaPct: number | null };
+export type RestatePreview = { fys: string[]; diff: Diff[]; causes: string[]; causeText: string[]; pending: number; olderMethodMonths: string[]; methodTo: number | null; method: { current: number; label: string } };
+export type Pending = {
+  restatementRequired: boolean; fys: string[]; results: number; changes: { reason: string; refId: string; fys: string[]; results: number; since: string }[];
+  method?: { current: number; label: string; olderMonths: number; olderFys: string[] }; request?: CalcRestatement | null;
+};
 
 export const S3M = defineMessages({
   en: {
@@ -34,7 +45,8 @@ export const S3M = defineMessages({
     dq1: "very good", dq2: "good", dq3: "fair", dq4: "poor", dq5: "very poor",
     impact: "Impact preview", impactNone: "No calculated figure would change.", result: "Result", fy: "FY", before: "Before", after: "After", change: "Change",
     moreRows: "{n} more figures change.",
-    pendingTitle: "A restatement run is needed", pendingBody: "{n} figures for {fys} are waiting on a factor, GWP or Scope 3 change. Final runs and month locks wait until a restatement run, with its reason, is made.",
+    pendingTitle: "A restatement is needed", pendingBody: "{n} figures for {fys} are waiting on a factor, GWP or Scope 3 change. Final runs and month locks wait until a restatement is asked for, with its reason, and approved by a second person.",
+    waiting: "Waiting for {who} to approve: {title}.", openRequest: "Open the request",
     goCalc: "Go to calculations", FACTOR_CHANGE: "Factor change", GWP_CHANGE: "GWP set change", SCOPE3_DATA: "Scope 3 data for a closed year",
   },
   hi: { SUPPLIER_SPECIFIC: "आपूर्तिकर्ता-विशिष्ट", SPEND: "व्यय-आधारित", AVERAGE_DATA: "औसत डेटा", HYBRID: "हाइब्रिड" },
@@ -121,6 +133,10 @@ export function RestatementBanner({ pending, showLink = true }: { pending: Pendi
         <div className="flex flex-wrap gap-1.5">
           {pending.changes.map((c) => <Badge key={`${c.reason}-${c.refId}`} className="border-amber-200 bg-white text-amber-900">{t(c.reason as "FACTOR_CHANGE")} · {c.fys.join(", ")}</Badge>)}
         </div>
+        {pending.request && (
+          <p className="text-sm" data-testid="restatement-waiting">{t("waiting", { who: pending.request.approver ?? "the approver", title: pending.request.title })}{" "}
+            <Link className="font-medium underline" href={pending.request.href}>{t("openRequest")}</Link></p>
+        )}
         {showLink && <Button asChild size="sm" variant="outline"><Link href="/calculations" data-testid="go-restate"><RefreshCcw className="h-3.5 w-3.5" /> {t("goCalc")}</Link></Button>}
       </div>
     </Alert>

@@ -28,6 +28,7 @@ import { ActionError, useAction } from "@/components/esg/core";
 import { esgApi, useEsg } from "@/lib/esg/api";
 import { count, fmtDate, fmtDateTime, fmtNum, fmtPct, fmtValue } from "@/lib/esg/format";
 import { cn } from "@/lib/utils";
+import { RefrigerantGwps, type SettingsResp } from "@/components/esg/scope3-v2";
 
 type FSetRow = { id: string; code: string; version: number; name: string; source: string | null; status: string; effectiveFrom: string; effectiveTo: string | null; publishedBy: string | null; publishedById: string | null; publishedAt: string | null; supersedesId: string | null; notes: string | null; approvalReason?: string | null; factorCount: number | null; createdAt: string | null };
 type Factor = { id: string; factorCode: string; activityMetricCode: string | null; scope: string; value: number; unit: string; citation: string | null; scope3Category: string | null; previousValue: number | null; changed: boolean };
@@ -65,12 +66,19 @@ function Factors() {
         <TabsList>
           <TabsTrigger value="library" data-testid="tab-library">Library</TabsTrigger>
           <TabsTrigger value="sets" data-testid="tab-sets">Factor sets (Scope 1 and 2)</TabsTrigger>
+          <TabsTrigger value="refrigerants" data-testid="tab-refrigerants">Refrigerants</TabsTrigger>
         </TabsList>
         <TabsContent value="library" className="pt-3"><LibraryTab /></TabsContent>
         <TabsContent value="sets" className="pt-3"><SetsView embedded /></TabsContent>
+        <TabsContent value="refrigerants" className="pt-3"><Refrigerants /></TabsContent>
       </Tabs>
     </div>
   );
+}
+
+function Refrigerants() {
+  const st = useEsg<SettingsResp>("/scope3/v2/settings");
+  return <DataState state={st} rows={6}>{(d) => <RefrigerantGwps d={d} />}</DataState>;
 }
 
 function SetsView({ embedded = false }: { embedded?: boolean }) {

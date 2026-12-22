@@ -23,6 +23,7 @@ import { ActionError, useAction } from "@/components/esg/core";
 import { esgApi, useEsg } from "@/lib/esg/api";
 import { fmtDateTime, fmtMonth, fmtNum, fmtValue } from "@/lib/esg/format";
 import { approverText, type Restatement } from "@/lib/esg/restatements";
+import { type CalcRestatement } from "@/components/esg/scope3";
 
 type Period = { id: string; month: string; label: string; fy: string; status: string; version: number; lockedAt: string | null; lockedBy: string | null; openBlockers: number };
 type Metric = { code: string; name: string; unit: string; allowedUnits: string[]; frequency?: string };
@@ -42,6 +43,7 @@ function Periods() {
   const { has } = useEsgMe();
   const periods = useEsg<Period[]>("/periods");
   const rs = useEsg<Restatement[]>("/restatements");
+  const crs = useEsg<CalcRestatement[]>("/calc/restatements");
   const [open, setOpen] = useState(false);
   const [fy, setFy] = useState("");
   const fys = useMemo(() => Array.from(new Set((periods.data ?? []).map((p) => p.fy))), [periods.data]);
@@ -71,6 +73,34 @@ function Periods() {
                         <TableCell className="text-sm">{approverText(r)}{r.origin === "safeops360" && <div className="text-xs text-slate-500">From SafeOps360</div>}</TableCell>
                         <TableCell><StatusBadge status={r.status} /></TableCell>
                         <TableCell><Link href={`/restatements/${r.id}`} aria-label="Open restatement" className="text-slate-400 hover:text-primary-700"><ChevronRight className="h-4 w-4" /></Link></TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </DataState>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="pb-2"><CardTitle className="text-base">Calculation restatements</CardTitle>
+          <CardDescription>Figures restated because a factor set, the GWP set, Scope 3 data for a closed year or the calculation method changed. One person asks; the approver they name decides. Asked for on <Link className="underline" href="/calculations">Calculations</Link>.</CardDescription></CardHeader>
+        <CardContent>
+          <DataState state={crs} rows={2}>
+            {(rows) => rows.length === 0 ? <EmptyState title="No calculation restatements yet" description="A factor, GWP or method change is restated from the calculations page." /> : (
+              <div className="overflow-x-auto">
+                <Table data-testid="calc-restatements-table">
+                  <TableHeader><TableRow><TableHead>Restatement</TableHead><TableHead>Years</TableHead><TableHead>Asked for by</TableHead><TableHead>Approver</TableHead><TableHead>Status</TableHead><TableHead className="w-8" /></TableRow></TableHeader>
+                  <TableBody>
+                    {rows.map((r) => (
+                      <TableRow key={r.id} data-testid="calc-restatement-row" data-id={r.id}>
+                        <TableCell className="text-sm"><Link href={r.href} className="font-medium text-primary-700 hover:underline">{r.title}</Link><div className="line-clamp-2 text-xs text-slate-500">{r.reason}</div></TableCell>
+                        <TableCell className="whitespace-nowrap text-sm">{r.fys.join(", ") || "—"}</TableCell>
+                        <TableCell className="text-sm">{r.requestedBy}<div className="text-xs text-slate-500">{fmtDateTime(r.createdAt)}</div></TableCell>
+                        <TableCell className="text-sm">{r.approver}{r.decidedAt && <div className="text-xs text-slate-500">{fmtDateTime(r.decidedAt)}</div>}</TableCell>
+                        <TableCell><StatusBadge status={r.status} /></TableCell>
+                        <TableCell><Link href={r.href} aria-label="Open restatement" className="text-slate-400 hover:text-primary-700"><ChevronRight className="h-4 w-4" /></Link></TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
