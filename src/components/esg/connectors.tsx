@@ -26,7 +26,7 @@ export type Filed = {
 export type RunOut = {
   id: string; trigger: string; status: string; attempt: number; templateVersion: number; sourceName: string | null; rawSha256: string | null;
   files: { name: string; sha256: string; rows?: number; bytes?: number }[]; rowsRead: number | null; rowsAccepted: number | null;
-  rowsRejected: number | null; rowsDuplicate: number | null; rowsSkipped: number | null; reasons: Record<string, number>; filed: Filed[];
+  rowsRejected: number | null; rowsDuplicate: number | null; rowsSkipped: number | null; rowsReplaced?: number; reasons: Record<string, number>; filed: Filed[];
   error: string | null; entries: Record<string, number>; triggeredBy: string | null; startedAt: string | null; finishedAt: string | null;
 };
 export type RunRow = {
@@ -68,6 +68,35 @@ export type MetaOut = {
   metrics: { code: string; name: string; unit: string; frequency: string; siteScope: string; units: string[] }[];
   sites: { id: string; code: string; name: string }[]; canManage: boolean;
 };
+// health, the mapping queue and the unit table (WP11)
+export type HealthItem = {
+  id: string; name: string; kind: string; family: string; status: string; failures: number; lastRunAt: string | null; lastRunStatus: string | null;
+  lastRun: Omit<RunOut, "filed" | "files"> | null;
+  last30: { runs: number; rowsRead: number; rowsAccepted: number; rowsRejected: number; rowsDuplicate: number; rowsSkipped: number };
+  openRejects: number; rejectsByReason: { code: string; rows: number; example: string | null; queue: boolean }[]; queue: number; silent: string | null;
+  meterGaps: { id: string; month: string | null; meter: string | null; missing: number | null; message: string }[] | null;
+};
+export type HealthOut = { asOf: string; items: HealthItem[]; queue: number; canManage: boolean };
+export type QueueItem = {
+  connectorId: string; connector: string; field: "site" | "unit" | "metric"; code: string; value: string; reason: string | null; rows: number;
+  months: string[]; firstRowId: string; toUnit?: string | null; units?: string[]; kinds?: string[];
+};
+export type QueueDecision = {
+  id: string; connectorId: string; connector: string; field: string; code: string; value: string; mappedTo: string | null; note: string | null;
+  templateVersion: number | null; rowsRead: number; rowsAccepted: number; rowsSkipped: number; rowsStillRejected: number; filed: Filed[];
+  decidedBy: string | null; decidedAt: string;
+};
+export type QueueOut = { items: QueueItem[]; decisions: QueueDecision[]; canResolve: boolean };
+export type ResolveOut = {
+  decisionId: string; field: string; code: string; value: string; mappedTo: string | null; words: string; templateVersion: number; newVersion: boolean;
+  rowsRead: number; rowsAccepted: number; rowsSkipped: number; rowsDuplicate: number; rowsStillRejected: number; filed: Filed[];
+  stillRejected: { rowId: string; rowNo: number; errors: { code: string; message: string }[] }[];
+};
+export type UnitsOut = {
+  dimensions: { dimension: string; key: string; base: string; units: { unit: string; factor: number }[] }[];
+  aliases: Record<string, string>; ambiguous: Record<string, string>;
+};
+
 export type PreviewOut = {
   ok: boolean; problems: string[]; columns: string[]; fileName: string; summary: PreviewSummary | null;
   rows: (RunRow & { note: string | null; month: string | null; date: string | null; conversionNote: string | null })[];
@@ -102,10 +131,25 @@ export const CONN_M = defineMessages({
     PUBLISHED: "Published", RETIRED: "Retired", ACCEPTED: "Accepted", REJECTED: "Rejected", DUPLICATE: "Duplicate", SKIPPED: "Skipped",
     submitted: "Submitted for review", updated: "Sent again, total changed", unchanged: "No change", held_: "Held until the month ends",
     rejected_: "Rejected", returned: "Returned; total unchanged",
-    BAD_UNIT: "Unit cannot be converted", UNKNOWN_SITE: "Site not recognised", UNKNOWN_METER: "Meter not registered", BAD_DATE: "Date not readable",
+    BAD_UNIT: "Unit not convertible or ambiguous", UNKNOWN_SITE: "Site not recognised", UNKNOWN_METER: "Meter not registered", BAD_DATE: "Date not readable",
     FUTURE_DATE: "Date in the future", PERIOD_CLOSED: "Period locked", NOT_NUMERIC: "Not a number", NEGATIVE: "Negative value",
     UNMAPPED_METRIC: "Not mapped to a measure", NO_CORPORATE_SITE: "No corporate office site", ALREADY_APPROVED: "Already approved",
     ENTERED_BY_PERSON: "Entered by a person",
+    SUPERSEDED: "Replaced by a corrected line", REREAD: "Read again from the mapping queue", SOURCE_EMPTIED: "Source rows corrected away",
+    HR_RETURNS: "Covered by the monthly HR returns", replaced: "Replaced",
+    // health and the mapping queue (WP11)
+    health: "Health and mapping queue", healthDesc: "Whether each feed is arriving, what became of its rows, and the values waiting for a person to map.",
+    healthTitle: "Feed health", queueTitle: "Mapping queue", queueDesc: "Rows a mapping can answer: a plant code the portal does not know, an ambiguous unit, a measure nobody mapped. Answer a value once: a new template version is published with the answer and the waiting rows are read again. Nothing is fetched twice.",
+    queueEmpty: "Nothing is waiting to be mapped.", queueCount: "{n} waiting", resolve: "Answer", resolveTitle: "Answer '{value}' for {connector}",
+    fieldSite: "Site", fieldUnit: "Unit", fieldMetric: "Measure", mapSite: "Map to site", notOurs: "Not one of ours (skip these rows)", notTracked: "Not tracked (skip these rows)",
+    meterKind: "What the meter measures", inUnit: "The rows are in", note: "Note (optional)", answerSaved: "{words}. {read} row(s) read again: {acc} accepted, {skip} skipped, {rej} still rejected.",
+    newVersion: "Template version {v} published.", meterRegistered: "Meter registered under Site meters.", stillRejectedFor: "Still rejected:",
+    waitingRows: "Rows", months: "Months", reason: "Reason", decisions: "Answered", noDecisions: "Nothing answered yet.", answer: "Answer", by: "By",
+    lastRunCol: "Last run", in30: "Last 30 days", openRejects: "Open rejects", rejectsByReason: "Rejects by reason", noRejects: "No open rejects.",
+    inQueue: "{n} in the mapping queue", silent: "Quiet feed", meterGaps: "Meter gaps", noGaps: "No gaps in the readings.",
+    readingsMissing: "{n} readings missing", units: "Unit conversions", unitsDesc: "How the portal converts the units a source writes. A unit not listed, or an ambiguous one such as a bare 'GAL', is rejected and waits in the mapping queue: it is never guessed.",
+    dimension: "Measure type", baseUnit: "Base unit", factor: "1 unit =", ambiguousUnits: "Ambiguous: never converted without a person", runsN: "{n} runs",
+    kindELECTRICITY: "Electricity", kindOPEN_ACCESS: "Open access power", kindWATER: "Water", kindGAS: "Gas",
   },
 });
 export type CT = ReturnType<typeof useMessages<keyof typeof CONN_M.en>>;
@@ -122,6 +166,7 @@ const TONE: Record<string, string> = {
   DRAFT: "border-slate-200 bg-slate-50 text-slate-700", PUBLISHED: "border-emerald-200 bg-emerald-50 text-emerald-800",
   RETIRED: "border-slate-200 bg-slate-100 text-slate-500", ACCEPTED: "border-teal-200 bg-teal-50 text-teal-800",
   REJECTED: "border-rose-200 bg-rose-50 text-rose-800", DUPLICATE: "border-slate-200 bg-slate-100 text-slate-600", SKIPPED: "border-slate-200 bg-slate-100 text-slate-600",
+  SUPERSEDED: "border-slate-200 bg-slate-100 text-slate-600",
   submitted: "border-blue-200 bg-blue-50 text-blue-800", updated: "border-blue-200 bg-blue-50 text-blue-800", unchanged: "border-slate-200 bg-slate-50 text-slate-700",
   held: "border-slate-200 bg-slate-50 text-slate-700", rejected: "border-rose-200 bg-rose-50 text-rose-800", returned: "border-amber-200 bg-amber-50 text-amber-900",
 };
@@ -156,7 +201,7 @@ export function RunCounts({ r, t }: { r: Pick<RunOut, "rowsRead" | "rowsAccepted
 }
 
 // ── one run ─────────────────────────────────────────────────────────────────
-const ROW_FILTERS = ["", "REJECTED", "ACCEPTED", "DUPLICATE", "SKIPPED"] as const;
+const ROW_FILTERS = ["", "REJECTED", "ACCEPTED", "DUPLICATE", "SKIPPED", "SUPERSEDED"] as const;
 
 export function RunView({ cid, run, name, t }: { cid: string; run: RunDetail; name: string; t: CT }) {
   const [filter, setFilter] = useState<(typeof ROW_FILTERS)[number]>(run.rowsRejected ? "REJECTED" : "");
@@ -181,7 +226,8 @@ export function RunView({ cid, run, name, t }: { cid: string; run: RunDetail; na
         <Alert variant="destructive" data-testid="run-error"><AlertTriangle /><div><AlertTitle>{t("failed")}</AlertTitle><AlertDescription>{run.error}</AlertDescription></div></Alert>
       )}
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-5" data-testid="run-counts">
-        {([["read", run.rowsRead], ["accepted", run.rowsAccepted], ["rejected", run.rowsRejected], ["duplicates", run.rowsDuplicate], ["skipped", run.rowsSkipped]] as const).map(([k, v]) => (
+        {([["read", run.rowsRead], ["accepted", run.rowsAccepted], ["rejected", run.rowsRejected], ["duplicates", run.rowsDuplicate], ["skipped", run.rowsSkipped],
+          ...(run.rowsReplaced ? [["replaced", run.rowsReplaced] as const] : [])] as const).map(([k, v]) => (
           <div key={k} className="border-t-2 border-slate-900 pt-1.5">
             <dt className="text-[13px] text-slate-600">{t(k)}</dt>
             <dd className={cn("text-2xl font-bold tabular-nums", k === "rejected" && (v ?? 0) > 0 && "text-rose-700")} data-testid={`count-${k}`}>{n0(v)}</dd>

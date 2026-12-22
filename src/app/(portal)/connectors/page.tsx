@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Plus, Workflow } from "lucide-react";
+import { Gauge, Plus, Workflow } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -37,6 +37,7 @@ function Connectors() {
     <div className="space-y-5">
       <PageHeader title={t("title")} description={t("desc")}
         action={<>
+          <Button asChild variant="outline"><Link href="/connectors/health" data-testid="link-health"><Gauge className="h-4 w-4" /> {t("health")}</Link></Button>
           <Button asChild variant="outline"><Link href="/connectors/templates" data-testid="link-templates"><Workflow className="h-4 w-4" /> {t("templates")}</Link></Button>
           {st.data?.canManage && <Button onClick={() => setOpen(true)} data-testid="new-connector"><Plus className="h-4 w-4" /> {t("newConnector")}</Button>}
         </>} />
