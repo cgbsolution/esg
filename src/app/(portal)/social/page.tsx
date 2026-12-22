@@ -111,9 +111,9 @@ function FormRow({ f, fy }: { f: FormItem; fy: string }) {
         </p>
       </TableCell>
       <TableCell className="text-sm text-slate-600">{sayCode(t, f.owner)}</TableCell>
-      <TableCell><FormStatus status={f.status} t={t} /></TableCell>
+      <TableCell><FormStatus status={f.status === "FEED" && f.feed === "hr" ? "FEED_HR" : f.status} t={t} /></TableCell>
       <TableCell>
-        {f.feed ? <span className="text-xs text-slate-500">{t("FEED")}</span> : (
+        {f.feed ? <span className="text-xs text-slate-500">{t(f.feed === "hr" ? "FEED_HR" : "FEED")}</span> : (
           <div className="space-y-1">
             <Progress value={cells ? (approved / cells) * 100 : 0} aria-label={t("approvedOf", { n: approved, m: cells })} />
             <p className="text-xs text-slate-500">{t("approvedOf", { n: approved, m: cells })}</p>

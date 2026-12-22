@@ -167,7 +167,7 @@ function Editor({ d, reload, t }: { d: FormOut; reload: () => void; t: ST }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <FormStatus status={d.feed ? "FEED" : d.status} t={t} />
+        <FormStatus status={d.feed === "hr" ? "FEED_HR" : d.feed ? "FEED" : d.status} t={t} />
         {waiting > 0 && <span className="text-sm text-slate-600" data-testid="form-waiting">{t("waiting", { n: waiting })}</span>}
         <span className="text-sm text-slate-500">{t("approvedOf", { n: d.counts.APPROVED ?? 0, m: d.counts.cells ?? 0 })}</span>
       </div>
@@ -185,8 +185,10 @@ function Editor({ d, reload, t }: { d: FormOut; reload: () => void; t: ST }) {
         <Alert variant="info" data-testid="form-feed">
           <ExternalLink />
           <div>
-            <AlertDescription>{t("feedNote")}</AlertDescription>
-            <Button asChild variant="outline" size="sm" className="mt-2"><Link href="/safety?tab=ledger">{t("openFeed")}</Link></Button>
+            <AlertDescription>{d.feed === "hr" ? t("feedNoteHr", { fy: d.fy }) : t("feedNote")}</AlertDescription>
+            <Button asChild variant="outline" size="sm" className="mt-2">
+              {d.feed === "hr" ? <Link href={`/hr?fy=${fyToParam(d.fy)}`} data-testid="form-feed-hr">{t("openFeedHr")}</Link> : <Link href="/safety?tab=ledger">{t("openFeed")}</Link>}
+            </Button>
           </div>
         </Alert>
       )}
